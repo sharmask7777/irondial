@@ -1,0 +1,7 @@
+target/
+.superpowers/
+.worktrees/
+*.db
+build/
+.dart_tool/
+.pub-cache/
