@@ -1,13 +1,14 @@
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use iron_core::analytics::{
     best_estimated_1rm, estimate_1rm, session_tonnage, total_hold_seconds, weekly_muscle_sets,
+    weekly_muscle_sets_from_sets,
 };
 use iron_core::db::SessionDetail;
 use iron_core::models::{
     BenchAngle, DipBarHeight, ExerciseDefinition, KneeLoad, LoadType, LoggedSet, MuscleGroup,
     RecoveryZone, WorkoutSession,
 };
-use iron_core::recovery::compute_muscle_recovery;
+use iron_core::recovery::{compute_muscle_recovery, compute_muscle_recovery_from_sets};
 
 const ALL_MUSCLES: [MuscleGroup; 14] = [
     MuscleGroup::ChestUpper,
@@ -270,20 +271,51 @@ fn test_estimate_1rm_epley() {
 
 #[test]
 fn test_best_estimated_1rm_ignores_warmups() {
+    let exercises = vec![press()];
     let sets = vec![
         // Warmup single at 100 lb must not count toward PR/history.
         set_full("w1", "press", hours_ago(1), 100.0, 1, true, None),
         set_full("s1", "press", hours_ago(1), 60.0, 1, false, None),
         set_full("s2", "press", hours_ago(1), 50.0, 10, false, None),
     ];
-    let best = best_estimated_1rm(&sets).expect("working sets present");
+    let best = best_estimated_1rm(&exercises, &sets).expect("working sets present");
     // Max estimated 1RM wins, not the heaviest raw weight: 50x10 ~= 66.67.
     assert_close(best, 50.0 * (1.0 + 10.0 / 30.0));
 
     // Warmup-only history has no PR.
     let warmup_only = vec![set_full("w1", "press", hours_ago(1), 100.0, 1, true, None)];
-    assert_eq!(best_estimated_1rm(&warmup_only), None);
-    assert_eq!(best_estimated_1rm(&[]), None);
+    assert_eq!(best_estimated_1rm(&exercises, &warmup_only), None);
+    assert_eq!(best_estimated_1rm(&exercises, &[]), None);
+}
+
+#[test]
+fn test_best_estimated_1rm_skips_isometric_and_unknown() {
+    // For IsometricSeconds sets `reps` stores seconds, not repetitions:
+    // 180 lb x 40s must NOT produce a bogus ~420 lb estimated 1RM.
+    // Sets whose exercise is absent from the catalog are skipped too.
+    let exercises = vec![
+        press(),
+        exercise(
+            "lsit",
+            LoadType::IsometricSeconds,
+            vec![MuscleGroup::Core],
+            vec![],
+        ),
+    ];
+    let iso_only = vec![set_full("s1", "lsit", hours_ago(1), 180.0, 40, false, None)];
+    assert_eq!(best_estimated_1rm(&exercises, &iso_only), None);
+
+    let unknown_only = vec![set_full("s2", "ghost", hours_ago(1), 200.0, 5, false, None)];
+    assert_eq!(best_estimated_1rm(&exercises, &unknown_only), None);
+
+    // Mixed with a real working set, iso/unknown sets are simply ignored.
+    let mixed = vec![
+        set_full("s1", "lsit", hours_ago(1), 180.0, 40, false, None),
+        set_full("s2", "ghost", hours_ago(1), 200.0, 5, false, None),
+        set_full("s3", "press", hours_ago(1), 50.0, 10, false, None),
+    ];
+    let best = best_estimated_1rm(&exercises, &mixed).expect("press working set present");
+    assert_close(best, 50.0 * (1.0 + 10.0 / 30.0));
 }
 
 #[test]
@@ -342,9 +374,8 @@ fn test_session_tonnage_multipliers_and_hold_seconds() {
     assert_eq!(total_hold_seconds(&exercises, &lifts_only), 0);
     assert_close(session_tonnage(&exercises, &[]), 0.0);
 
-    // Documented decision: session_tonnage sums every set passed in
-    // (warmups included per the SPEC S5.3.5 formula); working-set
-    // tonnage is obtained by pre-filtering warmups at the call site.
+    // Warmup sets are excluded internally (like every other analytics
+    // helper), so callers can pass a session's full set list safely.
     let warmup_only = vec![set_full(
         "w1",
         "db_press",
@@ -354,7 +385,9 @@ fn test_session_tonnage_multipliers_and_hold_seconds() {
         true,
         None,
     )];
-    assert_close(session_tonnage(&exercises, &warmup_only), 200.0);
+    assert_close(session_tonnage(&exercises, &warmup_only), 0.0);
+    let warmup_hold = vec![set_full("w2", "lsit", hours_ago(1), 180.0, 45, true, None)];
+    assert_eq!(total_hold_seconds(&exercises, &warmup_hold), 0);
 }
 
 #[test]
@@ -395,4 +428,46 @@ fn test_weekly_muscle_sets_rolling_window() {
     assert_close(weekly[&MuscleGroup::Biceps], 1.0);
     assert_close(weekly[&MuscleGroup::Forearms], 0.5);
     assert_close(weekly[&MuscleGroup::Calves], 0.0);
+}
+
+#[test]
+fn test_from_sets_variants_match_session_detail_variants() {
+    // The flat-set-list entry points must give identical results to the
+    // SessionDetail variants on the same fixture.
+    let exercises = vec![press(), row()];
+    let sets = vec![
+        set_at("p1", "press", hours_ago(1)),
+        set_at("p2", "press", hours_ago(30)),
+        set_at("r1", "row", hours_ago(2)),
+    ];
+    let sessions = vec![detail("s1", sets.clone())];
+
+    // Recovery: direct expectations plus map equality with the grouped call.
+    let from_sets = compute_muscle_recovery_from_sets(&sets, &exercises, now());
+    let from_details = compute_muscle_recovery(&sessions, &exercises, now());
+    assert_eq!(from_sets, from_details);
+    assert_eq!(from_sets[&MuscleGroup::ChestMid], RecoveryZone::Fatigued);
+    // FrontDelts is secondary for press: 0.5 (1h ago) + 0.5 (30h ago)
+    // reaches 1.0 at the older set.
+    assert_eq!(
+        from_sets[&MuscleGroup::FrontDelts],
+        RecoveryZone::Recovering
+    );
+    assert_eq!(from_sets[&MuscleGroup::Triceps], RecoveryZone::Recovering);
+    assert_eq!(from_sets[&MuscleGroup::Lats], RecoveryZone::Fatigued);
+    // Biceps is only secondary (one row set: 0.5 < 1.0) -> Ready.
+    assert_eq!(from_sets[&MuscleGroup::Biceps], RecoveryZone::Ready);
+    assert_eq!(from_sets.len(), ALL_MUSCLES.len());
+
+    // Weekly sets: direct expectations plus map equality.
+    let weekly_from_sets = weekly_muscle_sets_from_sets(&sets, &exercises, now());
+    let weekly_from_details = weekly_muscle_sets(&sessions, &exercises, now());
+    assert_eq!(weekly_from_sets, weekly_from_details);
+    assert_close(weekly_from_sets[&MuscleGroup::ChestMid], 2.0);
+    assert_close(weekly_from_sets[&MuscleGroup::FrontDelts], 1.0);
+    assert_close(weekly_from_sets[&MuscleGroup::Triceps], 1.0);
+    assert_close(weekly_from_sets[&MuscleGroup::Lats], 1.0);
+    assert_close(weekly_from_sets[&MuscleGroup::Biceps], 0.5);
+    assert_close(weekly_from_sets[&MuscleGroup::Calves], 0.0);
+    assert_eq!(weekly_from_sets.len(), ALL_MUSCLES.len());
 }

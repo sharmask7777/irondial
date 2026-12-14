@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! estimate_1rm(weight_lbs: f64, reps: u32) -> f64
-//! best_estimated_1rm(sets: &[LoggedSet]) -> Option<f64>
+//! best_estimated_1rm(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> Option<f64>
 //! session_tonnage(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> f64
 //! total_hold_seconds(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> u32
 //! weekly_muscle_sets(
@@ -15,20 +15,17 @@
 //! ) -> HashMap<MuscleGroup, f64>
 //! ```
 //!
-//! Warmup policy (a deliberate, documented decision where SPEC §5.3.5 is
-//! silent):
-//! - `best_estimated_1rm` **ignores warmup sets** internally, so PR/history
-//!   callers can pass a session's full set list for one exercise safely.
-//! - `weekly_muscle_sets` excludes warmup sets (SPEC §3.2: ramp-ups are
-//!   "excluded from weekly working volume").
-//! - `session_tonnage` / `total_hold_seconds` sum **every set passed in**,
-//!   warmups included, exactly as the §5.3.5 formula states. Callers that
-//!   want working-set tonnage should pre-filter warmups out.
+//! Warmup policy: **every** analytics helper excludes warmup sets
+//! internally (`is_warmup == true`), matching recovery/progression and
+//! SPEC §3.2 ("excluded from weekly working volume"). Bridge callers can
+//! therefore pass a session's full set list safely — no pre-filtering.
 //!
 //! Definitions are resolved by each set's `exercise_id` (the exercise
-//! actually performed, swapped-to included). Sets whose exercise is not in
-//! the provided catalog contribute 0 to tonnage, hold seconds and weekly
-//! volume.
+//! actually performed, swapped-to included). Sets whose exercise is not
+//! in the provided catalog contribute nothing to any result here.
+//! `best_estimated_1rm` additionally skips `IsometricSeconds` sets: for
+//! those, `reps` stores hold seconds, so an Epley estimate would be
+//! garbage (e.g. a 180 lb / 40 s hold would read as ~420 lb).
 
 use crate::db::SessionDetail;
 use crate::models::{ExerciseDefinition, LoadType, LoggedSet, MuscleGroup};
@@ -53,14 +50,23 @@ pub fn estimate_1rm(weight_lbs: f64, reps: u32) -> f64 {
 }
 
 /// Best (maximum) estimated 1RM across the given sets, **ignoring warmup
-/// sets**. Pass one exercise's sets (a whole session's list is fine if it
-/// holds a single exercise) for a per-exercise PR; the maximum is over
-/// estimated 1RM, so a lighter high-rep set can beat a heavier single.
-/// Returns `None` when no working set has a positive estimate.
-pub fn best_estimated_1rm(sets: &[LoggedSet]) -> Option<f64> {
+/// sets, `IsometricSeconds` sets (whose `reps` field stores seconds, not
+/// repetitions), and sets whose exercise is not in `exercises`**. Pass
+/// one exercise's sets (a whole session's list is fine if it holds a
+/// single exercise) for a per-exercise PR; the maximum is over estimated
+/// 1RM, so a lighter high-rep set can beat a heavier single. Returns
+/// `None` when no qualifying working set has a positive estimate.
+pub fn best_estimated_1rm(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> Option<f64> {
+    let by_id = exercise_lookup(exercises);
     sets.iter()
         .filter(|set| !set.is_warmup)
-        .map(|set| estimate_1rm(set.weight_lbs, set.reps))
+        .filter_map(|set| {
+            let exercise = by_id.get(set.exercise_id.as_str())?;
+            if exercise.load_type == LoadType::IsometricSeconds {
+                return None;
+            }
+            Some(estimate_1rm(set.weight_lbs, set.reps))
+        })
         .filter(|estimate| *estimate > 0.0)
         .reduce(f64::max)
 }
@@ -75,14 +81,15 @@ fn tonnage_multiplier(load_type: LoadType) -> f64 {
     }
 }
 
-/// Session tonnage: `sum(weight_lbs * reps * multiplier)` over every set
-/// passed in (SPEC §5.3.5). Isometric sets contribute 0 here; their
-/// duration is reported by `total_hold_seconds`. Sets with an unknown
-/// exercise, or a non-finite/negative weight, contribute 0. Warmup
-/// filtering is the caller's choice — see the module docs.
+/// Session tonnage: `sum(weight_lbs * reps * multiplier)` over the
+/// **working (non-warmup)** sets (SPEC §5.3.5). Isometric sets contribute
+/// 0 here; their duration is reported by `total_hold_seconds`. Warmup
+/// sets, sets with an unknown exercise, and sets with a
+/// non-finite/negative weight contribute 0.
 pub fn session_tonnage(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> f64 {
     let by_id = exercise_lookup(exercises);
     sets.iter()
+        .filter(|set| !set.is_warmup)
         .map(|set| {
             let Some(exercise) = by_id.get(set.exercise_id.as_str()) else {
                 return 0.0;
@@ -96,15 +103,16 @@ pub fn session_tonnage(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> 
 }
 
 /// Total isometric hold time in seconds: for `IsometricSeconds` sets the
-/// logged `reps` field stores the hold duration in seconds. Sums every
-/// set passed in (warmup filtering is the caller's choice, as in
-/// `session_tonnage`); unknown exercises contribute 0.
+/// logged `reps` field stores the hold duration in seconds. Sums the
+/// working (non-warmup) isometric sets; warmup sets and unknown
+/// exercises contribute 0.
 pub fn total_hold_seconds(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> u32 {
     let by_id = exercise_lookup(exercises);
     sets.iter().fold(0u32, |total, set| {
-        let is_hold = by_id
-            .get(set.exercise_id.as_str())
-            .is_some_and(|exercise| exercise.load_type == LoadType::IsometricSeconds);
+        let is_hold = !set.is_warmup
+            && by_id
+                .get(set.exercise_id.as_str())
+                .is_some_and(|exercise| exercise.load_type == LoadType::IsometricSeconds);
         if is_hold {
             total.saturating_add(set.reps)
         } else {
