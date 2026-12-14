@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/core/weight_format.dart';
 import 'package:irondial/main.dart';
 import 'package:irondial/providers/repository.dart';
@@ -130,7 +130,9 @@ void main() {
     );
     // Kg mode displays the stored 180 lbs converted (81.5 kg).
     expect(
-      tester.widget<EditableText>(find.byType(EditableText).first).controller
+      tester
+          .widget<EditableText>(find.byType(EditableText).first)
+          .controller
           .text,
       '81.5',
     );
@@ -186,10 +188,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('dial-delete-0')));
     await tester.pump(const Duration(milliseconds: 50));
 
-    await _scrollUntilFound(
-      tester,
-      find.byKey(const ValueKey('dial-reset')),
-    );
+    await _scrollUntilFound(tester, find.byKey(const ValueKey('dial-reset')));
     await tester.tap(find.byKey(const ValueKey('dial-reset')));
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -381,10 +380,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Newest first: the Jan 8 Push A card leads.
-    expect(
-      find.byKey(const ValueKey('session-title-new1')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('session-title-new1')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('session-title-new1')));
     await tester.pumpAndSettle();
 
@@ -397,7 +393,7 @@ void main() {
   testWidgets('failed import shows BridgeError message', (tester) async {
     FilePicker.platform = _FakeFilePicker(_jsonResult('not-a-backup'));
     final fake = FakeIronDialRepository()
-      ..importErrorToThrow = rust.BridgeError.db(
+      ..importErrorToThrow = const rust.BridgeError.db(
         message: 'bad backup: schema v99',
       );
     await tester.pumpWidget(_testApp(fake));
@@ -459,10 +455,7 @@ void main() {
       scrollable: find.byType(Scrollable).at(1),
     );
     await tester.pump(const Duration(milliseconds: 50));
-    expect(
-      find.text('Suggested: 15 lb × 8 reps × 2 sets'),
-      findsOneWidget,
-    );
+    expect(find.text('Suggested: 15 lb × 8 reps × 2 sets'), findsOneWidget);
     final dialCurrent = tester.widget<Text>(
       find.byKey(const ValueKey('dial-current')),
     );

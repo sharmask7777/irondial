@@ -43,6 +43,17 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Real-app integration tests (integration_test/, Task 14): drive
+  # main() against the real Rust bridge on a host device (macOS
+  # desktop). Not part of the default `flutter test` run.
+  integration_test:
+    sdk: flutter
+  # Direct (not transitive) so the integration test can install a
+  # temp-dir PathProviderPlatform before main() resolves the DB path
+  # (macOS path_provider_foundation is FFI-based — there is no method
+  # channel to mock; a platform-interface fake is the portable seam).
+  # Keep in step with path_provider's resolved platform interface.
+  path_provider_platform_interface: ^2.1.3
   # Exact version: the 2.13.0 codegen dependency checker mishandles
   # caret constraints (upstream issue #3241; Task 7 fix round 1).
   # After any regen, re-apply the Dart 3.14 `required final` patch

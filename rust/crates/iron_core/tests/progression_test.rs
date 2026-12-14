@@ -340,7 +340,7 @@ fn test_bodyweight_branch_adds_set_max_4_and_caps_load() {
     assert_eq!(rec.suggested_sets, 4);
     assert_eq!(rec.suggested_reps, 12);
     assert!(rec.suggested_weight_lbs <= DIP_BAR_MAX_LOAD_LBS);
-    assert!(rec.warmup_sets.is_empty());
+    assert_eq!(rec.warmup_sets, Vec::new());
 
     // Already at 4 planned sets: never exceeds 4 sets.
     let mut p4 = planned(4, 8, 12);

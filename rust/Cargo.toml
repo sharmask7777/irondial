@@ -1,3 +1,34 @@
 [workspace]
 members = ["crates/iron_core", "crates/iron_bridge"]
 resolver = "2"
+
+# Task 13 guardrails (measured before enabling — see CONTRIBUTING.md):
+# - pedantic = warn: 192 warning lines at enable time (76 in generated
+#   frb_generated.rs, covered by a module-level allow in iron_bridge;
+#   the rest fixed in hand-written code or allow-listed per-site with
+#   a reason). The CI/pre-push gate runs clippy with `-D warnings`,
+#   which promotes this to a hard failure.
+# - complexity = deny: 0 hits at the thresholds in clippy.toml, so it
+#   is green today and stays hard.
+# - nursery is NOT enabled: 237 hits, 202 of them in generated
+#   frb_generated.rs (structure-name repetition, significant-Drop
+#   temporaries); the ~35 hand-written hits are mostly doc-paragraph
+#   style. Revisit when the FRB codegen output changes.
+[workspace.lints.clippy]
+pedantic = "warn"
+complexity = "deny"
+
+[workspace.lints.rust]
+# The `frb` attribute macro expands using a custom `frb_expand` cfg
+# (set by flutter_rust_bridge_codegen during `cargo expand`); declare
+# it known so `-D warnings` clippy builds stay clean. (Was local to
+# iron_bridge; moved to the workspace when lints were centralized.)
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(frb_expand)"] }
+
+# cargo-llvm-cov gate (tool/check_all.sh): generated FRB code is
+# excluded from the line-coverage denominator. NOTE: llvm-cov reads
+# no such key from Cargo.toml; the gate passes
+# `--ignore-filename-regex` on the command line instead. This table
+# documents the intent next to the other thresholds.
+[workspace.metadata.llvm-cov]
+ignore-filename-regex = "frb_generated\\.rs"

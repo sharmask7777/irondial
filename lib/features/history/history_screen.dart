@@ -5,8 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -37,10 +37,12 @@ List<SessionExerciseGroup> groupSetsByExercise(rust.SessionDetail detail) {
   final order = <String>[];
   final byExercise = <String, List<rust.LoggedSet>>{};
   for (final set in detail.sets) {
-    byExercise.putIfAbsent(set.exerciseId, () {
-      order.add(set.exerciseId);
-      return [];
-    }).add(set);
+    byExercise
+        .putIfAbsent(set.exerciseId, () {
+          order.add(set.exerciseId);
+          return [];
+        })
+        .add(set);
   }
   return [
     for (final exerciseId in order)
@@ -176,9 +178,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _export({required bool csv}) async {
@@ -251,7 +252,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               child: const Text('Replace'),
             ),
           ],
-          ),
+        ),
       );
       if (confirmed != true || !mounted) return; // no repository call.
       try {
@@ -279,8 +280,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final unit =
-        ref.watch(settingsProvider).valueOrNull?.unit ??
-        rust.WeightUnit.lbs;
+        ref.watch(settingsProvider).valueOrNull?.unit ?? rust.WeightUnit.lbs;
     final sessionsAsync = ref.watch(sessionsProvider);
 
     return Scaffold(
@@ -289,9 +289,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(child: Text('History error: $error')),
         data: (allSessions) {
-          final sessions =
-              allSessions.where((s) => s.endedAt != null).toList()
-                ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+          final sessions = allSessions.where((s) => s.endedAt != null).toList()
+            ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -301,12 +300,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 children: [
                   FilledButton(
                     key: const ValueKey('export-json'),
-                    onPressed: _busy ? null : () => unawaited(_export(csv: false)),
+                    onPressed: _busy
+                        ? null
+                        : () => unawaited(_export(csv: false)),
                     child: const Text('Export JSON'),
                   ),
                   FilledButton.tonal(
                     key: const ValueKey('export-csv'),
-                    onPressed: _busy ? null : () => unawaited(_export(csv: true)),
+                    onPressed: _busy
+                        ? null
+                        : () => unawaited(_export(csv: true)),
                     child: const Text('Export CSV'),
                   ),
                   OutlinedButton(
@@ -342,9 +345,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Tonnage: ${formatWeight(session.totalVolumeLbs, unit)}',
-            ),
+            Text('Tonnage: ${formatWeight(session.totalVolumeLbs, unit)}'),
             if (session.perceivedFatigue != null)
               Text('Fatigue: ${session.perceivedFatigue}/5'),
             if (session.notes != null && session.notes!.isNotEmpty)
@@ -355,10 +356,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (session.isDeload)
-              const Chip(label: Text('Deload'), visualDensity: VisualDensity.compact),
+              const Chip(
+                label: Text('Deload'),
+                visualDensity: VisualDensity.compact,
+              ),
             if (session.isDeload) const SizedBox(width: 4),
             if (session.isExpress)
-              const Chip(label: Text('Express'), visualDensity: VisualDensity.compact),
+              const Chip(
+                label: Text('Express'),
+                visualDensity: VisualDensity.compact,
+              ),
           ],
         ),
         children: [

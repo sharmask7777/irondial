@@ -2,11 +2,11 @@ use crate::models::DEFAULT_POWERBELL_INCREMENTS_LBS;
 
 const DIAL_MIN_LBS: f64 = 5.0;
 const DIAL_MAX_LBS: f64 = 52.5;
-const LBS_TO_KG: f64 = 0.45359237;
+const LBS_TO_KG: f64 = 0.453_592_37;
 
 /// Drops non-finite/non-positive values, clamps the rest to the physical
 /// dial range [5.0, 52.5] lbs, then sorts and dedupes. An input with no
-/// usable values falls back to the default PowerBell increments.
+/// usable values falls back to the default `PowerBell` increments.
 pub fn sanitize_increments(increments: Vec<f64>) -> Vec<f64> {
     let mut cleaned: Vec<f64> = increments
         .into_iter()
@@ -26,6 +26,7 @@ pub fn sanitize_increments(increments: Vec<f64>) -> Vec<f64> {
 /// down (the lower increment wins); weights outside the dial clamp to
 /// the nearest end. NaN snaps to the minimum (safest dial notch) and
 /// +/-infinity clamp to the maximum/minimum respectively.
+#[must_use]
 pub fn snap_to_dial(weight: f64, increments: &[f64]) -> f64 {
     let sanitized = sanitize_increments(increments.to_vec());
     snap_to_sanitized(weight, &sanitized)
@@ -56,19 +57,33 @@ fn snap_to_sanitized(weight: f64, sanitized: &[f64]) -> f64 {
 
 /// Snaps `current` to the dial, then moves `delta` notches, clamped at
 /// both ends of the dial.
+#[must_use]
 pub fn step_dial(current: f64, delta: i32, increments: &[f64]) -> f64 {
     let sanitized = sanitize_increments(increments.to_vec());
     let snapped = snap_to_sanitized(current, &sanitized);
-    let Some(index) = sanitized.iter().position(|value| *value == snapped) else {
+    // Exact comparison is intentional: `snapped` is copied from
+    // `sanitized` itself, so it is bit-identical to one element.
+    #[allow(clippy::float_cmp)]
+    let pos = sanitized.iter().position(|value| *value == snapped);
+    let Some(index) = pos else {
         return snapped;
     };
-    let last = sanitized.len() as i64 - 1;
-    let target = (index as i64 + i64::from(delta)).clamp(0, last);
-    sanitized.get(target as usize).copied().unwrap_or(snapped)
+    // Sanitized dials are never empty (fallback defaults), and the
+    // target index is clamped to the last notch — same result as the
+    // previous signed-cast clamp, without lossy casts.
+    let last = sanitized.len() - 1;
+    let step = usize::try_from(delta.unsigned_abs()).unwrap_or(usize::MAX);
+    let target = if delta < 0 {
+        index.saturating_sub(step)
+    } else {
+        index.saturating_add(step).min(last)
+    };
+    sanitized.get(target).copied().unwrap_or(snapped)
 }
 
 /// Converts canonical lbs storage to the kg display value, rounded to
 /// the nearest 0.5 kg.
+#[must_use]
 pub fn lbs_to_display_kg(lbs: f64) -> f64 {
     ((lbs * LBS_TO_KG) * 2.0).round() / 2.0
 }

@@ -1,0 +1,28 @@
+#!/bin/sh
+# IronDial pre-push hook (Task 13): fast gates only — rustfmt, clippy
+# -D warnings, flutter analyze, scoped dart format check, cargo test,
+# flutter test. Coverage gates and e2e run in CI (tool/check_all.sh
+# --full / Task 15 workflows), not here, to keep pushes fast.
+#
+# Install once per clone:
+#   git config core.hooksPath .githooks
+#
+# Bypass in a genuine emergency with `git push --no-verify` (say why
+# in the PR/commit body). Git invokes pre-push hooks with
+# $1 = remote name and $2 = remote URL, and feeds the ref lines to
+# read on stdin — neither is a check_all.sh flag (unknown args there
+# exit 2), and the gates always run on the whole tree, so we forward
+# neither: run check_all.sh with no args (fast mode) and stdin from
+# /dev/null so no gate can block on or consume the ref lines.
+ROOT="$(git rev-parse --show-toplevel)" || exit 1
+# Git exports GIT_DIR/GIT_WORK_TREE (etc.) to hooks. Left set, the
+# Flutter tool inherits them and its SDK-version `git describe` runs
+# against *this* repo instead of the Flutter SDK checkout, yielding
+# version 0.0.0-unknown and a spurious pub-version-solving failure
+# at `flutter analyze` (reproduced 2026-12-14; GIT_DIR=$PWD/.git
+# breaks analyze, unset passes). The gates need no git env — unset
+# the leaking variables once ROOT is known.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
+      GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES \
+      GIT_NAMESPACE GIT_PREFIX
+exec "$ROOT/tool/check_all.sh" < /dev/null

@@ -82,10 +82,10 @@ fn complete_session(
     template_id: &str,
     started_at: &str,
     ended_at: &str,
-    sets: Vec<LoggedSet>,
+    sets: &[LoggedSet],
 ) {
     create_session(state, session(id, template_id, started_at, 1)).unwrap();
-    for set in &sets {
+    for set in sets {
         log_set(state, set.clone()).unwrap();
     }
     finish_session(
@@ -272,7 +272,7 @@ fn test_bridge_update_delete_set_and_delete_session() {
     // Delete the session: sets cascade away with it.
     delete_session(&state, "s-mut".to_string()).unwrap();
     assert!(load_session(&state, "s-mut".to_string()).is_err());
-    assert!(list_sessions(&state).unwrap().is_empty());
+    assert_eq!(list_sessions(&state).unwrap(), Vec::new());
     assert!(delete_session(&state, "s-mut".to_string()).is_err());
 }
 
@@ -308,9 +308,10 @@ fn test_bridge_today_first_template_warmup_gating_and_express() {
             .len(),
         2
     );
-    assert!(warmup_sets_for_first_exercise(&state, 2, 20.0)
-        .unwrap()
-        .is_empty());
+    assert_eq!(
+        warmup_sets_for_first_exercise(&state, 2, 20.0).unwrap(),
+        Vec::new()
+    );
 
     // Express flag: suggested sets come from express_sets.
     let express_today = todays_recommendation(&state, true, false).unwrap();
@@ -347,7 +348,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
         "push_a",
         "2026-12-01T10:00:00Z",
         "2026-12-01T11:00:00Z",
-        history_sets,
+        &history_sets,
     );
     let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.template.id, "pull_a", "next after Push A");
@@ -358,7 +359,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
         "pull_a",
         "2026-12-02T10:00:00Z",
         "2026-12-02T11:00:00Z",
-        vec![],
+        &[],
     );
     complete_session(
         &state,
@@ -366,7 +367,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
         "push_b",
         "2026-12-03T10:00:00Z",
         "2026-12-03T11:00:00Z",
-        vec![],
+        &[],
     );
 
     // Next is Pull B. Optional seated calf raise is hidden by default ...
@@ -391,7 +392,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
         "pull_b",
         "2026-12-04T10:00:00Z",
         "2026-12-04T11:00:00Z",
-        vec![],
+        &[],
     );
 
     // Cycle wraps to Push A and progression uses the Push A history.
@@ -420,7 +421,7 @@ fn test_bridge_today_respects_three_day_split() {
         "push_a_3day",
         "2026-12-01T10:00:00Z",
         "2026-12-01T11:00:00Z",
-        vec![],
+        &[],
     );
     let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.template.id, "pull_a_3day");
@@ -455,7 +456,7 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
         "push_a",
         "2026-12-01T10:00:00Z",
         "2026-12-01T11:00:00Z",
-        history_sets,
+        &history_sets,
     );
     complete_session(
         &state,
@@ -463,7 +464,7 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
         "pull_a",
         "2026-12-02T10:00:00Z",
         "2026-12-02T11:00:00Z",
-        vec![],
+        &[],
     );
     complete_session(
         &state,
@@ -471,7 +472,7 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
         "push_b",
         "2026-12-03T10:00:00Z",
         "2026-12-03T11:00:00Z",
-        vec![],
+        &[],
     );
     complete_session(
         &state,
@@ -479,7 +480,7 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
         "pull_b",
         "2026-12-04T10:00:00Z",
         "2026-12-04T11:00:00Z",
-        vec![],
+        &[],
     );
 
     // Baseline (no force, no scheduled deload): progression as usual.
@@ -611,7 +612,7 @@ fn test_bridge_backup_roundtrip_replace_and_csv() {
         "push_a",
         "2026-12-05T10:00:00Z",
         "2026-12-05T11:00:00Z",
-        vec![logged_set(
+        &[logged_set(
             "b1",
             "s-backup",
             "flat_db_press",

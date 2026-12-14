@@ -3,8 +3,8 @@
 import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
@@ -133,8 +133,18 @@ List<LadderPoint> ladderPointsFor(
 }
 
 const _monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 String _dayKey(DateTime date) =>
@@ -243,8 +253,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final unit = ref.watch(settingsProvider).valueOrNull?.unit ??
-        rust.WeightUnit.lbs;
+    final unit =
+        ref.watch(settingsProvider).valueOrNull?.unit ?? rust.WeightUnit.lbs;
     final weeklyAsync = ref.watch(weeklyMuscleSetsProvider);
     final sessions = ref.watch(sessionsProvider).valueOrNull ?? const [];
 
@@ -257,9 +267,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: weeklyAsync.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(),
-                ),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, _) => Text('Volume error: $error'),
                 data: (weekly) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -354,10 +362,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               key: ValueKey('ladder-empty'),
             )
           else ...[
-            SizedBox(
-              height: 220,
-              child: _buildLadderChart(context, unit),
-            ),
+            SizedBox(height: 220, child: _buildLadderChart(context, unit)),
             const SizedBox(height: 4),
             const Text(
               'Amber dots mark a new heaviest notch (max working '
@@ -502,10 +507,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Consistency',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        Text('Consistency', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -639,9 +641,8 @@ class _VolumeRow extends StatelessWidget {
                   volumeStatusLabel(status),
                   style: const TextStyle(fontSize: 11),
                 ),
-                backgroundColor: volumeStatusColor(status).withValues(
-                  alpha: 0.25,
-                ),
+                backgroundColor: volumeStatusColor(status)
+                    .withValues(alpha: 0.25),
               ),
             ],
           ),

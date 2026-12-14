@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart'
-    show IconButton, OutlinedButton, PopupMenuButton;
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/app/router.dart';
 import 'package:irondial/main.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
+import 'package:material_ui/material_ui.dart'
+    show IconButton, OutlinedButton, PopupMenuButton;
 
 import 'fake_irondial_repository.dart';
 
@@ -565,14 +565,8 @@ void main() {
     // ...but there are no log controls: no LOG button/logger card,
     // no edit/delete actions, swap disabled, Finish menu disabled.
     expect(find.byKey(const ValueKey('log-set-button')), findsNothing);
-    expect(
-      find.byKey(const ValueKey('edit-set-finished-1')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('delete-set-finished-1')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('edit-set-finished-1')), findsNothing);
+    expect(find.byKey(const ValueKey('delete-set-finished-1')), findsNothing);
     expect(
       tester
           .widget<PopupMenuButton<String>>(

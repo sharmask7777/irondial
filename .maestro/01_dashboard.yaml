@@ -1,0 +1,23 @@
+# IronDial Maestro flow 01: dashboard hero + tab navigation.
+#
+# Precondition: fresh install / cleared app data (the seeded DB's
+# first template is Push A / Day 1). CI emulators install fresh;
+# locally `tool/run_e2e_local.sh` runs `pm clear` before the suite.
+# Run order matters: this flow must run BEFORE 03_finish_history
+# (finishing Push A rotates the hero). `maestro test .maestro/`
+# executes directory flows in reverse order (Maestro 2.12.1), so
+# invoke the files explicitly in 01,02,03 order — the local script
+# and CI do exactly that.
+# Selectors use visible text (Flutter semantics): the hero title is
+# rendered as "Day 1: Push A" and the bottom-nav labels are
+# Today / Analytics / History / Settings.
+appId: com.irondial.irondial
+---
+- launchApp
+- assertVisible: ".*Push A.*"
+- assertVisible: "Start Workout"
+- tapOn: ".*Settings.*"
+- assertVisible: ".*Weight unit.*"
+- tapOn: ".*Today.*"
+- assertVisible: ".*Push A.*"
+- assertVisible: "Start Workout"

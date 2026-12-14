@@ -1,0 +1,234 @@
+// Real-app integration test (Task 14): drives the production
+// `main()` against the real Rust bridge (libiron_bridge via
+// `RustLib.init()`) on a host device — no fake repository.
+//
+// Run with:
+//   flutter test integration_test/app_flow_test.dart -d macos
+//
+// Hermetic DB: `main()` resolves the documents directory through
+// path_provider and opens `<documents>/irondial.db` there. On macOS,
+// path_provider (2.1.x) is implemented by path_provider_foundation
+// over FFI (no `plugins.flutter.io/path_provider` method channel
+// exists to mock — verified in the installed 2.1.6/2.6.0 sources), so
+// this test installs a `PathProviderPlatform` fake that returns a
+// fresh per-run sub-directory of the *real* documents dir (sandbox-
+// safe on macOS) before calling `main()`. Every run therefore starts
+// from an empty, freshly seeded DB: deterministic first template
+// (Push A), no dependence on prior runs' history.
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:irondial/main.dart' as app;
+import 'package:path_provider/path_provider.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+/// Returns [documentsPath] for every directory query. Installed
+/// before `app.main()` so the real bridge opens its DB there.
+/// Extending [PathProviderPlatform] passes the platform-interface
+/// token verification in the instance setter.
+class _FixedDocumentsPathProvider extends PathProviderPlatform {
+  _FixedDocumentsPathProvider(this.documentsPath);
+
+  final String documentsPath;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => documentsPath;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => documentsPath;
+
+  @override
+  Future<String?> getTemporaryPath() async => documentsPath;
+
+  @override
+  Future<String?> getApplicationCachePath() async => documentsPath;
+
+  @override
+  Future<String?> getLibraryPath() async => documentsPath;
+}
+
+/// Polls [finder] with real delays + pumps until it matches or
+/// [label] times out. The player runs a 1s elapsed timer, so
+/// `pumpAndSettle` is never used after navigation; native FRB calls
+/// complete on the real event loop, hence `runAsync` for the wait.
+Future<void> _waitFor(
+  WidgetTester tester,
+  Finder finder,
+  String label, {
+  Duration timeout = const Duration(seconds: 60),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+  }
+  fail('timed out waiting for $label');
+}
+
+Future<void> _tapVisible(
+  WidgetTester tester,
+  Finder finder,
+  String label,
+) async {
+  await _waitFor(tester, finder, label);
+  await tester.ensureVisible(finder.first);
+  await tester.pump();
+  await tester.tap(finder.first);
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('real app: dashboard -> log set -> rest -> finish -> history', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // Fresh hermetic documents dir (see file header), then boot the
+    // real app against the real Rust bridge.
+    late Directory dbDir;
+    await tester.runAsync(() async {
+      final realDocuments = await getApplicationDocumentsDirectory();
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      dbDir = Directory('${realDocuments.path}/irondial-itest-$stamp');
+      await dbDir.create(recursive: true);
+    });
+    PathProviderPlatform.instance = _FixedDocumentsPathProvider(dbDir.path);
+    debugPrint('integration_test: db dir = ${dbDir.path}');
+
+    await tester.runAsync(app.main);
+    await _waitFor(tester, find.text('Start Workout'), 'dashboard');
+
+    // Dashboard: freshly seeded DB -> first template is Push A.
+    debugPrint('integration_test: dashboard hero + start workout');
+    expect(find.textContaining('Day 1'), findsWidgets);
+    expect(find.textContaining('Push A'), findsWidgets);
+    expect(find.text('Start Workout'), findsOneWidget);
+
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('start-workout')),
+      'start-workout button',
+    );
+
+    // Player: first Push A exercise is a dial (PowerBell) exercise.
+    await _waitFor(
+      tester,
+      find.text('Flat Dumbbell Bench Press'),
+      'first exercise',
+    );
+    debugPrint('integration_test: player loaded first exercise');
+    expect(
+      find.byKey(const ValueKey('dial-chip')),
+      findsOneWidget,
+      reason: 'PowerBell dial chip must be visible for a dial exercise',
+    );
+    final repsFinder = find.byKey(const ValueKey('reps-value'));
+    expect(repsFinder, findsOneWidget);
+    final repsBefore = tester.widget<Text>(repsFinder).data;
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('reps-plus')),
+      'reps-plus button',
+    );
+    final repsAfter = tester.widget<Text>(repsFinder).data;
+    expect(
+      repsAfter,
+      isNot(repsBefore),
+      reason:
+          'tapping reps-plus must change the reps readout '
+          '(before: $repsBefore, after: $repsAfter)',
+    );
+
+    // LOG SET -> rest drawer with a Next Up preview; skip the rest.
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('log-set-button')),
+      'LOG SET button',
+    );
+    await _waitFor(
+      tester,
+      find.byKey(const ValueKey('rest-timer-drawer')),
+      'rest drawer',
+    );
+    debugPrint('integration_test: rest drawer after LOG SET');
+    final nextUp = tester
+        .widget<Text>(find.byKey(const ValueKey('rest-next-up')))
+        .data;
+    expect(nextUp, startsWith('Next Up:'));
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('rest-skip')),
+      'rest skip button',
+    );
+    await _waitFor(
+      tester,
+      find.byKey(const ValueKey('log-set-button')),
+      'logger back after skip',
+    );
+
+    // Finish via the app-bar menu -> fatigue picker -> Save -> Done.
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('workout-menu')),
+      'workout menu',
+    );
+    await _tapVisible(tester, find.text('Finish'), 'Finish menu item');
+    await _waitFor(
+      tester,
+      find.byKey(const ValueKey('finish-save')),
+      'finish sheet Save button',
+    );
+    debugPrint('integration_test: finish sheet, picking fatigue 4');
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('fatigue-4')),
+      'fatigue-4 chip',
+    );
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('finish-save')),
+      'finish Save button',
+    );
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('finish-done')),
+      'finish Done button',
+    );
+
+    // Back on the dashboard after Done.
+    await _waitFor(
+      tester,
+      find.text('Start Workout'),
+      'dashboard after finish',
+    );
+    debugPrint('integration_test: back on dashboard, opening History');
+
+    // History contains the finished session (fatigue persisted).
+    await _tapVisible(tester, find.text('History'), 'History tab');
+    await _waitFor(tester, find.text('Export JSON'), 'history screen');
+    expect(find.textContaining('Push A'), findsWidgets);
+    expect(find.textContaining('Fatigue: 4/5'), findsWidgets);
+    expect(find.text('No finished workouts yet.'), findsNothing);
+    debugPrint('integration_test: finished session visible in History');
+
+    // Best-effort cleanup of the hermetic DB dir (the bridge handle
+    // is still open; unlinking an open SQLite file is fine on macOS).
+    await tester.runAsync(() async {
+      try {
+        await dbDir.delete(recursive: true);
+      } catch (_) {
+        // Leftover temp dirs are harmless; never fail the test on cleanup.
+      }
+    });
+  });
+}

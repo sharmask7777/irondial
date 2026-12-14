@@ -3,8 +3,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
@@ -73,8 +73,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _expressDefault = false;
   bool _includeCalves = false;
   int _deloadFrequency = 6;
-  final TextEditingController _restCompoundController =
-      TextEditingController();
+  final TextEditingController _restCompoundController = TextEditingController();
   final TextEditingController _restIsolationController =
       TextEditingController();
   bool _haptics = true;
@@ -222,9 +221,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _startDeloadWeek() {
@@ -256,10 +254,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: rust.WeightUnit.lbs,
                       label: Text('lbs'),
                     ),
-                    ButtonSegment(
-                      value: rust.WeightUnit.kg,
-                      label: Text('kg'),
-                    ),
+                    ButtonSegment(value: rust.WeightUnit.kg, label: Text('kg')),
                   ],
                   selected: {_unit},
                   onSelectionChanged: (selection) {
@@ -317,8 +312,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   key: const ValueKey('express-default-toggle'),
                   title: const Text('Express 25-Min by default'),
                   value: _expressDefault,
-                  onChanged: (value) =>
-                      setState(() => _expressDefault = value),
+                  onChanged: (value) => setState(() => _expressDefault = value),
                 ),
                 SwitchListTile(
                   key: const ValueKey('include-calves-toggle'),
@@ -470,9 +464,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onPressed: () => setState(() {
                         _setDialValues(PowerBellDial.defaultIncrements);
                       }),
-                      child: const Text(
-                        'Reset to Cube Club 5–52.5 lb Default',
-                      ),
+                      child: const Text('Reset to Cube Club 5–52.5 lb Default'),
                     ),
                   ],
                 ),

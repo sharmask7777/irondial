@@ -1,0 +1,271 @@
+# Contributing & quality gates
+
+IronDial's guardrails are **measured, then set** (Task 13,
+2026-12-14): every threshold below was derived from a real run on this
+codebase, and every gate is green locally. Raise thresholds as the
+codebase improves; never lower one to make a regression pass without
+recording why here.
+
+## Install the pre-push hook (once per clone)
+
+```sh
+git config core.hooksPath .githooks
+```
+
+`.githooks/pre-push` runs the fast gates (`tool/check_all.sh`):
+rustfmt check, clippy `-D warnings`, `flutter analyze`, scoped
+`dart format` check, `cargo test`, `flutter test`. Coverage and e2e
+are deliberately not in the hook (too slow for push — an emulator
+boot alone takes minutes); they run in CI (`.github/workflows/ci.yml`)
+and locally via `tool/run_e2e_local.sh` (see "Maestro e2e" below).
+The hook stays fast-gates-only by design; do not add emulator or
+simulator runs to it.
+Bypass with `git push --no-verify` only in a genuine emergency, and
+say why in the commit/PR body.
+
+## Gate reference
+
+Run everything locally any time:
+
+```sh
+tool/check_all.sh          # fast gates (same as pre-push)
+tool/check_all.sh --full   # fast + coverage gates (what CI runs)
+tool/check_all.sh --coverage
+```
+
+Flutter is resolved from `~/flutter/bin/flutter` first, then `$PATH`
+(override with `FLUTTER=`, `DART=`, `CARGO=`).
+
+| Gate | Command | Threshold | Measured (2026-12-14) |
+|---|---|---|---|
+| rustfmt | `cargo fmt --all --check` | contains `--check` | clean |
+| clippy (pedantic + complexity) | `cargo clippy --workspace --all-targets -- -D warnings` | zero warnings | pedantic was 192 hits before fixes → 0 |
+| cargo test | `cargo test --workspace` | all pass | 93 tests pass |
+| flutter analyze | `flutter analyze` | no issues | clean |
+| dart format (scoped) | `dart format --set-exit-if-changed --output=none lib/app lib/features lib/widgets lib/core lib/providers lib/main.dart test` | no changes | clean after reflow commit |
+| Rust line coverage | `cargo llvm-cov --workspace --ignore-filename-regex 'frb_generated\.rs' --fail-under-lines 90` | ≥ 90% hand-written | **92.44%** (1491/1613 lines, 122 missed) |
+| Dart line coverage | `flutter test --coverage` + `python3 tool/check_coverage.py` | ≥ 82.0% hand-written | **84.10%** (1708/2031 lines) |
+
+Coverage gate failure modes were proven locally before committing:
+`cargo llvm-cov … --fail-under-lines 99.9` exits 1, and
+`python3 tool/check_coverage.py --threshold 99.9` exits 1 (both
+against the real measured coverage above; thresholds in the scripts
+were not changed for the proof).
+
+**Ratchets.** Rust coverage: 92.44% floored to the nearest 5 is 90 —
+that is the gate, leaving a 2.44 pt buffer for line-count churn.
+Dart coverage: measured −2.1 pts buffer (84.10% → 82.0 gate). When a
+change genuinely adds well-tested code, raise the gate in
+`tool/check_all.sh` (`RUST_COV_MIN` / `FLUTTER_COV_MIN`) and update
+the measured column here.
+
+**Integration coverage is not merged (known gap, Task 13 concern).**
+`flutter test --coverage` only runs `test/` (unit/widget tests with a
+fake repository), so `lib/providers/repository.dart` — the real FRB
+adapter — sits at ~20.8% in the unit lcov even though the integration
+test below exercises it against the real bridge. Merging the
+integration run's coverage into the gate denominator is future work;
+do not raise `FLUTTER_COV_MIN` on the basis of un-merged integration
+coverage, and do not lower it because of `repository.dart`.
+
+## Integration tests (real Rust bridge, not in `check_all`)
+
+`integration_test/app_flow_test.dart` calls the real `main()` (no fake
+repository) and drives the full flow on a host device: dashboard
+(seeded Push A hero) → Start Workout → dial/reps visible → LOG SET →
+rest drawer with Next Up → skip rest → Finish sheet → fatigue 4 →
+Save → Done → dashboard → History shows the finished session.
+
+```sh
+flutter test integration_test/app_flow_test.dart -d macos
+```
+
+Verified green locally on macOS desktop (2026-12-14, run twice;
+`All tests passed!`). The DB is hermetic: the test installs a
+`PathProviderPlatform` fake returning a fresh sub-directory of the
+real documents dir before `main()` runs (macOS `path_provider`
+is FFI-based, so there is no method channel to mock), and deletes it
+afterwards. These tests are deliberately **not** part of
+`tool/check_all.sh` or the pre-push hook (they need a device/build);
+`flutter test` (no args) still runs only the 53 unit/widget tests.
+CI runs them on `macos-latest` in the `flutter` job (Task 15).
+
+## CI (`.github/workflows/ci.yml`)
+
+Runs on every PR and push to `main`. Job → local equivalent:
+
+| Job | Runs-on | Local equivalent |
+|---|---|---|
+| `rust` | ubuntu | rustfmt `--check`, clippy `-D warnings`, `cargo test`, `cargo llvm-cov … --fail-under-lines 90` (excl. `frb_generated.rs`) |
+| `flutter` | macos | `flutter analyze`, scoped `dart format` check, `flutter test --coverage` + `tool/check_coverage.py` (82.0), integration test `-d macos` |
+| `codegen` | ubuntu | `tool/check_codegen.sh` (FRB 2.13.0 regen + freezed patch must be diff-clean) |
+| `apk` | ubuntu | `flutter build apk --debug` + `unzip -l` must list `libiron_bridge.so` |
+| `e2e-android` | ubuntu | Maestro flows on an emulator (API 35 `google_apis` x86_64; local runs use API 37.0 arm64 — see below) |
+| `e2e-ios` | macos | Maestro flows on an iOS simulator (best effort) |
+
+Flutter is pinned to 3.50.3 (stable) via `subosito/flutter-action`;
+Rust via `dtolnay/rust-toolchain@stable`.
+
+## Maestro e2e (`.maestro/`)
+
+Black-box UI flows over the installed app (`com.irondial.irondial`
+on both platforms), driven by visible-text semantics:
+
+- `01_dashboard.yaml` — hero ("Day 1: Push A") + Start Workout
+  visible; Settings tab → back to Today.
+- `02_log_set.yaml` — Start Workout → LOG SET/dial visible → reps
+  "+" → LOG SET → rest drawer "Next Up" → Skip.
+- `03_finish_history.yaml` — self-contained: start, log a set,
+  finish via the app-bar menu (fatigue 4 → Save → Done), History
+  shows the Push A row with `Fatigue: 4/5`.
+
+Selector notes (verified against the Android hierarchy, Maestro
+2.12.1): Flutter `ValueKey`s do **not** surface as Android
+resource-ids (they are empty), so flows match on text semantics.
+Maestro text matching is anchored, and Flutter merges some nodes
+(tab labels render as `Settings\nTab 4 of 4`, the rest-drawer
+label as `86, Next Up: …\n1:43`), so patterns are written as
+`.*Settings.*`, `.*Next Up:.*`, etc. Icon-button tooltips become
+the semantics label (`More reps`, `Finish/Discard`).
+
+Preconditions and order: flows assume a fresh/cleared app database
+(the seeded first template is Push A), and **01 must run before
+03** — finishing Push A rotates the dashboard hero. Invoke the
+files explicitly in 01,02,03 order; `maestro test .maestro/` runs
+directory flows in reverse order (verified locally) and breaks
+01. `tool/run_e2e_local.sh` and both CI e2e jobs already do this.
+
+Run locally:
+
+```sh
+tool/run_e2e_local.sh                 # Android emulator (default)
+tool/run_e2e_local.sh --ios           # iOS simulator
+tool/run_e2e_local.sh .maestro/02_log_set.yaml   # single flow
+```
+
+The Android path builds the debug APK, boots AVD
+`Medium_Phone_API_37.0` headless (system-images android-37.0
+`google_apis_playstore` arm64 under `~/Library/Android/sdk`; an
+emulator started by the script is killed on exit, `KEEP_EMULATOR=1`
+keeps it), installs, `pm clear`s the app (fresh seeded DB), and
+runs Maestro. `cmdline-tools`/`avdmanager` is not installed on the
+reference machine, so the script does not create AVDs — the header
+of `tool/run_e2e_local.sh` documents the one-time creation commands
+(Android Studio, or Google's commandlinetools zip). The iOS path
+builds `--simulator`, boots the first available iPhone simulator
+(`IOS_SIMULATOR_UDID` overrides), installs via `simctl`, and runs
+the same flows. E2E is **not** in the pre-push hook; CI + this
+script are the entry points.
+
+## CLI harness smoke (CLI-Anything pattern, ADAPT)
+
+`HKUDS/CLI-Anything` was evaluated in Task 14: **adapt the pattern,
+reject the generator** (Python/Click codegen for GUI-app backends
+does not fit a Flutter+FRB app whose backend is already a typed Rust
+library). Rationale and evidence: `docs/adr/cli-anything-adapt.md`.
+The adapted, native equivalent is a Rust example over `iron_core`
+(seed → session → log sets → finish → JSON/CSV export → summary):
+
+```sh
+tool/cli_harness_smoke.sh   # fresh temp DB, asserts summary + artifacts
+```
+
+It is not part of `check_all.sh`; clippy pedantic and the llvm-cov
+gate cover the example unchanged (examples are not in the llvm-cov
+denominator — measured 92.44% before and after adding it).
+
+### cargo audit (informational, not a blocking gate yet)
+
+`cargo install cargo-audit` then `cargo audit` (from `rust/`). Run
+2026-12-14 on this tree: **1 vulnerability** — `libsqlite3-sys` 0.30.1
+(bundled SQLite via `rusqlite` 0.32; RUSTSEC-2026-0459, fix ≥ 0.39
+requires a rusqlite major bump — deferred to a dedicated dependency
+task, not smuggled into the lint pass) and **1 unmaintained warning**
+(`chrono`, RUSTSEC-2026-0543, no fixed upgrade). It is not wired into
+`tool/check_all.sh` because it is currently red; wire it up (with the
+dependency bump) when the rusqlite upgrade lands.
+
+## Rust lints
+
+Configured in `rust/Cargo.toml` (`[workspace.lints]`, both crates opt
+in with `[lints] workspace = true`) and `rust/clippy.toml`:
+
+- **`clippy::pedantic = warn`** — promoted to a hard failure by the
+  `-D warnings` in every gate. Measured at enable time: **192
+  warning lines**, of which 76 were in generated
+  `frb_generated.rs` and the rest in hand-written code. Now **0**.
+- **`clippy::complexity = deny`** — 0 hits at the configured
+  thresholds, so hard-deny is green today and stays hard.
+- **`clippy::nursery`: not enabled.** Measured 237 hits, 202 of them
+  in generated `frb_generated.rs` (`structure_name_repetition`,
+  significant-`Drop` temporaries). The ~35 hand-written hits are
+  mostly doc-paragraph-length style. Revisit if FRB codegen output
+  changes; enabling it now would be allow-list noise, not signal.
+- **Complexity thresholds** (`rust/clippy.toml`): measured by
+  scanning with `cognitive-complexity-threshold = 10` first —
+  production code max ≤ 10; the worst offenders are long test
+  scenarios (max **21**, in `tests/seed_test.rs`). Threshold is
+  **25** (green with headroom; ratchet down toward 15 once test
+  scenarios are split into helpers). `too-many-arguments-threshold`
+  kept explicit at the clippy default **7** (0 hits).
+
+### Allow-list inventory (Rust)
+
+Per-site `#[allow(...)]` only, each with a reason comment at the site:
+
+| Site | Lint | Why not fixed |
+|---|---|---|
+| `iron_bridge/src/lib.rs`, module `frb_generated` | 8 pedantic cast/style lints | Generated by FRB codegen 2.13.0 (76 hits). The allow is on the module declaration in this hand-written file so it survives regen; do not hand-edit the generated file for lint. |
+| `iron_bridge/src/api.rs` (13 FRB entry points) | `needless_pass_by_value` | Generated glue passes owned `String`/struct values; changing signatures to references breaks `frb_generated.rs` and the Dart surface. |
+| `iron_core/src/dial.rs` (`step_dial`) | `float_cmp` | Exact comparison is correct by construction: the snapped value is copied from the same slice being searched. |
+| `iron_core/src/progression.rs` (deload sets) | `cast_possible_truncation`, `cast_sign_loss` | Value is clamped to `[0, u8::MAX]` immediately before the cast. |
+| `iron_core/src/progression.rs` (working-set count) | `cast_precision_loss` | In-memory count cannot approach f64's 2^53 exact-integer limit. |
+| `iron_bridge/src/api.rs` (template index) | `cast_possible_truncation` | Index into one template's handful of planned exercises. |
+| `iron_core/src/models.rs` (`UserSettings`) | `struct_excessive_bools` | Four independent toggles persisted by name in the JSON settings blob and mirrored to Dart; regrouping would break stored-blob compatibility. |
+
+Pre-existing allows (not Task 13): `too_many_arguments` in
+`db.rs::finish_session`, seed test helpers, `bridge_test` helpers;
+`type_complexity` in one seed test.
+
+Everything else was fixed mechanically and behavior-identically:
+`# Errors` doc sections (49 functions), `#[must_use]` (17 pure
+functions), `map_or_default`, explicit enum-variant imports in
+`seed.rs`, doc-backticks/literal separators, cast-free index clamp in
+`dial.rs::step_dial`, and test helper signature / `assert_eq!` fixes.
+Verify after any change with `cargo test --workspace` (93 tests).
+
+## Dart lints & formatting
+
+`analysis_options.yaml`: `package:flutter_lints/flutter.yaml`
+(recommended) plus extras that pass today on hand-written scopes:
+`prefer_const_constructors`, `prefer_const_constructors_in_immutables`,
+`prefer_const_literals_to_create_immutables`,
+`avoid_unnecessary_containers`, `use_super_parameters`,
+`unnecessary_this`, `prefer_single_quotes`, `require_trailing_commas`,
+`directives_ordering`, `sized_box_for_whitespace`,
+`unnecessary_string_interpolations`, `discarded_futures`,
+`unawaited_futures`, `avoid_relative_lib_imports`, `avoid_print`.
+The selected strict lints are also listed under `analyzer.errors`
+as `error`, so a hit fails `flutter analyze` as an error, not an
+info. Trial run measured 101 extra hits, 77 of them in generated
+`lib/src/rust` (mostly `prefer_single_quotes`); hand-written fixes
+were import ordering + 1 `const` (via `dart fix`).
+
+Generated code is out of scope for style gates, consistently:
+
+- **Analyzer**: `lib/src/rust/**` excluded (codegen owns it).
+- **Format**: `dart format` gate targets only `lib/app`,
+  `lib/features`, `lib/widgets`, `lib/core`, `lib/providers`,
+  `lib/main.dart`, `test`. The SDK formatter reflows pre-existing
+  hand-written lines (done once, behavior-identical, in
+  `c5494fd`); generated Dart is formatted by codegen, so formatting
+  it here would be churn undone by the next regen (1 file,
+  `api.freezed.dart`, differs today).
+- **Coverage**: `lib/src/rust/` excluded from numerator and
+  denominator in `tool/check_coverage.py` (its lines are not
+  executed by widget tests using the fake repository).
+
+After regenerating bridge code, the module-level clippy allow in
+`iron_bridge/src/lib.rs` needs no re-application (it is not in the
+generated file), but the freezed `required final` patch in the
+README still applies.

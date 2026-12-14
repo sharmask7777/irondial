@@ -1,0 +1,24 @@
+# IronDial Maestro flow 02: start workout, bump reps, LOG SET,
+# rest drawer ("Next Up") appears, Skip returns to the logger.
+#
+# Precondition: fresh install / cleared app data (same as 01; the
+# first Push A exercise is a PowerBell dial exercise). This flow is
+# self-contained: it launches the app itself and does not depend on
+# 01 having run. On a dirty install the hero template may differ —
+# `tool/run_e2e_local.sh` clears app data before the suite.
+#
+# Selectors: visible/logger text. The reps stepper's "+" button
+# carries the tooltip semantics label "More reps" (ValueKey
+# `reps-plus`); LOG SET is the logger button text ("✓ LOG SET").
+appId: com.irondial.irondial
+---
+- launchApp
+- tapOn: "Start Workout"
+- assertVisible: ".*LOG SET.*"
+- assertVisible: "Dial .*"
+- tapOn: "More reps"
+- assertVisible: ".*LOG SET.*"
+- tapOn: ".*LOG SET.*"
+- assertVisible: ".*Next Up:.*"
+- tapOn: "Skip"
+- assertVisible: ".*LOG SET.*"
