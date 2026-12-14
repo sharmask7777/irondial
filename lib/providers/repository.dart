@@ -217,6 +217,16 @@ final todaysRecommendationProvider = FutureProvider<rust.TodayWorkout>((
   return repository.todaysRecommendation(express: settings.expressModeDefault);
 });
 
+/// Same as [todaysRecommendationProvider] but with an explicit
+/// (locally overridden) express flag — the dashboard Express toggle
+/// re-fetches through this family keyed by the override value.
+final todaysRecommendationExpressProvider =
+    FutureProvider.family<rust.TodayWorkout, bool>((ref, express) {
+      return ref
+          .watch(ironDialRepositoryProvider)
+          .todaysRecommendation(express: express);
+    });
+
 /// All past sessions, newest first as returned by the bridge.
 final sessionsProvider = FutureProvider<List<rust.WorkoutSession>>((ref) {
   return ref.watch(ironDialRepositoryProvider).listSessions();

@@ -1,0 +1,950 @@
+// Flutter 3.50 replaces package:flutter/material.dart with
+// material_ui (same widget library, new package); see pubspec.yaml.
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../../providers/repository.dart';
+import '../../src/rust/api.dart' as rust;
+import '../../widgets/equipment_badges.dart';
+import '../../widgets/powerbell_dial.dart';
+import '../../widgets/rest_timer_drawer.dart';
+
+/// Dip-bar (Decathlon TS100) max total load, lbs (SPEC §2).
+const dipBarMaxLoadLbs = 286.6;
+
+/// Active workout player (SPEC §6 screen 2).
+///
+/// Loads today's recommendation entries (or, when [templateId] names
+/// a different template than today's, synthesizes entries from
+/// `getTemplate` + `listExercises` as a documented fallback — the
+/// bridge has no by-template recommendation call). [sessionId] is
+/// the session row created by the dashboard and used for logging.
+class WorkoutPlayerScreen extends ConsumerStatefulWidget {
+  const WorkoutPlayerScreen({
+    required this.sessionId,
+    this.templateId,
+    this.express,
+    this.isDeload,
+    super.key,
+  });
+
+  final String sessionId;
+  final String? templateId;
+  final bool? express;
+  final bool? isDeload;
+
+  @override
+  ConsumerState<WorkoutPlayerScreen> createState() =>
+      _WorkoutPlayerScreenState();
+}
+
+class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
+  List<rust.TodayExerciseEntry> _entries = const [];
+  String _templateTitle = 'Workout';
+  rust.UserSettings? _settings;
+  bool _loading = true;
+  String? _error;
+  bool _isExpress = false;
+  bool _isDeload = false;
+
+  int _index = 0;
+  int _elapsedSeconds = 0;
+  Timer? _elapsedTimer;
+
+  // Per-entry-index local logger state.
+  final Map<int, double> _weightByIndex = {};
+  final Map<int, int> _repsByIndex = {};
+  final Map<int, int> _rirByIndex = {};
+  final Map<int, double> _addedByIndex = {};
+  final Map<int, rust.ExerciseDefinition> _exerciseByIndex = {};
+  final Map<int, String> _swappedFromByIndex = {};
+  late List<List<rust.LoggedSet>> _loggedByIndex = [];
+
+  bool _showWarmups = false;
+  bool _showRest = false;
+  int _restSeconds = 0;
+  int _restRunId = 0;
+  String _nextUpText = '';
+  bool _logging = false;
+
+  List<double> get _increments {
+    final fromSettings = _settings?.dialIncrementsLbs.toList() ?? const [];
+    return fromSettings.isEmpty
+        ? PowerBellDial.defaultIncrements
+        : fromSettings;
+  }
+
+  double _snap(double weight) {
+    final increments = _increments;
+    var best = increments.first;
+    var bestDistance = (weight - best).abs();
+    for (final notch in increments.skip(1)) {
+      final distance = (weight - notch).abs();
+      if (distance < bestDistance) {
+        best = notch;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  rust.ExerciseDefinition _effectiveExercise(int index) =>
+      _exerciseByIndex[index] ?? _entries[index].exercise;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_enableWakelock());
+    _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _elapsedSeconds++);
+    });
+    unawaited(_load());
+  }
+
+  Future<void> _enableWakelock() async {
+    try {
+      await WakelockPlus.enable();
+    } catch (_) {
+      // Headless/tests: wakelock is best-effort.
+    }
+  }
+
+  Future<void> _disableWakelock() async {
+    try {
+      await WakelockPlus.disable();
+    } catch (_) {
+      // Headless/tests: wakelock is best-effort.
+    }
+  }
+
+  @override
+  void dispose() {
+    _elapsedTimer?.cancel();
+    unawaited(_disableWakelock());
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final repository = ref.read(ironDialRepositoryProvider);
+      final settings = await repository.getSettings();
+      _settings = settings;
+      final express = widget.express ?? settings.expressModeDefault;
+      final today = await repository.todaysRecommendation(express: express);
+
+      var entries = today.entries;
+      var title = today.template.title;
+      if (widget.templateId != null && widget.templateId != today.template.id) {
+        final fallback = await _fallbackEntries(
+          repository,
+          widget.templateId!,
+          express,
+        );
+        entries = fallback.$1;
+        title = fallback.$2;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _settings = settings;
+        _entries = entries;
+        _templateTitle = title;
+        _isExpress = today.isExpress;
+        _isDeload = widget.isDeload ?? today.isDeloadSuggested;
+        _loggedByIndex = List.generate(
+          entries.length,
+          (_) => <rust.LoggedSet>[],
+        );
+        for (var i = 0; i < entries.length; i++) {
+          final entry = entries[i];
+          _weightByIndex[i] = _snap(entry.recommendation.suggestedWeightLbs);
+          _repsByIndex[i] = entry.recommendation.suggestedReps > 0
+              ? entry.recommendation.suggestedReps
+              : entry.planned.repMin;
+          _rirByIndex[i] = entry.planned.targetRir.clamp(0, 3);
+          _addedByIndex[i] = 0;
+        }
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$error';
+        _loading = false;
+      });
+    }
+  }
+
+  /// Entries for a non-today template via getTemplate/listExercises.
+  /// Returns the entries plus the template title for the app bar.
+  Future<(List<rust.TodayExerciseEntry>, String)> _fallbackEntries(
+    IronDialRepository repository,
+    String templateId,
+    bool express,
+  ) async {
+    final template = await repository.getTemplate(templateId);
+    final catalog = await repository.listExercises();
+    final byId = {for (final e in catalog) e.id: e};
+    final result = <rust.TodayExerciseEntry>[];
+    for (var i = 0; i < template.planned.length; i++) {
+      final planned = template.planned[i];
+      if (planned.isOptional && !(_settings?.includeOptionalCalves ?? false)) {
+        continue;
+      }
+      final exercise = byId[planned.exerciseId];
+      if (exercise == null) continue;
+      var warmups = const <(double, int)>[];
+      if (result.isEmpty && exercise.usesPowerbells) {
+        warmups = await repository.warmupSetsForFirstExercise(
+          exerciseOrder: 1,
+          targetWeightLbs: exercise.isCompound ? 15 : 10,
+        );
+      }
+      result.add(
+        rust.TodayExerciseEntry(
+          exerciseOrder: i + 1,
+          planned: planned,
+          exercise: exercise,
+          recommendation: rust.NextTargetRecommendation(
+            suggestedWeightLbs: exercise.isCompound ? 15 : 10,
+            suggestedReps: planned.repMin,
+            suggestedSets: express ? planned.expressSets : planned.targetSets,
+            rationale: 'Template plan (no progression history).',
+            warmupSets: warmups,
+          ),
+        ),
+      );
+    }
+    return (result, template.title);
+  }
+
+  /// Express rest choice (SPEC §3.1 "caps rest at 60–75s"): clamp the
+  /// exercise rest into the 60–75s band when express is on.
+  int _restSecondsFor(rust.TodayExerciseEntry entry) {
+    final rest = entry.planned.restSeconds;
+    return _isExpress ? rest.clamp(60, 75) : rest;
+  }
+
+  String _nextUpTextFor(int fromIndex) {
+    if (fromIndex + 1 >= _entries.length) {
+      return 'Next Up: Finish workout';
+    }
+    final nextIndex = fromIndex + 1;
+    final exercise = _effectiveExercise(nextIndex);
+    final parts = <String>[exercise.name];
+    final bench = benchAngleLabel(exercise.benchAngle);
+    if (bench != null) parts.add(bench);
+    final dip = dipBarLabel(exercise.dipBarHeight);
+    if (dip != null) parts.add(dip);
+    if (exercise.usesPowerbells) {
+      final weight =
+          _weightByIndex[nextIndex] ??
+          _entries[nextIndex].recommendation.suggestedWeightLbs;
+      parts.add('Dial ${formatDialWeight(_snap(weight))} lb');
+    }
+    return 'Next Up: ${parts.join(' · ')}';
+  }
+
+  Future<void> _logCurrentSet() async {
+    if (_logging || _entries.isEmpty) return;
+    final entry = _entries[_index];
+    final exercise = _effectiveExercise(_index);
+    final settings = _settings;
+    final double weightLbs;
+    if (exercise.loadType == rust.LoadType.bodyweight) {
+      weightLbs = (settings?.bodyweightLbs ?? 0) + (_addedByIndex[_index] ?? 0);
+    } else if (exercise.loadType == rust.LoadType.isometricSeconds) {
+      weightLbs = 0;
+    } else {
+      weightLbs =
+          _weightByIndex[_index] ??
+          _snap(entry.recommendation.suggestedWeightLbs);
+    }
+    final set = rust.LoggedSet(
+      id: 'set-${DateTime.now().microsecondsSinceEpoch}',
+      sessionId: widget.sessionId,
+      exerciseId: exercise.id,
+      swappedFromId: _swappedFromByIndex[_index],
+      exerciseOrder: entry.exerciseOrder,
+      setNumber: _loggedByIndex[_index].length + 1,
+      weightLbs: weightLbs,
+      reps: _repsByIndex[_index] ?? entry.planned.repMin,
+      rir: _rirByIndex[_index] ?? 1,
+      isWarmup: false,
+      completedAt: DateTime.now().toUtc(),
+    );
+    setState(() => _logging = true);
+    try {
+      await ref.read(ironDialRepositoryProvider).logSet(set);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _logging = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not log set: $error')));
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _logging = false;
+      _loggedByIndex[_index].add(set);
+      _restSeconds = _restSecondsFor(entry);
+      _nextUpText = _nextUpTextFor(_index);
+      _restRunId++;
+      _showRest = true;
+    });
+    if ((_settings?.hapticsEnabled ?? true)) {
+      try {
+        unawaited(HapticFeedback.lightImpact().catchError((_) => null));
+      } catch (_) {
+        // Best-effort haptics only.
+      }
+    }
+  }
+
+  Future<void> _logWarmup(int warmupIndex, (double, int) warmup) async {
+    final entry = _entries[_index];
+    final exercise = _effectiveExercise(_index);
+    final set = rust.LoggedSet(
+      id: 'warmup-${DateTime.now().microsecondsSinceEpoch}-$warmupIndex',
+      sessionId: widget.sessionId,
+      exerciseId: exercise.id,
+      swappedFromId: _swappedFromByIndex[_index],
+      exerciseOrder: entry.exerciseOrder,
+      setNumber: _loggedByIndex[_index].length + 1,
+      weightLbs: warmup.$1,
+      reps: warmup.$2,
+      rir: 2,
+      isWarmup: true,
+      completedAt: DateTime.now().toUtc(),
+    );
+    try {
+      await ref.read(ironDialRepositoryProvider).logSet(set);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not log warm-up: $error')));
+      return;
+    }
+    if (mounted) setState(() => _loggedByIndex[_index].add(set));
+  }
+
+  Future<void> _openSwapSheet() async {
+    final entry = _entries[_index];
+    final current = _effectiveExercise(_index);
+    final repository = ref.read(ironDialRepositoryProvider);
+    final future = repository.swapCandidates(current.id);
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => FutureBuilder<List<rust.ExerciseDefinition>>(
+        future: future,
+        builder: (context, snapshot) {
+          final candidates =
+              snapshot.data
+                  ?.where(
+                    (c) =>
+                        c.swapGroupId == entry.exercise.swapGroupId &&
+                        c.id != current.id,
+                  )
+                  .toList() ??
+              const <rust.ExerciseDefinition>[];
+          return SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ListTile(title: Text('Swap exercise')),
+                if (snapshot.connectionState != ConnectionState.done)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(),
+                  )
+                else if (candidates.isEmpty)
+                  const ListTile(title: Text('No safe swaps available.'))
+                else
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final candidate in candidates)
+                          ListTile(
+                            key: ValueKey('swap-${candidate.id}'),
+                            leading: BenchBadge(angle: candidate.benchAngle),
+                            title: Text(candidate.name),
+                            subtitle: Text(candidate.swapGroupId),
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              _applySwap(candidate);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _applySwap(rust.ExerciseDefinition candidate) {
+    final entry = _entries[_index];
+    setState(() {
+      _swappedFromByIndex[_index] = entry.exercise.id;
+      _exerciseByIndex[_index] = candidate;
+      _weightByIndex[_index] = _snap(entry.recommendation.suggestedWeightLbs);
+      _repsByIndex[_index] = entry.planned.repMin;
+      _rirByIndex[_index] = entry.planned.targetRir.clamp(0, 3);
+      _addedByIndex[_index] = 0;
+      _showRest = false;
+    });
+  }
+
+  double _localTonnage() {
+    var total = 0.0;
+    for (var i = 0; i < _entries.length; i++) {
+      final exercise = _effectiveExercise(i);
+      final multiplier = switch (exercise.loadType) {
+        rust.LoadType.dumbbellPerHand => 2.0,
+        rust.LoadType.singleDumbbell => 1.0,
+        rust.LoadType.bodyweight => 1.0,
+        rust.LoadType.isometricSeconds => 0.0,
+      };
+      for (final set in _loggedByIndex[i]) {
+        if (!set.isWarmup) total += set.weightLbs * set.reps * multiplier;
+      }
+    }
+    return total;
+  }
+
+  void _discard() {
+    // No delete/discard API in the bridge: the unfinished session row
+    // simply remains in the DB. Documented gap (Task 9 report).
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
+  }
+
+  Future<void> _openFinishSheet() async {
+    final playerContext = context;
+    // Per-exercise best working set, computed from local logged sets.
+    final bests = <String, String>{};
+    for (var i = 0; i < _entries.length; i++) {
+      final exercise = _effectiveExercise(i);
+      rust.LoggedSet? best;
+      for (final set in _loggedByIndex[i]) {
+        if (set.isWarmup) continue;
+        if (best == null ||
+            set.weightLbs * set.reps > best.weightLbs * best.reps) {
+          best = set;
+        }
+      }
+      if (best != null) {
+        bests[exercise.name] =
+            exercise.loadType == rust.LoadType.isometricSeconds
+            ? 'best hold ${best.reps}s'
+            : 'best ${formatDialWeight(best.weightLbs)} lb '
+                  '× ${best.reps}';
+      }
+    }
+    final localTonnage = _localTonnage();
+    var fatigue = 3;
+    final cooldown = [false, false, false];
+    double? resultTonnage;
+    var saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) {
+          Future<void> save() async {
+            setModalState(() => saving = true);
+            try {
+              final finished = await ref
+                  .read(ironDialRepositoryProvider)
+                  .finishSession(
+                    sessionId: widget.sessionId,
+                    endedAt: DateTime.now().toUtc(),
+                    perceivedFatigue: fatigue,
+                    notes: null,
+                  );
+              setModalState(() {
+                resultTonnage = finished.totalVolumeLbs;
+                saving = false;
+              });
+            } catch (error) {
+              setModalState(() => saving = false);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not finish: $error')),
+                );
+              }
+            }
+          }
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Finish workout',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    resultTonnage == null
+                        ? 'Estimated tonnage: '
+                              '${localTonnage.toStringAsFixed(0)} lbs'
+                        : 'Total tonnage: '
+                              '${resultTonnage!.toStringAsFixed(0)} lbs',
+                    key: const ValueKey('finish-tonnage'),
+                  ),
+                  const SizedBox(height: 8),
+                  if (bests.isEmpty)
+                    const Text('No sets logged yet.')
+                  else
+                    for (final entry in bests.entries)
+                      Text('${entry.key}: ${entry.value}'),
+                  const SizedBox(height: 12),
+                  const Text('Perceived fatigue (1-5)'),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (var value = 1; value <= 5; value++)
+                        ChoiceChip(
+                          key: ValueKey('fatigue-$value'),
+                          label: Text('$value'),
+                          selected: fatigue == value,
+                          onSelected: (_) =>
+                              setModalState(() => fatigue = value),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Cooldown checklist'),
+                  for (var i = 0; i < 3; i++)
+                    CheckboxListTile(
+                      key: ValueKey('cooldown-$i'),
+                      title: Text(
+                        const [
+                          'Assisted lat stretch holding Dip Bar '
+                              '(High 93 cm) — 30s/side.',
+                          'Seated bench thoracic rotation — 30s/side.',
+                          'Wrist flexor & extensor stretch — 30s.',
+                        ][i],
+                      ),
+                      value: cooldown[i],
+                      onChanged: (value) =>
+                          setModalState(() => cooldown[i] = value ?? false),
+                    ),
+                  const SizedBox(height: 12),
+                  if (resultTonnage == null)
+                    FilledButton(
+                      key: const ValueKey('finish-save'),
+                      onPressed: saving ? null : save,
+                      child: const Text('Save'),
+                    )
+                  else
+                    FilledButton(
+                      key: const ValueKey('finish-done'),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        if (playerContext.canPop()) {
+                          playerContext.pop();
+                        } else {
+                          playerContext.go('/');
+                        }
+                      },
+                      child: const Text('Done'),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: 'Discard and leave',
+          onPressed: _discard,
+        ),
+        title: Text(_templateTitle),
+        actions: [
+          PopupMenuButton<String>(
+            key: const ValueKey('workout-menu'),
+            tooltip: 'Finish/Discard',
+            onSelected: (value) {
+              if (value == 'finish') {
+                unawaited(_openFinishSheet());
+              } else {
+                _discard();
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'finish', child: Text('Finish')),
+              PopupMenuItem(value: 'discard', child: Text('Discard')),
+            ],
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(child: Text('Workout error: $_error'))
+          : _entries.isEmpty
+          ? const Center(child: Text('No exercises in this workout.'))
+          : _buildPlayer(context),
+    );
+  }
+
+  Widget _buildPlayer(BuildContext context) {
+    final entry = _entries[_index];
+    final exercise = _effectiveExercise(_index);
+    final settings = _settings;
+    final rec = entry.recommendation;
+    final isBodyweight = exercise.loadType == rust.LoadType.bodyweight;
+    final isIsometric = exercise.loadType == rust.LoadType.isometricSeconds;
+    final showsDial = !isBodyweight && !isIsometric && exercise.usesPowerbells;
+    final bodyweightLbs = settings?.bodyweightLbs ?? 0;
+    final added = _addedByIndex[_index] ?? 0;
+    final totalLoad = bodyweightLbs + added;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
+            children: [
+              Text(
+                formatRestClock(_elapsedSeconds),
+                key: const ValueKey('elapsed-timer'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(width: 12),
+              if (_isDeload) const Chip(label: Text('DELOAD')),
+              if (_isExpress) const Chip(label: Text('EXPRESS')),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 52,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            itemCount: _entries.length,
+            itemBuilder: (context, i) {
+              final pillExercise = _effectiveExercise(i);
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Semantics(
+                  label: pillExercise.name,
+                  child: ChoiceChip(
+                    label: Text('${_entries[i].exerciseOrder}'),
+                    selected: i == _index,
+                    onSelected: (_) => setState(() {
+                      _index = i;
+                      _showRest = false;
+                    }),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        exercise.name,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          BenchBadge(angle: exercise.benchAngle),
+                          DipBarBadge(height: exercise.dipBarHeight),
+                          if (showsDial)
+                            Chip(
+                              key: const ValueKey('dial-chip'),
+                              label: Text(
+                                'Dial ${formatDialWeight(_weightByIndex[_index] ?? 0)} lb',
+                              ),
+                            ),
+                          Chip(label: Text(exercise.tempo)),
+                        ],
+                      ),
+                      if (exercise.formCues.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(exercise.formCues.first),
+                      ],
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('swap-button'),
+                          onPressed: _openSwapSheet,
+                          icon: const Icon(Icons.swap_horiz),
+                          label: const Text('Swap'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              // Smart ghost banner: progression suggestion.
+              Card(
+                key: const ValueKey('ghost-banner'),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (rec.badge != null) Chip(label: Text(rec.badge!)),
+                      Text(rec.rationale),
+                      Text(
+                        isIsometric
+                            ? 'Suggested: ${rec.suggestedReps}s '
+                                  '× ${rec.suggestedSets} sets'
+                            : 'Suggested: '
+                                  '${formatDialWeight(rec.suggestedWeightLbs)} lb '
+                                  '× ${rec.suggestedReps} reps '
+                                  '× ${rec.suggestedSets} sets',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (entry.exerciseOrder == 1 && rec.warmupSets.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Card(
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        key: const ValueKey('warmup-toggle'),
+                        title: const Text('Warm-up sets'),
+                        value: _showWarmups,
+                        onChanged: (value) =>
+                            setState(() => _showWarmups = value),
+                      ),
+                      if (_showWarmups)
+                        for (var i = 0; i < rec.warmupSets.length; i++)
+                          ListTile(
+                            title: Text(
+                              'Warm-up: ${formatDialWeight(rec.warmupSets[i].$1)} lb '
+                              '× ${rec.warmupSets[i].$2}',
+                            ),
+                            trailing: TextButton(
+                              key: ValueKey('log-warmup-$i'),
+                              onPressed: () =>
+                                  unawaited(_logWarmup(i, rec.warmupSets[i])),
+                              child: const Text('Log warmup'),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ],
+              if (_loggedByIndex[_index].isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('Logged sets'),
+                        for (final set in _loggedByIndex[_index])
+                          Text(
+                            set.isWarmup
+                                ? 'Warm-up: ${formatDialWeight(set.weightLbs)} lb '
+                                      '× ${set.reps}'
+                                : 'Set ${set.setNumber}: '
+                                      '${formatDialWeight(set.weightLbs)} lb '
+                                      '× ${set.reps} (RIR ${set.rir})',
+                          ),
+                        const Text(
+                          'Sets are read-only after logging '
+                          '(no edit/delete in the bridge API).',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (_showRest)
+          RestTimerDrawer(
+            key: ValueKey('rest-run-$_restRunId'),
+            durationSeconds: _restSeconds,
+            nextUpText: _nextUpText,
+            soundEnabled: settings?.soundEnabled ?? true,
+            hapticsEnabled: settings?.hapticsEnabled ?? true,
+            onComplete: () {
+              if (mounted) setState(() => _showRest = false);
+            },
+            onSkip: () {
+              if (mounted) setState(() => _showRest = false);
+            },
+            onNext: () {
+              if (!mounted) return;
+              setState(() {
+                _showRest = false;
+                if (_index + 1 < _entries.length) _index++;
+              });
+            },
+          ),
+        // Thumb-zone logger. Hidden while the rest drawer is open
+        // (Skip/complete/Next closes the drawer and brings it back);
+        // this also keeps small screens within the viewport.
+        if (!_showRest)
+          Card(
+            margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (showsDial)
+                    PowerBellDial(
+                      value:
+                          _weightByIndex[_index] ??
+                          _snap(rec.suggestedWeightLbs),
+                      increments: _increments,
+                      onChanged: (value) =>
+                          setState(() => _weightByIndex[_index] = value),
+                    )
+                  else if (isBodyweight) ...[
+                    Text(
+                      'Bodyweight $bodyweightLbs lb + added '
+                      '${formatDialWeight(added)} lb = '
+                      '${formatDialWeight(totalLoad)} lb',
+                    ),
+                    Row(
+                      children: [
+                        IconButton(
+                          key: const ValueKey('bw-minus'),
+                          icon: const Icon(Icons.remove),
+                          onPressed: () => setState(() {
+                            final next = added - 2.5;
+                            _addedByIndex[_index] = next < 0 ? 0 : next;
+                          }),
+                        ),
+                        const Text('Added load'),
+                        IconButton(
+                          key: const ValueKey('bw-plus'),
+                          icon: const Icon(Icons.add),
+                          onPressed: () => setState(
+                            () => _addedByIndex[_index] = added + 2.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (totalLoad > dipBarMaxLoadLbs)
+                      Container(
+                        key: const ValueKey('bw-warning'),
+                        padding: const EdgeInsets.all(8),
+                        color: const Color(0xFFEF4444),
+                        child: Text(
+                          'Warning: total load exceeds the '
+                          '$dipBarMaxLoadLbs lbs dip-bar max.',
+                        ),
+                      ),
+                  ] else if (isIsometric)
+                    Text(
+                      'Hold: ${formatRestClock(_repsByIndex[_index] ?? 0)}',
+                      key: const ValueKey('iso-seconds'),
+                    ),
+                  Row(
+                    children: [
+                      IconButton(
+                        key: const ValueKey('reps-minus'),
+                        icon: const Icon(Icons.remove),
+                        tooltip: isIsometric ? 'Fewer seconds' : 'Fewer reps',
+                        onPressed: () => setState(() {
+                          final current = _repsByIndex[_index] ?? 1;
+                          _repsByIndex[_index] = isIsometric
+                              ? (current - 5 < 5 ? 5 : current - 5)
+                              : (current - 1 < 1 ? 1 : current - 1);
+                        }),
+                      ),
+                      Expanded(
+                        child: Text(
+                          isIsometric
+                              ? '${_repsByIndex[_index] ?? 0}s'
+                              : '${_repsByIndex[_index] ?? 0} reps',
+                          key: const ValueKey('reps-value'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('reps-plus'),
+                        icon: const Icon(Icons.add),
+                        tooltip: isIsometric ? 'More seconds' : 'More reps',
+                        onPressed: () => setState(() {
+                          final current = _repsByIndex[_index] ?? 1;
+                          _repsByIndex[_index] = isIsometric
+                              ? current + 5
+                              : current + 1;
+                        }),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final rir in [0, 1, 2, 3])
+                        ChoiceChip(
+                          key: ValueKey('rir-$rir'),
+                          label: Text(rir == 3 ? 'RIR 3+' : 'RIR $rir'),
+                          selected: (_rirByIndex[_index] ?? 1) == rir,
+                          onSelected: (_) =>
+                              setState(() => _rirByIndex[_index] = rir),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    key: const ValueKey('log-set-button'),
+                    onPressed: _logging ? null : _logCurrentSet,
+                    child: const Text('✓ LOG SET'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

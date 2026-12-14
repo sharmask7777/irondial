@@ -4,12 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/dashboard/dashboard_screen.dart';
+import '../features/workout_player/workout_player_screen.dart';
+
 /// App navigation (SPEC §6): four bottom-nav tabs —
 /// Today (`/`), Analytics (`/analytics`), History (`/history`) and
 /// Settings (`/settings`) — plus the full-screen Active Workout
 /// Player (`/workout/:sessionId`) pushed outside the shell so it has
-/// no bottom bar. Tasks 9/10 replace the placeholder screens below
-/// with the real features; routes and shell stay.
+/// no bottom bar. Task 9 replaced the Today/workout placeholders
+/// with real features; Analytics/History/Settings placeholders
+/// below remain for Task 10.
 final routerProvider = Provider<GoRouter>((ref) => createAppRouter());
 
 /// Builds a fresh [GoRouter] (a new instance per ProviderScope, so
@@ -30,7 +34,7 @@ GoRouter createAppRouter() {
             routes: [
               GoRoute(
                 path: '/',
-                builder: (context, state) => const TodayPlaceholderScreen(),
+                builder: (context, state) => const DashboardScreen(),
               ),
             ],
           ),
@@ -64,8 +68,19 @@ GoRouter createAppRouter() {
         path: '/workout/:sessionId',
         pageBuilder: (context, state) => MaterialPage<void>(
           fullscreenDialog: true,
-          child: WorkoutPlaceholderScreen(
+          child: WorkoutPlayerScreen(
             sessionId: state.pathParameters['sessionId'] ?? '',
+            templateId: state.uri.queryParameters['templateId'],
+            express: state.uri.queryParameters['express'] == 'true'
+                ? true
+                : state.uri.queryParameters.containsKey('express')
+                ? false
+                : null,
+            isDeload: state.uri.queryParameters['deload'] == 'true'
+                ? true
+                : state.uri.queryParameters.containsKey('deload')
+                ? false
+                : null,
           ),
         ),
       ),
@@ -100,19 +115,6 @@ class _AppShell extends StatelessWidget {
         },
         destinations: _destinations,
       ),
-    );
-  }
-}
-
-/// Placeholder for the Today dashboard (SPEC §6 screen 1; Task 9).
-class TodayPlaceholderScreen extends StatelessWidget {
-  const TodayPlaceholderScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('IronDial')),
-      body: const Center(child: Text('Today dashboard placeholder')),
     );
   }
 }
@@ -152,36 +154,6 @@ class SettingsPlaceholderScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: const Center(child: Text('Settings placeholder')),
-    );
-  }
-}
-
-/// Placeholder for the full-screen Active Workout Player
-/// (SPEC §6 screen 2; Task 9). [sessionId] is the `:sessionId`
-/// path parameter of `/workout/:sessionId`.
-class WorkoutPlaceholderScreen extends StatelessWidget {
-  const WorkoutPlaceholderScreen({required this.sessionId, super.key});
-
-  final String sessionId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Workout')),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Workout session placeholder'),
-            Text('Session: $sessionId'),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Back to Today'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
