@@ -32,6 +32,7 @@ const BODYWEIGHT_NOT_SET_NOTE: &str =
 ///
 /// Only the first exercise of a session uses these; callers ignore the
 /// recommendation's `warmup_sets` for every other exercise.
+#[must_use]
 pub fn warmup_sets_for(target_weight_lbs: f64, increments: &[f64]) -> Vec<(f64, u16)> {
     vec![
         (snap_to_dial(0.40 * target_weight_lbs, increments), 10),
@@ -63,6 +64,9 @@ fn bodyweight_load(settings: &UserSettings) -> (f64, bool) {
 
 fn deload_sets(target_sets: u8) -> u8 {
     let reduced = (f64::from(target_sets) * 0.6).floor();
+    // Clamped to [0, u8::MAX] on the previous line, so the truncation
+    // and sign-loss the cast lints warn about cannot occur.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let reduced = reduced.clamp(0.0, f64::from(u8::MAX)) as u8;
     reduced.max(2)
 }
@@ -96,6 +100,9 @@ fn working_stats(
         .iter()
         .max_by_key(|set| (set.set_number, set.completed_at))?;
     let min_reps = working.iter().map(|set| set.reps).min()?;
+    // In-memory set count; cannot approach f64's 2^53 exact-integer
+    // limit (the Vec itself would be exabytes long first).
+    #[allow(clippy::cast_precision_loss)]
     let count = working.len() as f64;
     let avg_reps = working.iter().map(|set| f64::from(set.reps)).sum::<f64>() / count;
     let avg_rir = working.iter().map(|set| f64::from(set.rir)).sum::<f64>() / count;
@@ -143,6 +150,7 @@ fn build(
 /// matched against `exercise.id`. Isometric exercises read `rep_min` /
 /// `rep_max` as seconds (`planned.rep_max` is the seconds ceiling for
 /// the HOLD comparison, while a levelled-up hold adds 5 seconds).
+#[must_use]
 pub fn recommend_next_target(
     exercise: &ExerciseDefinition,
     planned: &PlannedExercise,
@@ -359,6 +367,7 @@ fn bodyweight_recommendation(
 /// latest session's volume must not exceed the prior same-template one's.
 /// Input order does not matter; a zero deload frequency disables the week
 /// branch instead of dividing by zero.
+#[must_use]
 pub fn should_suggest_deload(sessions: &[WorkoutSession], settings: &UserSettings) -> bool {
     let frequency = u32::from(settings.deload_frequency_weeks);
     if frequency > 0 {

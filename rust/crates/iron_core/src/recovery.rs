@@ -91,6 +91,7 @@ fn zone_for_stimulus(stimulus_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> 
 
 /// Muscle recovery from grouped session details, as loaded from `IronDb`
 /// (`list_sessions` + `list_sets` per session). See module docs.
+#[must_use]
 pub fn compute_muscle_recovery(
     sessions: &[SessionDetail],
     exercises: &[ExerciseDefinition],
@@ -104,6 +105,7 @@ pub fn compute_muscle_recovery(
 }
 
 /// Muscle recovery from a flat set list. See module docs.
+#[must_use]
 pub fn compute_muscle_recovery_from_sets(
     sets: &[LoggedSet],
     exercises: &[ExerciseDefinition],

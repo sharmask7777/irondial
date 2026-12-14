@@ -86,11 +86,15 @@ fn planned(
 /// The full seeded catalog: the 23 programmed exercises from the SPEC §3.3
 /// day tables (22 non-optional plus the optional `seated_db_calf_raise`),
 /// followed by the 5 swap-pool exercises. Every entry is knee-safe.
+#[must_use]
 pub fn all_exercises() -> Vec<ExerciseDefinition> {
-    use BenchAngle::*;
-    use DipBarHeight::*;
-    use LoadType::*;
-    use MuscleGroup::*;
+    use BenchAngle::{Flat0, Incline30, Incline45, Upright85};
+    use DipBarHeight::{High93Cm, Low79Cm, Mid86Cm};
+    use LoadType::{Bodyweight, DumbbellPerHand, IsometricSeconds, SingleDumbbell};
+    use MuscleGroup::{
+        Biceps, Calves, ChestLower, ChestMid, ChestUpper, Core, Forearms, FrontDelts, Lats,
+        RearDelts, SideDelts, Traps, Triceps, UpperBack,
+    };
     vec![
         // Day 1 — push_a
         def("flat_db_press", "Flat Dumbbell Bench Press", true, Flat0, DipBarHeight::None, DumbbellPerHand, vec![ChestMid], vec![FrontDelts, Triceps], "3-1-1-0", "Feet flat and relaxed; zero leg drive.", "horiz_push"),
@@ -187,6 +191,12 @@ const FULL_UPPER_CORE_IDS: [&str; 6] = [
 /// `pull_b`) followed by the 3-day split (`push_a_3day`, `pull_a_3day`,
 /// `full_upper_core`). `day_order` is the sequential training-day order
 /// within each split mode.
+///
+/// # Panics
+///
+/// Panics if a `full_upper_core` exercise id is not planned in Push B
+/// or Pull B — a programmer error in the static seed data above.
+#[must_use]
 pub fn templates() -> Vec<WorkoutTemplate> {
     let push_a = push_a_planned();
     let pull_a = pull_a_planned();
@@ -261,6 +271,7 @@ pub fn templates() -> Vec<WorkoutTemplate> {
 
 /// SPEC §3.2 warm-up items 1–3. Item 4 (ramp-up sets on exercise 1) is
 /// computed by the progression engine, not seeded here.
+#[must_use]
 pub fn warmup_checklist() -> Vec<String> {
     vec![
         "Arm circles — 30s forward / 30s backward.".to_string(),
@@ -270,6 +281,7 @@ pub fn warmup_checklist() -> Vec<String> {
 }
 
 /// SPEC §3.2 cooldown checklist (all 3 items).
+#[must_use]
 pub fn cooldown_checklist() -> Vec<String> {
     vec![
         "Assisted lat stretch holding Dip Bar (High 93 cm) — 30s/side.".to_string(),

@@ -135,6 +135,12 @@ const REQUIRED_SETTINGS_FIELDS: [&str; 11] = [
 /// Serialize the whole database (settings, catalog, templates and every
 /// session with its sets) as pretty versioned JSON. See module docs for
 /// the shape; `exported_at` is the export time.
+///
+/// # Errors
+///
+/// Returns a [`PortabilityError`] if reading the database,
+/// serializing the backup/CSV, or parsing/validating an imported
+/// backup fails.
 pub fn export_backup(db: &IronDb) -> PortabilityResult<String> {
     let mut sessions = Vec::new();
     for session in db.list_sessions()? {
@@ -155,6 +161,12 @@ pub fn export_backup(db: &IronDb) -> PortabilityResult<String> {
 /// Validate `json` as a backup and, only if it is fully valid, replace the
 /// database contents with it inside a single transaction (REPLACE
 /// semantics — see module docs). Any error leaves the database unchanged.
+///
+/// # Errors
+///
+/// Returns a [`PortabilityError`] if reading the database,
+/// serializing the backup/CSV, or parsing/validating an imported
+/// backup fails.
 pub fn import_backup(db: &IronDb, json: &str) -> PortabilityResult<()> {
     // Phase 1: parse and validate everything before touching the DB.
     let backup = parse_and_validate_backup(json)?;
@@ -417,6 +429,12 @@ fn invalid(message: impl Into<String>) -> PortabilityError {
 /// absent optionals (`ended_at`, `swapped_from_id`, `perceived_fatigue`)
 /// render as empty fields. Fields containing commas, quotes or newlines
 /// are quoted per RFC 4180.
+///
+/// # Errors
+///
+/// Returns a [`PortabilityError`] if reading the database,
+/// serializing the backup/CSV, or parsing/validating an imported
+/// backup fails.
 pub fn export_csv(db: &IronDb) -> PortabilityResult<String> {
     let mut sessions = db.list_sessions()?;
     sessions.sort_by(|a, b| {
@@ -431,11 +449,7 @@ pub fn export_csv(db: &IronDb) -> PortabilityResult<String> {
             let fields = [
                 session.id.clone(),
                 format_ts_csv(&session.started_at),
-                session
-                    .ended_at
-                    .as_ref()
-                    .map(format_ts_csv)
-                    .unwrap_or_default(),
+                session.ended_at.as_ref().map_or_default(format_ts_csv),
                 session.template_id.clone(),
                 set.exercise_id.clone(),
                 set.swapped_from_id.clone().unwrap_or_default(),
@@ -450,8 +464,7 @@ pub fn export_csv(db: &IronDb) -> PortabilityResult<String> {
                 session.is_express.to_string(),
                 session
                     .perceived_fatigue
-                    .map(|fatigue| fatigue.to_string())
-                    .unwrap_or_default(),
+                    .map_or_default(|fatigue| fatigue.to_string()),
             ];
             out.push('\n');
             out.push_str(
@@ -477,8 +490,7 @@ fn format_ts_csv(ts: &DateTime<Utc>) -> String {
 /// non-finite weights (unrepresentable in JSON) fall back to `Display`.
 fn format_weight(weight: f64) -> String {
     serde_json::Number::from_f64(weight)
-        .map(|number| number.to_string())
-        .unwrap_or_else(|| weight.to_string())
+        .map_or_else(|| weight.to_string(), |number| number.to_string())
 }
 
 fn escape_csv_field(field: &str) -> String {

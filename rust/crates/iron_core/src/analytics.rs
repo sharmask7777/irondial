@@ -39,6 +39,7 @@ use std::collections::HashMap;
 /// Guard: `reps == 0`, a non-positive or non-finite weight estimates to
 /// `0.0` — a set with no reps performed carries no 1RM information, and
 /// the bare formula would misleadingly return the full weight.
+#[must_use]
 pub fn estimate_1rm(weight_lbs: f64, reps: u32) -> f64 {
     if reps == 0 || !weight_lbs.is_finite() || weight_lbs <= 0.0 {
         return 0.0;
@@ -86,6 +87,7 @@ fn tonnage_multiplier(load_type: LoadType) -> f64 {
 /// 0 here; their duration is reported by `total_hold_seconds`. Warmup
 /// sets, sets with an unknown exercise, and sets with a
 /// non-finite/negative weight contribute 0.
+#[must_use]
 pub fn session_tonnage(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> f64 {
     let by_id = exercise_lookup(exercises);
     sets.iter()
@@ -106,6 +108,7 @@ pub fn session_tonnage(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> 
 /// logged `reps` field stores the hold duration in seconds. Sums the
 /// working (non-warmup) isometric sets; warmup sets and unknown
 /// exercises contribute 0.
+#[must_use]
 pub fn total_hold_seconds(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> u32 {
     let by_id = exercise_lookup(exercises);
     sets.iter().fold(0u32, |total, set| {
@@ -126,6 +129,7 @@ pub fn total_hold_seconds(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) 
 /// window is inclusive, `[now - 7 days, now]`; sets dated after `now`
 /// are ignored. The returned map always contains every `MuscleGroup`
 /// variant (0.0 when untrained in the window).
+#[must_use]
 pub fn weekly_muscle_sets(
     sessions: &[SessionDetail],
     exercises: &[ExerciseDefinition],
@@ -139,6 +143,7 @@ pub fn weekly_muscle_sets(
 }
 
 /// Weekly weighted sets from a flat set list. See `weekly_muscle_sets`.
+#[must_use]
 pub fn weekly_muscle_sets_from_sets(
     sets: &[LoggedSet],
     exercises: &[ExerciseDefinition],

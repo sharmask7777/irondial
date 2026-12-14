@@ -24,11 +24,10 @@ thiserror = "2"
 # session/set structs (generated-code compile error without it).
 flutter_rust_bridge = { version = "=2.13.0", features = ["chrono"] }
 
-# The `frb` attribute macro expands using a custom `frb_expand` cfg
-# (set by flutter_rust_bridge_codegen during `cargo expand`); declare
-# it known so `-D warnings` clippy builds stay clean.
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(frb_expand)"] }
+# Workspace lints (pedantic/complexity + frb_expand check-cfg) live in
+# rust/Cargo.toml [workspace.lints]; see CONTRIBUTING.md.
+[lints]
+workspace = true
 
 [dev-dependencies]
 iron_core = { path = "../iron_core" }

@@ -339,13 +339,13 @@ impl From<PortabilityError> for BridgeError {
 }
 
 impl BridgeError {
-    fn lock_poisoned(detail: String) -> Self {
+    fn lock_poisoned(detail: impl std::fmt::Display) -> Self {
         Self::LockPoisoned {
             message: format!("AppState lock poisoned: {detail}"),
         }
     }
 
-    fn invalid_input(detail: String) -> Self {
+    fn invalid_input(detail: impl std::fmt::Display) -> Self {
         Self::InvalidInput {
             message: format!("invalid input: {detail}"),
         }
@@ -365,6 +365,11 @@ impl AppState {
     /// Open (creating + seeding if needed) the database at `path`.
     /// Takes a `String` (not a generic `Path`) so FRB codegen can
     /// generate this method for Dart as well as [`init_db`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+    /// lock, or the underlying `iron_core` operation failed).
     pub fn open(path: String) -> BridgeResult<Self> {
         Ok(Self {
             db: Mutex::new(IronDb::open(path)?),
@@ -373,6 +378,11 @@ impl AppState {
 
     /// Open a migrated + seeded in-memory database. For tests and
     /// previews; the Dart app uses the file-backed [`init_db`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+    /// lock, or the underlying `iron_core` operation failed).
     pub fn open_in_memory() -> BridgeResult<Self> {
         Ok(Self {
             db: Mutex::new(IronDb::open_in_memory()?),
@@ -497,6 +507,9 @@ fn todays_recommendation_impl(
 
     let mut entries = Vec::new();
     for (index, planned) in template.planned.iter().enumerate() {
+        // Index into one template's planned list (a handful of
+        // exercises); cannot approach u32::MAX.
+        #[allow(clippy::cast_possible_truncation)]
         let exercise_order = index as u32 + 1;
         if planned.is_optional && !settings.include_optional_calves {
             continue;
@@ -550,30 +563,74 @@ fn todays_recommendation_impl(
 
 /// Open (creating + seeding if needed) the database at `path` and
 /// return the owning handle. This is the Dart entry point.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn init_db(path: String) -> BridgeResult<AppState> {
     AppState::open(path)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn get_settings(state: &AppState) -> BridgeResult<UserSettings> {
     Ok(state.lock_db()?.get_settings()?)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn save_settings(state: &AppState, settings: UserSettings) -> BridgeResult<()> {
     Ok(state.lock_db()?.save_settings(&settings)?)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn list_exercises(state: &AppState) -> BridgeResult<Vec<ExerciseDefinition>> {
     Ok(state.lock_db()?.list_exercises()?)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn get_exercise(state: &AppState, exercise_id: String) -> BridgeResult<ExerciseDefinition> {
     Ok(state.lock_db()?.get_exercise(&exercise_id)?)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn list_templates(state: &AppState) -> BridgeResult<Vec<WorkoutTemplate>> {
     Ok(state.lock_db()?.list_templates()?)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn get_template(state: &AppState, template_id: String) -> BridgeResult<WorkoutTemplate> {
     Ok(state.lock_db()?.get_template(&template_id)?)
 }
@@ -585,6 +642,11 @@ pub fn get_template(state: &AppState, template_id: String) -> BridgeResult<Worko
 /// the progression engine (see module docs); see also the
 /// next-template, optional-exercise, deload, history, and warm-up
 /// rules.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn todays_recommendation(
     state: &AppState,
     express: bool,
@@ -594,10 +656,26 @@ pub fn todays_recommendation(
     todays_recommendation_impl(&db, express, force_deload)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn create_session(state: &AppState, session: WorkoutSession) -> BridgeResult<()> {
     Ok(state.lock_db()?.create_session(&session)?)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn log_set(state: &AppState, set: LoggedSet) -> BridgeResult<()> {
     Ok(state.lock_db()?.log_set(&set)?)
 }
@@ -606,6 +684,14 @@ pub fn log_set(state: &AppState, set: LoggedSet) -> BridgeResult<()> {
 /// Exercise, warmup flag, and set number are immutable (enforced in
 /// core). Core validation errors (non-finite/negative weight,
 /// unknown set id) surface as [`BridgeError::Db`] with the message.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn update_set(
     state: &AppState,
     set_id: String,
@@ -620,6 +706,14 @@ pub fn update_set(
 
 /// Delete one logged set (SPEC §6.2 "1-tap delete"). Surviving sets
 /// keep their stored `set_number` values (no renumbering in the DB).
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn delete_set(state: &AppState, set_id: String) -> BridgeResult<()> {
     Ok(state.lock_db()?.delete_set(&set_id)?)
 }
@@ -627,6 +721,14 @@ pub fn delete_set(state: &AppState, set_id: String) -> BridgeResult<()> {
 /// Delete a session together with all of its logged sets (FK
 /// cascade). Used by the player's Discard action for a just-created
 /// session.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn delete_session(state: &AppState, session_id: String) -> BridgeResult<()> {
     Ok(state.lock_db()?.delete_session(&session_id)?)
 }
@@ -634,6 +736,14 @@ pub fn delete_session(state: &AppState, session_id: String) -> BridgeResult<()> 
 /// Finish a session, computing `total_volume_lbs` in the bridge via
 /// core `session_tonnage` over the full catalog (warm-ups excluded
 /// internally). Returns the finished session row.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn finish_session(
     state: &AppState,
     session_id: String,
@@ -658,16 +768,34 @@ pub fn finish_session(
     Ok(db.load_session(&session_id)?.session)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn list_sessions(state: &AppState) -> BridgeResult<Vec<WorkoutSession>> {
     Ok(state.lock_db()?.list_sessions()?)
 }
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn load_session(state: &AppState, session_id: String) -> BridgeResult<SessionDetail> {
     Ok(state.lock_db()?.load_session(&session_id)?)
 }
 
 /// Muscle recovery zones (always one entry per `MuscleGroup`),
 /// computed with the full catalog at `now = Utc::now()`.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn recovery_map(state: &AppState) -> BridgeResult<HashMap<MuscleGroup, RecoveryZone>> {
     let db = state.lock_db()?;
     let catalog = db.list_exercises()?;
@@ -677,6 +805,11 @@ pub fn recovery_map(state: &AppState) -> BridgeResult<HashMap<MuscleGroup, Recov
 
 /// Weighted sets per muscle over the rolling 7 days ending now
 /// (always one entry per `MuscleGroup`), full catalog.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn weekly_muscle_sets(state: &AppState) -> BridgeResult<HashMap<MuscleGroup, f64>> {
     let db = state.lock_db()?;
     let catalog = db.list_exercises()?;
@@ -688,6 +821,14 @@ pub fn weekly_muscle_sets(state: &AppState) -> BridgeResult<HashMap<MuscleGroup,
 /// history. Passes the full catalog to core and pre-filters sets to
 /// the exercise; core skips warmup/isometric sets. `None` when no
 /// qualifying working set exists.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn best_1rm_for_exercise(state: &AppState, exercise_id: String) -> BridgeResult<Option<f64>> {
     let db = state.lock_db()?;
     let catalog = db.list_exercises()?;
@@ -702,6 +843,11 @@ pub fn best_1rm_for_exercise(state: &AppState, exercise_id: String) -> BridgeRes
 
 /// Deload auto-trigger flag (week multiple or two stalled high-fatigue
 /// sessions), delegating to core `should_suggest_deload`.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn should_suggest_deload(state: &AppState) -> BridgeResult<bool> {
     let db = state.lock_db()?;
     let sessions = db.list_sessions()?;
@@ -710,6 +856,11 @@ pub fn should_suggest_deload(state: &AppState) -> BridgeResult<bool> {
 }
 
 /// Full versioned JSON backup of the database as a string.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn export_backup(state: &AppState) -> BridgeResult<String> {
     let db = state.lock_db()?;
     Ok(core_export_backup(&db)?)
@@ -723,6 +874,14 @@ pub fn export_backup(state: &AppState) -> BridgeResult<String> {
 /// confirm with the user before calling this — there is no undo.
 /// Validation failures leave the database unchanged (core guarantees
 /// atomicity).
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn import_backup(state: &AppState, json: String) -> BridgeResult<()> {
     let db = state.lock_db()?;
     Ok(core_import_backup(&db, &json)?)
@@ -730,6 +889,11 @@ pub fn import_backup(state: &AppState, json: String) -> BridgeResult<()> {
 
 /// Flat CSV set log (header + one row per logged set, warmups
 /// included) as a string.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn export_csv(state: &AppState) -> BridgeResult<String> {
     let db = state.lock_db()?;
     Ok(core_export_csv(&db)?)
@@ -738,6 +902,14 @@ pub fn export_csv(state: &AppState) -> BridgeResult<String> {
 /// Exercises the user may swap in for `exercise_id`: same
 /// `swap_group_id` in the catalog, excluding the exercise itself.
 /// Errors if the source exercise is not in the catalog.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
 pub fn swap_candidates(
     state: &AppState,
     exercise_id: String,
@@ -757,6 +929,11 @@ pub fn swap_candidates(
 /// `warmup_sets_for` when `exercise_order == 1`, empty otherwise.
 /// Uses the settings' dial increments. This is the standalone form
 /// of the gating [`todays_recommendation`] applies per entry.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 pub fn warmup_sets_for_first_exercise(
     state: &AppState,
     exercise_order: u32,

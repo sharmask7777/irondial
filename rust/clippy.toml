@@ -1,0 +1,8 @@
+# Complexity thresholds (Task 13, measured at threshold=10 first):
+# - cognitive complexity: production code max <= 10; worst offenders
+#   are long test scenarios in tests/ (max 21, seed_test). Threshold
+#   25 is green today with headroom and matches the target in the
+#   plan; ratchet down toward 15 once test helpers are extracted.
+# - too-many-arguments: 0 hits at the default 7; keep 7 explicit.
+cognitive-complexity-threshold = 25
+too-many-arguments-threshold = 7

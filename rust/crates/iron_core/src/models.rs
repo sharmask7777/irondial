@@ -80,6 +80,10 @@ pub enum RecoveryZone {
 // that lacks newer fields must still load. Container-level `default` fills
 // any missing field from `UserSettings::default()` instead of failing.
 #[serde(default)]
+// Four independent user toggles, persisted by name in the JSON settings
+// blob (and mirrored to Dart by FRB); grouping them into enums/bitflags
+// would break stored-blob compatibility for no behavior gain.
+#[allow(clippy::struct_excessive_bools)]
 pub struct UserSettings {
     pub unit: WeightUnit,
     pub bodyweight_lbs: f64,

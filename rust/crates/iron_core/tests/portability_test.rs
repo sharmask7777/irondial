@@ -85,8 +85,8 @@ fn sample_sets() -> Vec<LoggedSet> {
 
 /// Populate `db` with custom settings plus one finished session (warmup +
 /// swapped working set + bodyweight set). Returns the expected detail.
-fn populate(db: &IronDb, settings: UserSettings) -> SessionDetail {
-    db.save_settings(&settings).unwrap();
+fn populate(db: &IronDb, settings: &UserSettings) -> SessionDetail {
+    db.save_settings(settings).unwrap();
     let session = sample_session();
     db.create_session(&session).unwrap();
     for set in sample_sets() {
@@ -160,7 +160,7 @@ fn assert_unchanged(db: &IronDb, snap: &Snapshot) {
 fn test_json_backup_restore_lossless() {
     let src = IronDb::open_in_memory().unwrap();
     let settings = custom_settings();
-    let expected = populate(&src, settings.clone());
+    let expected = populate(&src, &settings);
     let exported = export_backup(&src).unwrap();
 
     // Backup shape: exactly the documented top-level sections (compared as
@@ -218,7 +218,7 @@ fn test_json_backup_restore_lossless() {
 fn test_import_replaces_existing_data() {
     let src = IronDb::open_in_memory().unwrap();
     let settings = custom_settings();
-    let expected = populate(&src, settings.clone());
+    let expected = populate(&src, &settings);
     let exported = export_backup(&src).unwrap();
 
     // Destination already holds unrelated data: REPLACE semantics must clear
@@ -245,7 +245,7 @@ fn test_import_replaces_existing_data() {
 #[test]
 fn test_corrupt_json_rejected_and_db_unchanged() {
     let db = IronDb::open_in_memory().unwrap();
-    let detail = populate(&db, custom_settings());
+    let detail = populate(&db, &custom_settings());
     let snap = snapshot(&db, detail);
 
     let err = import_backup(&db, "{ this is not json !!!").unwrap_err();
@@ -256,7 +256,7 @@ fn test_corrupt_json_rejected_and_db_unchanged() {
 #[test]
 fn test_wrong_or_missing_schema_version_rejected_and_db_unchanged() {
     let db = IronDb::open_in_memory().unwrap();
-    let detail = populate(&db, custom_settings());
+    let detail = populate(&db, &custom_settings());
     let snap = snapshot(&db, detail);
     let exported = export_backup(&db).unwrap();
 
@@ -282,7 +282,7 @@ fn test_wrong_or_missing_schema_version_rejected_and_db_unchanged() {
 #[test]
 fn test_truncated_settings_rejected_and_db_unchanged() {
     let db = IronDb::open_in_memory().unwrap();
-    let detail = populate(&db, custom_settings());
+    let detail = populate(&db, &custom_settings());
     let snap = snapshot(&db, detail);
     let exported = export_backup(&db).unwrap();
 
@@ -304,7 +304,7 @@ fn test_truncated_settings_rejected_and_db_unchanged() {
 #[test]
 fn test_knee_load_tampered_rejected_and_db_unchanged() {
     let db = IronDb::open_in_memory().unwrap();
-    let detail = populate(&db, custom_settings());
+    let detail = populate(&db, &custom_settings());
     let snap = snapshot(&db, detail);
     let exported = export_backup(&db).unwrap();
 
@@ -327,7 +327,7 @@ fn test_knee_load_tampered_rejected_and_db_unchanged() {
 #[test]
 fn test_unknown_session_ref_in_set_rejected_and_db_unchanged() {
     let db = IronDb::open_in_memory().unwrap();
-    let detail = populate(&db, custom_settings());
+    let detail = populate(&db, &custom_settings());
     let snap = snapshot(&db, detail);
     let exported = export_backup(&db).unwrap();
 
@@ -341,7 +341,7 @@ fn test_unknown_session_ref_in_set_rejected_and_db_unchanged() {
 #[test]
 fn test_non_finite_weight_rejected_and_db_unchanged() {
     let db = IronDb::open_in_memory().unwrap();
-    let detail = populate(&db, custom_settings());
+    let detail = populate(&db, &custom_settings());
     let snap = snapshot(&db, detail);
     let exported = export_backup(&db).unwrap();
 
@@ -359,7 +359,7 @@ fn test_non_finite_weight_rejected_and_db_unchanged() {
 #[test]
 fn test_csv_export_headers_and_rows() {
     let db = IronDb::open_in_memory().unwrap();
-    populate(&db, custom_settings());
+    populate(&db, &custom_settings());
 
     let csv = export_csv(&db).unwrap();
     let mut lines = csv.lines();

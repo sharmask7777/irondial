@@ -462,7 +462,7 @@ fn test_delete_session_cascades_sets() {
     );
     // FK ON DELETE CASCADE (PRAGMA foreign_keys = ON at open): no
     // orphaned sets remain for the deleted session.
-    assert!(db.list_sets("session-test-1").unwrap().is_empty());
+    assert_eq!(db.list_sets("session-test-1").unwrap(), Vec::new());
     assert_eq!(db.list_sets("session-test-2").unwrap().len(), 1);
     assert_eq!(db.list_sessions().unwrap().len(), 1);
 

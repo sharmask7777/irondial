@@ -118,6 +118,12 @@ impl IronDb {
     /// Open (creating if needed) the database at `path`, migrate it, and seed
     /// the exercise/template catalog idempotently (SPEC §5.2: "seeded
     /// idempotently on boot"). Missing parent directories are created.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn open(path: impl AsRef<Path>) -> IronDbResult<Self> {
         let path = path.as_ref();
         if let Some(parent) = path.parent() {
@@ -130,6 +136,12 @@ impl IronDb {
     }
 
     /// Open an in-memory database (migrated and seeded like `open`).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn open_in_memory() -> IronDbResult<Self> {
         Self::from_connection(Connection::open_in_memory()?)
     }
@@ -149,6 +161,12 @@ impl IronDb {
     }
 
     /// Apply the §5.2 schema (idempotent) and record migration version 1.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn migrate(&self) -> IronDbResult<()> {
         self.conn.execute_batch(SCHEMA_V1)?;
         self.conn.execute(
@@ -160,6 +178,12 @@ impl IronDb {
 
     /// Insert-or-update the seeded catalog (28 exercises, 7 templates).
     /// Running this any number of times leaves exactly one row per id.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn seed_idempotent(&self) -> IronDbResult<()> {
         self.migrate()?;
         self.conn.execute_batch("BEGIN")?;
@@ -208,6 +232,12 @@ impl IronDb {
     /// Settings for the single-row table; `UserSettings::default()` when no
     /// row has been saved yet. Blobs missing newer fields load via
     /// `#[serde(default)]` on `UserSettings` (see models.rs).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn get_settings(&self) -> IronDbResult<UserSettings> {
         let blob = self
             .conn
@@ -224,6 +254,12 @@ impl IronDb {
     }
 
     /// Insert-or-update the single settings row (id = 1).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn save_settings(&self, settings: &UserSettings) -> IronDbResult<()> {
         let blob = serde_json::to_string(settings)?;
         self.conn.execute(
@@ -236,6 +272,12 @@ impl IronDb {
     }
 
     /// Insert a new session row as given (caller supplies id/timestamps).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn create_session(&self, session: &WorkoutSession) -> IronDbResult<()> {
         self.conn.execute(
             &format!(
@@ -260,6 +302,12 @@ impl IronDb {
 
     /// Insert one logged set. Fails if the id already exists or the parent
     /// session does not exist (foreign key).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn log_set(&self, set: &LoggedSet) -> IronDbResult<()> {
         self.conn.execute(
             &format!(
@@ -290,6 +338,12 @@ impl IronDb {
     /// finished (the UPDATE only matches `ended_at IS NULL` rows, so
     /// a second finish can never overwrite the first finish's values).
     #[allow(clippy::too_many_arguments)]
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn finish_session(
         &self,
         session_id: &str,
@@ -338,6 +392,12 @@ impl IronDb {
     /// exercise id, `is_warmup`, set number, order, timestamps — is
     /// immutable through this API: the UPDATE touches only the three
     /// editable columns. Errors on unknown set ids.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn update_set(
         &self,
         set_id: &str,
@@ -365,6 +425,12 @@ impl IronDb {
 
     /// Delete one logged set by id. Errors on unknown set ids.
     /// `set_number` values of surviving sets are not renumbered.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn delete_set(&self, set_id: &str) -> IronDbResult<()> {
         let changed = self
             .conn
@@ -380,6 +446,12 @@ impl IronDb {
     /// Delete a session and (via `ON DELETE CASCADE`, with
     /// `PRAGMA foreign_keys = ON` set at open) all of its logged sets.
     /// Errors on unknown session ids.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn delete_session(&self, session_id: &str) -> IronDbResult<()> {
         let changed = self.conn.execute(
             "DELETE FROM workout_sessions WHERE id = ?1",
@@ -394,6 +466,12 @@ impl IronDb {
     }
 
     /// Load one session plus its sets (ordered by exercise, set number, time).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn load_session(&self, id: &str) -> IronDbResult<SessionDetail> {
         let session = self.load_session_row(id)?;
         let sets = self.list_sets(id)?;
@@ -412,6 +490,12 @@ impl IronDb {
     }
 
     /// All sessions, most recently started first.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn list_sessions(&self) -> IronDbResult<Vec<WorkoutSession>> {
         let mut stmt = self.conn.prepare(&format!(
             "SELECT {SESSION_COLUMNS} FROM workout_sessions \
@@ -427,6 +511,12 @@ impl IronDb {
 
     /// Sets for one session, ordered by `exercise_order`, `set_number`,
     /// then `completed_at`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn list_sets(&self, session_id: &str) -> IronDbResult<Vec<LoggedSet>> {
         let mut stmt = self.conn.prepare(&format!(
             "SELECT {SET_COLUMNS} FROM logged_sets WHERE session_id = ?1 \
@@ -441,6 +531,12 @@ impl IronDb {
     }
 
     /// The seeded exercise catalog, in seed (insertion) order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn list_exercises(&self) -> IronDbResult<Vec<ExerciseDefinition>> {
         let mut stmt = self
             .conn
@@ -454,6 +550,12 @@ impl IronDb {
         Ok(exercises)
     }
 
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn get_exercise(&self, id: &str) -> IronDbResult<ExerciseDefinition> {
         let blob = self
             .conn
@@ -470,6 +572,12 @@ impl IronDb {
     }
 
     /// The seeded templates, in seed (insertion) order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn list_templates(&self) -> IronDbResult<Vec<WorkoutTemplate>> {
         let mut stmt = self
             .conn
@@ -483,6 +591,12 @@ impl IronDb {
         Ok(templates)
     }
 
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if the database operation fails
+    /// (open/migrate errors, SQLite constraint violations, unknown
+    /// session/set/exercise/template ids, or corrupt stored data).
     pub fn get_template(&self, id: &str) -> IronDbResult<WorkoutTemplate> {
         let blob = self
             .conn
