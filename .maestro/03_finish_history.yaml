@@ -1,0 +1,34 @@
+# IronDial Maestro flow 03: log a set, finish via the app-bar menu
+# (fatigue 4 -> Save -> Done), then History shows the session.
+#
+# Self-contained (does NOT assume 02 ran): launches fresh, starts a
+# workout, logs one set, skips the rest drawer, finishes, and
+# asserts the History row. Precondition: cleared app data so the
+# started template is Push A (see 01/02 headers); on a dirty install
+# the finished template may differ.
+#
+# Selectors: visible text. The app-bar PopupMenuButton tooltip is
+# "Finish/Discard" (ValueKey `workout-menu`); the fatigue chips are
+# labelled "1".."5" (ValueKey `fatigue-4` for the "4" chip). History
+# session subtitle renders "Fatigue: 4/5".
+appId: com.irondial.irondial
+---
+- launchApp
+- tapOn: "Start Workout"
+- assertVisible: ".*LOG SET.*"
+- tapOn: ".*LOG SET.*"
+- assertVisible: ".*Next Up:.*"
+- tapOn: "Skip"
+- assertVisible: ".*LOG SET.*"
+- tapOn: "Finish/Discard"
+- tapOn: "Finish"
+- assertVisible: "Finish workout"
+- assertVisible: "Perceived fatigue (1-5)"
+- tapOn:
+    text: "^4$"
+- tapOn: "Save"
+- tapOn: "Done"
+- assertVisible: "Start Workout"
+- tapOn: ".*History.*"
+- assertVisible: ".*Push A.*"
+- assertVisible: ".*Fatigue: 4/5.*"
