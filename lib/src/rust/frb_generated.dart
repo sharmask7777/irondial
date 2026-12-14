@@ -173,6 +173,7 @@ abstract class RustLibApi extends BaseApi {
   Future<TodayWorkout> crateApiTodaysRecommendation({
     required AppState state,
     required bool express,
+    required bool forceDeload,
   });
 
   Future<void> crateApiUpdateSet({
@@ -1005,6 +1006,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<TodayWorkout> crateApiTodaysRecommendation({
     required AppState state,
     required bool express,
+    required bool forceDeload,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -1015,6 +1017,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer,
           );
           sse_encode_bool(express, serializer);
+          sse_encode_bool(forceDeload, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1027,7 +1030,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_error,
         ),
         constMeta: kCrateApiTodaysRecommendationConstMeta,
-        argValues: [state, express],
+        argValues: [state, express, forceDeload],
         apiImpl: this,
       ),
     );
@@ -1036,7 +1039,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiTodaysRecommendationConstMeta =>
       const TaskConstMeta(
         debugName: "todays_recommendation",
-        argNames: ["state", "express"],
+        argNames: ["state", "express", "forceDeload"],
       );
 
   @override

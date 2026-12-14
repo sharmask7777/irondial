@@ -1175,6 +1175,7 @@ fn wire__crate__api__todays_recommendation_impl(
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AppState>,
             >>::sse_decode(&mut deserializer);
             let api_express = <bool>::sse_decode(&mut deserializer);
+            let api_force_deload = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::BridgeError>((move || {
@@ -1192,8 +1193,11 @@ fn wire__crate__api__todays_recommendation_impl(
                         }
                     }
                     let api_state_guard = api_state_guard.unwrap();
-                    let output_ok =
-                        crate::api::todays_recommendation(&*api_state_guard, api_express)?;
+                    let output_ok = crate::api::todays_recommendation(
+                        &*api_state_guard,
+                        api_express,
+                        api_force_deload,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }

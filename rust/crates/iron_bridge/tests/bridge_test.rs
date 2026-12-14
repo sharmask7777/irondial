@@ -280,7 +280,7 @@ fn test_bridge_update_delete_set_and_delete_session() {
 fn test_bridge_today_first_template_warmup_gating_and_express() {
     let state = AppState::open_in_memory().unwrap();
 
-    let today = todays_recommendation(&state, false).unwrap();
+    let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.template.id, "push_a");
     assert!(!today.is_express);
     assert!(!today.is_deload_suggested);
@@ -313,7 +313,7 @@ fn test_bridge_today_first_template_warmup_gating_and_express() {
         .is_empty());
 
     // Express flag: suggested sets come from express_sets.
-    let express_today = todays_recommendation(&state, true).unwrap();
+    let express_today = todays_recommendation(&state, true, false).unwrap();
     assert!(express_today.is_express);
     assert_eq!(express_today.entries[0].recommendation.suggested_sets, 3);
 }
@@ -349,7 +349,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
         "2026-12-01T11:00:00Z",
         history_sets,
     );
-    let today = todays_recommendation(&state, false).unwrap();
+    let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.template.id, "pull_a", "next after Push A");
 
     complete_session(
@@ -370,7 +370,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     );
 
     // Next is Pull B. Optional seated calf raise is hidden by default ...
-    let today = todays_recommendation(&state, false).unwrap();
+    let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.template.id, "pull_b");
     assert_eq!(today.entries.len(), 5);
     assert!(!today
@@ -381,7 +381,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     let mut settings = get_settings(&state).unwrap();
     settings.include_optional_calves = true;
     save_settings(&state, settings).unwrap();
-    let today = todays_recommendation(&state, false).unwrap();
+    let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.entries.len(), 6);
     assert_eq!(today.entries[5].exercise.id, "seated_db_calf_raise");
 
@@ -395,7 +395,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     );
 
     // Cycle wraps to Push A and progression uses the Push A history.
-    let today = todays_recommendation(&state, false).unwrap();
+    let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.template.id, "push_a");
     let first = &today.entries[0].recommendation;
     assert_eq!(first.badge.as_deref(), Some("LEVEL UP DIAL"));
@@ -411,7 +411,7 @@ fn test_bridge_today_respects_three_day_split() {
     settings.split_mode = SplitMode::ThreeDay;
     save_settings(&state, settings).unwrap();
 
-    let today = todays_recommendation(&state, false).unwrap();
+    let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.template.id, "push_a_3day");
 
     complete_session(
@@ -422,8 +422,90 @@ fn test_bridge_today_respects_three_day_split() {
         "2026-12-01T11:00:00Z",
         vec![],
     );
-    let today = todays_recommendation(&state, false).unwrap();
+    let today = todays_recommendation(&state, false, false).unwrap();
     assert_eq!(today.template.id, "pull_a_3day");
+}
+
+#[test]
+fn test_bridge_today_force_deload_applies_deload_branch() {
+    let state = AppState::open_in_memory().unwrap();
+
+    // Push A history: flat_db_press 20 lb x10 (all at rep_max, RIR 1) —
+    // the baseline next-Push-A recommendation is LEVEL UP DIAL to 22.5.
+    // Cycle through the remaining templates so Push A is next again.
+    let history_sets: Vec<LoggedSet> = (1..=4u32)
+        .map(|n| {
+            logged_set(
+                &format!("fd-press-{n}"),
+                "s-fd-push-a",
+                "flat_db_press",
+                1,
+                n,
+                20.0,
+                10,
+                1,
+                false,
+                ts("2026-12-01T10:05:00Z"),
+            )
+        })
+        .collect();
+    complete_session(
+        &state,
+        "s-fd-push-a",
+        "push_a",
+        "2026-12-01T10:00:00Z",
+        "2026-12-01T11:00:00Z",
+        history_sets,
+    );
+    complete_session(
+        &state,
+        "s-fd-pull-a",
+        "pull_a",
+        "2026-12-02T10:00:00Z",
+        "2026-12-02T11:00:00Z",
+        vec![],
+    );
+    complete_session(
+        &state,
+        "s-fd-push-b",
+        "push_b",
+        "2026-12-03T10:00:00Z",
+        "2026-12-03T11:00:00Z",
+        vec![],
+    );
+    complete_session(
+        &state,
+        "s-fd-pull-b",
+        "pull_b",
+        "2026-12-04T10:00:00Z",
+        "2026-12-04T11:00:00Z",
+        vec![],
+    );
+
+    // Baseline (no force, no scheduled deload): progression as usual.
+    let baseline = todays_recommendation(&state, false, false).unwrap();
+    assert_eq!(baseline.template.id, "push_a");
+    assert!(!baseline.is_deload_suggested);
+    assert_eq!(
+        baseline.entries[0].recommendation.badge.as_deref(),
+        Some("LEVEL UP DIAL")
+    );
+    assert_eq!(
+        baseline.entries[0].recommendation.suggested_weight_lbs,
+        22.5
+    );
+    assert_eq!(baseline.entries[0].recommendation.suggested_sets, 4);
+
+    // Forced deload: the core deload branch runs — badge DELOAD, weight
+    // stepped down two notches from the last working weight (20 -> 15),
+    // sets reduced 40% with floor 2 (target 4 -> 2), reps at rep_min.
+    let forced = todays_recommendation(&state, false, true).unwrap();
+    assert!(forced.is_deload_suggested);
+    let first = &forced.entries[0].recommendation;
+    assert_eq!(first.badge.as_deref(), Some("DELOAD"));
+    assert_eq!(first.suggested_weight_lbs, 15.0);
+    assert_eq!(first.suggested_sets, 2);
+    assert_eq!(first.suggested_reps, 8);
 }
 
 #[test]

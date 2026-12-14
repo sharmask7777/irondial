@@ -50,15 +50,19 @@ Future<WorkoutTemplate> getTemplate({
 
 /// Next-workout helper data for the dashboard. `express` is the
 /// caller's express toggle (default it from
-/// `settings.express_mode_default`); see module docs for the
+/// `settings.express_mode_default`); `force_deload` is the manual
+/// "Start Deload Week" override, OR'd into the deload flag fed to
+/// the progression engine (see module docs); see also the
 /// next-template, optional-exercise, deload, history, and warm-up
 /// rules.
 Future<TodayWorkout> todaysRecommendation({
   required AppState state,
   required bool express,
+  required bool forceDeload,
 }) => RustLib.instance.api.crateApiTodaysRecommendation(
   state: state,
   express: express,
+  forceDeload: forceDeload,
 );
 
 Future<void> createSession({

@@ -43,9 +43,13 @@
 //!   the template's original `planned` values. Callers should default
 //!   the toggle from `settings.express_mode_default`.
 //! - **Deload**: recommendations are computed with
-//!   `is_deload = should_suggest_deload(sessions, settings)` (the same
-//!   flag [`should_suggest_deload`] exposes) and surfaced as
-//!   `TodayWorkout::is_deload_suggested`.
+//!   `is_deload = should_suggest_deload(sessions, settings) || force_deload`
+//!   — the scheduled flag (the same one [`should_suggest_deload`]
+//!   exposes) OR the caller's manual "Start Deload Week" override —
+//!   and the effective flag is surfaced as
+//!   `TodayWorkout::is_deload_suggested`. (With no per-exercise
+//!   history the core engine's starter branch still wins, per core
+//!   SPEC order.)
 //! - **History**: for each planned exercise, history is the full logged
 //!   set list (in logged order, as returned by `IronDb::list_sets`:
 //!   exercise order, set number, completion time) of the most recent
@@ -477,12 +481,18 @@ fn history_sets_for(details: &[SessionDetail], exercise_id: &str) -> Vec<LoggedS
     Vec::new()
 }
 
-fn todays_recommendation_impl(db: &IronDb, express: bool) -> BridgeResult<TodayWorkout> {
+fn todays_recommendation_impl(
+    db: &IronDb,
+    express: bool,
+    force_deload: bool,
+) -> BridgeResult<TodayWorkout> {
     let settings = db.get_settings()?;
     let catalog = db.list_exercises()?;
     let sessions = db.list_sessions()?;
     let details = load_all_session_details(db)?;
-    let is_deload_suggested = core_should_suggest_deload(&sessions, &settings);
+    // Effective deload: the scheduled suggestion OR the caller's
+    // manual override (Settings "Start Deload Week").
+    let is_deload_suggested = core_should_suggest_deload(&sessions, &settings) || force_deload;
     let template = next_template(db, &settings, &sessions)?;
 
     let mut entries = Vec::new();
@@ -570,12 +580,18 @@ pub fn get_template(state: &AppState, template_id: String) -> BridgeResult<Worko
 
 /// Next-workout helper data for the dashboard. `express` is the
 /// caller's express toggle (default it from
-/// `settings.express_mode_default`); see module docs for the
+/// `settings.express_mode_default`); `force_deload` is the manual
+/// "Start Deload Week" override, OR'd into the deload flag fed to
+/// the progression engine (see module docs); see also the
 /// next-template, optional-exercise, deload, history, and warm-up
 /// rules.
-pub fn todays_recommendation(state: &AppState, express: bool) -> BridgeResult<TodayWorkout> {
+pub fn todays_recommendation(
+    state: &AppState,
+    express: bool,
+    force_deload: bool,
+) -> BridgeResult<TodayWorkout> {
     let db = state.lock_db()?;
-    todays_recommendation_impl(&db, express)
+    todays_recommendation_impl(&db, express, force_deload)
 }
 
 pub fn create_session(state: &AppState, session: WorkoutSession) -> BridgeResult<()> {
