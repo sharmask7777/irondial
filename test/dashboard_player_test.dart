@@ -1,0 +1,907 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart'
+    show IconButton, OutlinedButton, PopupMenuButton;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:irondial/app/router.dart';
+import 'package:irondial/main.dart';
+import 'package:irondial/providers/repository.dart';
+import 'package:irondial/src/rust/api.dart' as rust;
+
+import 'fake_irondial_repository.dart';
+
+Widget _testApp(FakeIronDialRepository fake) {
+  return ProviderScope(
+    overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    child: const IronDialApp(),
+  );
+}
+
+/// Pump a bounded number of frames without [pumpAndSettle]: the
+/// workout player runs a 1s elapsed/rest tick, which never settles.
+Future<void> _pumpFrames(WidgetTester tester, [int times = 12]) async {
+  for (var i = 0; i < times; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Drag the player's main (second, vertical) ListView upward until
+/// [finder] is built — setup/ghost/logged cards below the fold are
+/// lazy-built and may not exist yet at the 800x600 test surface.
+Future<void> _scrollPlayerUntilFound(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 10 && finder.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(ListView).at(1), const Offset(0, -250));
+    await _pumpFrames(tester, 3);
+  }
+}
+
+void main() {
+  testWidgets('dashboard renders hero and Start navigates to player', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Day 1'), findsOneWidget);
+    expect(find.textContaining('Push A'), findsWidgets);
+    expect(find.text('Start Workout'), findsOneWidget);
+
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    expect(fake.sessions, hasLength(1));
+    expect(find.text('Flat Dumbbell Bench Press'), findsWidgets);
+  });
+
+  testWidgets('logging a set opens rest drawer with Next Up', (tester) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+
+    expect(fake.loggedSets, hasLength(1));
+    expect(fake.loggedSets.single.weightLbs, 20.0);
+    // Rest ruling: the per-exercise planned restSeconds is
+    // authoritative (flat_db_press planned 120s -> 2:00); the
+    // settings compound default (105s) is only a fallback for
+    // exercises with no prescribed rest. The setup card shows the
+    // effective rest, and the drawer counts down from it.
+    expect(find.text('Rest 2:00'), findsOneWidget);
+    expect(find.text('2:00'), findsWidgets);
+    expect(find.textContaining('Next Up'), findsWidgets);
+    expect(find.textContaining('Chest Dips'), findsWidgets);
+  });
+
+  testWidgets('swap sheet shows only same-group candidates', (tester) async {
+    final fake = FakeIronDialRepository();
+    // Deliberately wrong bridge data: an other-group exercise.
+    fake.swapCandidatesOverride = const [
+      FakeIronDialRepository.inclineDbPress,
+      FakeIronDialRepository.seatedLatRaise,
+    ];
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    await tester.tap(find.byKey(const ValueKey('swap-button')));
+    await _pumpFrames(tester);
+
+    expect(find.text('Incline Dumbbell Bench Press'), findsWidgets);
+    // Defensive Dart filter must hide the other-group exercise.
+    expect(find.text('Seated Lateral Raises'), findsNothing);
+
+    await tester.tap(find.text('Incline Dumbbell Bench Press').last);
+    await _pumpFrames(tester);
+    expect(find.text('Incline Dumbbell Bench Press'), findsWidgets);
+    expect(find.textContaining('30°'), findsWidgets);
+  });
+
+  testWidgets('calf raise hidden on pull_b by default', (tester) async {
+    final fake = FakeIronDialRepository()..todayTemplateId = 'pull_b';
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    // SPEC §3.3 calendar label: pull_b is Day 5 (not day_order 4).
+    expect(find.textContaining('Day 5'), findsOneWidget);
+
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    // Only 2 pills (order 1 and 2); no third/calf entry.
+    expect(find.text('Seated DB Calf Raise'), findsNothing);
+    expect(find.text('3'), findsNothing);
+  });
+
+  testWidgets('calf raise shown on pull_b when settings include it', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository()..todayTemplateId = 'pull_b';
+    fake.updateSettings(includeOptionalCalves: true);
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    await tester.tap(find.text('3'));
+    await _pumpFrames(tester);
+    expect(find.text('Seated DB Calf Raise'), findsWidgets);
+  });
+
+  testWidgets('finish flow saves and shows bridge tonnage', (tester) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+
+    await tester.tap(find.byKey(const ValueKey('workout-menu')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.text('Finish'));
+    await _pumpFrames(tester);
+
+    expect(find.byKey(const ValueKey('finish-save')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('finish-save')));
+    await _pumpFrames(tester);
+
+    // 20 lb x 8 reps x 2 (per hand) from the fake bridge tonnage.
+    expect(find.textContaining('320'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('finish-done')));
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+    // Dashboard refreshed after finish: the fake advanced the
+    // split (finished push_a -> next is pull_a, Day 2).
+    expect(find.textContaining('Day 2'), findsOneWidget);
+    expect(find.textContaining('Day 1'), findsNothing);
+  });
+
+  testWidgets('express clamps rest to 75s', (tester) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('express-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    expect(find.text('1:15'), findsOneWidget);
+  });
+
+  testWidgets('bodyweight over dip-bar max shows warning', (tester) async {
+    final fake = FakeIronDialRepository();
+    fake.updateSettings(bodyweightLbs: 285);
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    // Pill 2 is Chest Dips (bodyweight).
+    await tester.tap(find.text('2'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('bw-plus')));
+    await tester.tap(find.byKey(const ValueKey('bw-plus')));
+    await _pumpFrames(tester);
+    expect(find.byKey(const ValueKey('bw-warning')), findsOneWidget);
+  });
+
+  testWidgets('muscle tap sheet shows weekly sets', (tester) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    final muscle = find.byKey(const ValueKey('muscle-chestMid'));
+    // The heatmap card is below the fold in the lazy ListView.
+    for (var i = 0; i < 10 && muscle.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(muscle);
+    await tester.pumpAndSettle();
+    await tester.tap(muscle);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Chest Mid'), findsWidgets);
+    expect(find.textContaining('Weekly sets: 4.0'), findsOneWidget);
+  });
+
+  testWidgets('logged set can be edited and deleted', (tester) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+    expect(fake.loggedSets.single.reps, 8);
+
+    final editKey = ValueKey('edit-set-${fake.loggedSets.single.id}');
+    await _scrollPlayerUntilFound(tester, find.byKey(editKey));
+    // Nudge the row fully into view with a drag (ensureVisible on a
+    // ListView child trips intrinsic-dimension layout asserts).
+    await tester.drag(find.byType(ListView).at(1), const Offset(0, -120));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(editKey));
+    await _pumpFrames(tester, 6);
+    await tester.tap(find.byKey(const ValueKey('edit-reps-plus')));
+    await tester.pump();
+    expect(find.text('9 reps'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await _pumpFrames(tester, 6);
+    expect(fake.loggedSets.single.reps, 9);
+    expect(find.textContaining('× 9'), findsWidgets);
+
+    // The set kept its id through the edit (only reps changed).
+    final deleteKey = ValueKey('delete-set-${fake.loggedSets.single.id}');
+    await _scrollPlayerUntilFound(tester, find.byKey(deleteKey));
+    await tester.drag(find.byType(ListView).at(1), const Offset(0, -120));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(deleteKey));
+    await _pumpFrames(tester, 6);
+    await tester.tap(find.byKey(const ValueKey('delete-confirm')));
+    await _pumpFrames(tester, 6);
+    expect(fake.loggedSets, isEmpty);
+    expect(find.textContaining('Set 1:'), findsNothing);
+  });
+
+  testWidgets('ghost banner shows Last line from history', (tester) async {
+    final fake = FakeIronDialRepository();
+    final historyStart = DateTime.now()
+        .subtract(const Duration(days: 3))
+        .toUtc();
+    // Finished pull_b history (sets belong to flat_db_press) makes
+    // the fake cycle back to push_a, whose first exercise is the
+    // flat press again.
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'history-1',
+        templateId: 'pull_b',
+        startedAt: historyStart,
+        endedAt: historyStart.add(const Duration(hours: 1)),
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 0,
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      fake.loggedSets.add(
+        rust.LoggedSet(
+          id: 'hist-$i',
+          sessionId: 'history-1',
+          exerciseId: 'flat_db_press',
+          exerciseOrder: 1,
+          setNumber: i + 1,
+          weightLbs: 20,
+          reps: [10, 10, 8][i],
+          rir: 1,
+          isWarmup: false,
+          completedAt: historyStart.add(Duration(minutes: 10 + i)),
+        ),
+      );
+    }
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    await _scrollPlayerUntilFound(
+      tester,
+      find.byKey(const ValueKey('ghost-last')),
+    );
+    expect(find.byKey(const ValueKey('ghost-last')), findsOneWidget);
+    expect(find.textContaining('Last: 20 lb × 10, 10, 8'), findsOneWidget);
+  });
+
+  testWidgets('discard deletes the created session and refreshes', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    expect(fake.sessions, hasLength(1));
+    expect(fake.loggedSets, hasLength(1));
+
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    // Cascade: session and its sets are gone; dashboard is back on
+    // the same (unfinished) recommendation.
+    expect(fake.sessions, isEmpty);
+    expect(fake.loggedSets, isEmpty);
+    expect(find.textContaining('Day 1'), findsWidgets);
+  });
+
+  testWidgets('player resumes already-logged sets on re-entry', (tester) async {
+    final fake = FakeIronDialRepository();
+    final started = DateTime.now().toUtc();
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'session-42',
+        templateId: 'push_a',
+        startedAt: started,
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 0,
+      ),
+    );
+    fake.loggedSets.add(
+      rust.LoggedSet(
+        id: 'resume-1',
+        sessionId: 'session-42',
+        exerciseId: 'flat_db_press',
+        exerciseOrder: 1,
+        setNumber: 1,
+        weightLbs: 20,
+        reps: 7,
+        rir: 2,
+        isWarmup: false,
+        completedAt: started,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(routerProvider).go('/workout/session-42');
+    await _pumpFrames(tester);
+    await _scrollPlayerUntilFound(tester, find.textContaining('× 7'));
+
+    expect(find.textContaining('× 7'), findsWidgets);
+  });
+
+  testWidgets(
+    'finish sheet is non-dismissible after save and discard never deletes finished session',
+    (tester) async {
+      final fake = FakeIronDialRepository();
+      await tester.pumpWidget(_testApp(fake));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start Workout'));
+      await _pumpFrames(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+      await tester.tap(find.byKey(const ValueKey('log-set-button')));
+      await _pumpFrames(tester, 4);
+      await tester.tap(find.byKey(const ValueKey('rest-skip')));
+      await _pumpFrames(tester, 4);
+
+      await tester.tap(find.byKey(const ValueKey('workout-menu')));
+      await _pumpFrames(tester, 4);
+      await tester.tap(find.text('Finish'));
+      await _pumpFrames(tester);
+      await tester.tap(find.byKey(const ValueKey('finish-save')));
+      await _pumpFrames(tester);
+      expect(find.textContaining('320'), findsWidgets);
+
+      // Barrier tap + drag attempts must not dismiss the saved sheet.
+      await tester.tapAt(const Offset(400, 40));
+      await _pumpFrames(tester, 6);
+      expect(find.byKey(const ValueKey('finish-done')), findsOneWidget);
+      await tester.drag(
+        find.byKey(const ValueKey('finish-done')),
+        const Offset(0, 250),
+      );
+      await _pumpFrames(tester, 6);
+      expect(find.byKey(const ValueKey('finish-done')), findsOneWidget);
+
+      // System back: either the sheet resists (Done still shown) or
+      // it pops back to the finished player, where app-bar discard
+      // must refuse to delete. Exit via whichever path remains.
+      await tester.binding.handlePopRoute();
+      await _pumpFrames(tester, 6);
+      if (find.byKey(const ValueKey('finish-done')).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(const ValueKey('finish-done')));
+      } else {
+        await tester.tap(find.byTooltip('Discard and leave'));
+      }
+      await _pumpFrames(tester);
+      await tester.pumpAndSettle();
+
+      expect(fake.deletedSessionIds, isEmpty);
+      expect(fake.sessions, hasLength(1));
+      expect(fake.sessions.single.endedAt, isNotNull);
+      expect(fake.loggedSets, hasLength(1));
+    },
+  );
+
+  testWidgets('system back on unfinished player discards the session', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    final sessionId = fake.sessions.single.id;
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    expect(fake.loggedSets, hasLength(1));
+
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    expect(fake.deletedSessionIds, [sessionId]);
+    expect(fake.sessions, isEmpty);
+    expect(fake.loggedSets, isEmpty);
+    expect(find.textContaining('Day 1'), findsWidgets);
+  });
+
+  testWidgets('system back on finished (resumed) player does not delete', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    final started = DateTime.now().subtract(const Duration(hours: 2)).toUtc();
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'session-finished',
+        templateId: 'pull_b',
+        startedAt: started,
+        endedAt: started.add(const Duration(hours: 1)),
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 320,
+      ),
+    );
+    fake.loggedSets.add(
+      rust.LoggedSet(
+        id: 'finished-1',
+        sessionId: 'session-finished',
+        exerciseId: 'flat_db_press',
+        exerciseOrder: 1,
+        setNumber: 1,
+        weightLbs: 20,
+        reps: 8,
+        rir: 1,
+        isWarmup: false,
+        completedAt: started,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(routerProvider).go('/workout/session-finished');
+    await _pumpFrames(tester);
+
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    expect(fake.deletedSessionIds, isEmpty);
+    expect(fake.sessions, hasLength(1));
+    expect(fake.loggedSets, hasLength(1));
+  });
+
+  testWidgets('resumed finished session is view-only (no log controls)', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    final started = DateTime.now().subtract(const Duration(hours: 2)).toUtc();
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'session-finished',
+        templateId: 'pull_b',
+        startedAt: started,
+        endedAt: started.add(const Duration(hours: 1)),
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 320,
+      ),
+    );
+    fake.loggedSets.add(
+      rust.LoggedSet(
+        id: 'finished-1',
+        sessionId: 'session-finished',
+        exerciseId: 'flat_db_press',
+        exerciseOrder: 1,
+        setNumber: 1,
+        weightLbs: 20,
+        reps: 8,
+        rir: 1,
+        isWarmup: false,
+        completedAt: started,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(routerProvider).go('/workout/session-finished');
+    await _pumpFrames(tester);
+
+    // The finished set is visible (view-only)...
+    await _scrollPlayerUntilFound(tester, find.textContaining('× 8'));
+    expect(find.textContaining('× 8'), findsWidgets);
+    // ...but there are no log controls: no LOG button/logger card,
+    // no edit/delete actions, swap disabled, Finish menu disabled.
+    expect(find.byKey(const ValueKey('log-set-button')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('edit-set-finished-1')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('delete-set-finished-1')),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<PopupMenuButton<String>>(
+            find.byKey(const ValueKey('workout-menu')),
+          )
+          .enabled,
+      isFalse,
+    );
+    final swapButton = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('swap-button')),
+    );
+    expect(swapButton.onPressed, isNull);
+  });
+
+  testWidgets('(a) back/discard during loading a finished session no-ops', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository()..loadSessionGate = Completer<void>();
+    final started = DateTime.now().subtract(const Duration(hours: 2)).toUtc();
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'session-finished',
+        templateId: 'pull_b',
+        startedAt: started,
+        endedAt: started.add(const Duration(hours: 1)),
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 320,
+      ),
+    );
+    fake.loggedSets.add(
+      rust.LoggedSet(
+        id: 'finished-1',
+        sessionId: 'session-finished',
+        exerciseId: 'flat_db_press',
+        exerciseOrder: 1,
+        setNumber: 1,
+        weightLbs: 20,
+        reps: 8,
+        rir: 1,
+        isWarmup: false,
+        completedAt: started,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // _load is parked on loadSession: finished state unknown yet.
+    container.read(routerProvider).go('/workout/session-finished');
+    await _pumpFrames(tester, 6);
+    // App-bar discard is inert while loading...
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Discard and leave'),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    // ...and system back is ignored (no pop, no delete).
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester, 6);
+    expect(find.byTooltip('Discard and leave'), findsOneWidget);
+    expect(fake.deletedSessionIds, isEmpty);
+
+    // Release the load: finished state lands, discard now leaves
+    // without deleting the completed session.
+    fake.loadSessionGate!.complete();
+    await _pumpFrames(tester);
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    expect(fake.deletedSessionIds, isEmpty);
+    expect(fake.sessions, hasLength(1));
+    expect(fake.sessions.single.endedAt, isNotNull);
+    expect(fake.loggedSets, hasLength(1));
+  });
+
+  testWidgets('(b) discard/back during in-flight finish save no-ops', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+
+    await tester.tap(find.byKey(const ValueKey('workout-menu')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.text('Finish'));
+    await _pumpFrames(tester);
+
+    // Park finishSession mid-save, then tap Save.
+    fake.finishSessionGate = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('finish-save')));
+    await _pumpFrames(tester, 4);
+    expect(fake.deletedSessionIds, isEmpty);
+
+    // Back press during the save must not delete (sheet guard or
+    // player busy guard, whichever route is on top).
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester, 4);
+    expect(fake.deletedSessionIds, isEmpty);
+    if (find.byKey(const ValueKey('finish-done')).evaluate().isEmpty) {
+      // Sheet popped to the (still busy) player: discard no-ops and
+      // the player stays put.
+      await tester.tap(find.byTooltip('Discard and leave'));
+      await _pumpFrames(tester, 4);
+      expect(fake.deletedSessionIds, isEmpty);
+      expect(find.byTooltip('Discard and leave'), findsOneWidget);
+    }
+
+    // Release the save: session finishes; exit via Done (or discard
+    // on the finished player) — still no delete.
+    fake.finishSessionGate!.complete();
+    await _pumpFrames(tester, 8);
+    if (find.byKey(const ValueKey('finish-done')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const ValueKey('finish-done')));
+    } else {
+      await tester.tap(find.byTooltip('Discard and leave'));
+    }
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    expect(fake.deletedSessionIds, isEmpty);
+    expect(fake.sessions, hasLength(1));
+    expect(fake.sessions.single.endedAt, isNotNull);
+    expect(fake.loggedSets, hasLength(1));
+  });
+
+  testWidgets('(c) rapid double discard deletes exactly once', (tester) async {
+    final fake = FakeIronDialRepository()
+      ..deleteSessionGate = Completer<void>();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    final sessionId = fake.sessions.single.id;
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+
+    // First discard parks inside deleteSession; rapid repeats via
+    // both app-bar and system back must be re-entry-guarded.
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester, 4);
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester, 4);
+    expect(fake.deletedSessionIds, [sessionId]);
+
+    fake.deleteSessionGate!.complete();
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+    expect(fake.deletedSessionIds, hasLength(1));
+    expect(fake.sessions, isEmpty);
+    expect(fake.loggedSets, isEmpty);
+  });
+
+  testWidgets('(d) failed save reverts optimistic finished so discard works', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    final sessionId = fake.sessions.single.id;
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+
+    await tester.tap(find.byKey(const ValueKey('workout-menu')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.text('Finish'));
+    await _pumpFrames(tester);
+
+    fake.finishSessionGate = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('finish-save')));
+    await _pumpFrames(tester, 4);
+    fake.finishSessionGate!.completeError(StateError('db gone'));
+    await _pumpFrames(tester, 8);
+
+    // Sheet is back to the pre-save state (Save offered again).
+    expect(find.byKey(const ValueKey('finish-save')), findsOneWidget);
+    expect(fake.deletedSessionIds, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('finish-cancel')));
+    await _pumpFrames(tester, 6);
+    // Reverted: discard deletes the genuinely unfinished session.
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+    expect(fake.deletedSessionIds, [sessionId]);
+    expect(fake.sessions, isEmpty);
+  });
+
+  testWidgets('(b2) second back during gated save cannot pop player', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+
+    await tester.tap(find.byKey(const ValueKey('workout-menu')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.text('Finish'));
+    await _pumpFrames(tester);
+
+    fake.finishSessionGate = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('finish-save')));
+    await _pumpFrames(tester, 4);
+
+    // First back pops the sheet (barrier/drag are blocked, system
+    // back is not); the player is now on top with the save still
+    // in flight and `_finished` optimistically true.
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester, 6);
+    expect(find.byKey(const ValueKey('finish-save')), findsNothing);
+    expect(find.byTooltip('Discard and leave'), findsOneWidget);
+
+    // Second back: canPop is `_finished && !_savingFinish` = false,
+    // so the player must stay mounted and nothing is deleted.
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester, 6);
+    expect(find.byTooltip('Discard and leave'), findsOneWidget);
+    expect(find.textContaining('Flat Dumbbell Bench Press'), findsWidgets);
+    expect(fake.deletedSessionIds, isEmpty);
+
+    // Release the save: finishes successfully, player intact.
+    fake.finishSessionGate!.complete();
+    await _pumpFrames(tester, 8);
+    expect(find.byTooltip('Discard and leave'), findsOneWidget);
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    expect(fake.deletedSessionIds, isEmpty);
+    expect(fake.sessions, hasLength(1));
+    expect(fake.sessions.single.endedAt, isNotNull);
+    expect(fake.loggedSets, hasLength(1));
+  });
+
+  testWidgets('(e) finish cannot start while discard delete is in flight', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository()
+      ..deleteSessionGate = Completer<void>();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    final sessionId = fake.sessions.single.id;
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+
+    // Discard starts and parks inside the gated delete.
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester, 4);
+    expect(fake.deletedSessionIds, [sessionId]);
+
+    // Menu is disabled immediately, and no finish sheet can open.
+    expect(
+      tester
+          .widget<PopupMenuButton<String>>(
+            find.byKey(const ValueKey('workout-menu')),
+          )
+          .enabled,
+      isFalse,
+    );
+    await tester.tap(find.byKey(const ValueKey('workout-menu')));
+    await _pumpFrames(tester, 6);
+    expect(find.byKey(const ValueKey('finish-save')), findsNothing);
+
+    fake.deleteSessionGate!.complete();
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+    expect(fake.deletedSessionIds, hasLength(1));
+    expect(fake.sessions, isEmpty);
+    expect(fake.loggedSets, isEmpty);
+  });
+
+  test('fake todaysRecommendation filters optional calf', () async {
+    final fake = FakeIronDialRepository()..todayTemplateId = 'pull_b';
+    var today = await fake.todaysRecommendation(express: false);
+    expect(
+      today.entries.map((e) => e.exercise.id),
+      isNot(contains('seated_db_calf_raise')),
+    );
+    fake.updateSettings(includeOptionalCalves: true);
+    today = await fake.todaysRecommendation(express: false);
+    expect(
+      today.entries.map((e) => e.exercise.id),
+      contains('seated_db_calf_raise'),
+    );
+    expect(rust.MuscleGroup.calves, isNotNull);
+  });
+}

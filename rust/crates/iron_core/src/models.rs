@@ -1,0 +1,202 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+pub const DEFAULT_POWERBELL_INCREMENTS_LBS: [f64; 15] = [
+    5.0, 7.5, 10.0, 12.5, 15.0, 17.5, 20.0, 22.5, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 52.5,
+];
+
+pub const DIP_BAR_MAX_LOAD_LBS: f64 = 286.6; // 130 kg Decathlon TS100 limit
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WeightUnit {
+    Lbs,
+    Kg,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SplitMode {
+    FourDay,
+    ThreeDay,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KneeLoad {
+    None,
+} // Compile-time safety guarantee for v1 catalog
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BenchAngle {
+    None,
+    Flat0,
+    Incline30,
+    Incline45,
+    Upright85,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DipBarHeight {
+    None,
+    Low79Cm,
+    Mid86Cm,
+    High93Cm,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LoadType {
+    DumbbellPerHand,
+    SingleDumbbell,
+    Bodyweight,
+    IsometricSeconds,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MuscleGroup {
+    ChestUpper,
+    ChestMid,
+    ChestLower,
+    Lats,
+    UpperBack,
+    Traps,
+    FrontDelts,
+    SideDelts,
+    RearDelts,
+    Biceps,
+    Triceps,
+    Forearms,
+    Core,
+    Calves,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RecoveryZone {
+    Fatigued,
+    Recovering,
+    Ready,
+} // <24h, 24-48h, >=48h
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+// Resilient deserialization (decision, pinned by db tests): the settings are
+// stored as a single JSON blob in SQLite, so a blob written by an older build
+// that lacks newer fields must still load. Container-level `default` fills
+// any missing field from `UserSettings::default()` instead of failing.
+#[serde(default)]
+pub struct UserSettings {
+    pub unit: WeightUnit,
+    pub bodyweight_lbs: f64,
+    pub split_mode: SplitMode,
+    pub express_mode_default: bool,
+    pub include_optional_calves: bool, // default: false
+    pub deload_frequency_weeks: u8,    // default: 6
+    pub haptics_enabled: bool,         // default: true
+    pub sound_enabled: bool,           // default: true
+    pub rest_compound_sec: u16,        // default: 105
+    pub rest_isolation_sec: u16,       // default: 60
+    pub dial_increments_lbs: Vec<f64>, // default: DEFAULT_POWERBELL_INCREMENTS_LBS
+}
+
+impl Default for UserSettings {
+    fn default() -> Self {
+        Self {
+            unit: WeightUnit::Lbs,
+            bodyweight_lbs: 0.0,
+            split_mode: SplitMode::FourDay,
+            express_mode_default: false,
+            include_optional_calves: false,
+            deload_frequency_weeks: 6,
+            haptics_enabled: true,
+            sound_enabled: true,
+            rest_compound_sec: 105,
+            rest_isolation_sec: 60,
+            dial_increments_lbs: DEFAULT_POWERBELL_INCREMENTS_LBS.to_vec(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExerciseDefinition {
+    pub id: String,
+    pub name: String,
+    pub uses_powerbells: bool,
+    /// Multi-joint compound lift (presses, rows, dips, inverted rows,
+    /// pullover, push-ups): drives the 15-lb first-session starter weight
+    /// in the progression engine (10 lb for isolations). `#[serde(default)]`
+    /// so catalog blobs persisted before this field existed still load,
+    /// as isolations (the conservative starter).
+    #[serde(default)]
+    pub is_compound: bool,
+    pub bench_angle: BenchAngle,
+    pub dip_bar_height: DipBarHeight,
+    pub knee_load: KneeLoad,
+    pub load_type: LoadType,
+    pub primary_muscles: Vec<MuscleGroup>,
+    pub secondary_muscles: Vec<MuscleGroup>,
+    pub tempo: String,
+    pub form_cues: Vec<String>,
+    pub swap_group_id: String,
+    pub svg_pose_key: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlannedExercise {
+    pub exercise_id: String,
+    pub target_sets: u8,
+    pub express_sets: u8,
+    pub rep_min: u16, // or seconds_min for IsometricSeconds
+    pub rep_max: u16, // or seconds_max for IsometricSeconds
+    pub target_rir: u8,
+    pub rest_seconds: u16,
+    pub is_optional: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorkoutTemplate {
+    pub id: String,
+    pub split_mode: SplitMode,
+    pub day_order: u8,
+    pub title: String,
+    pub planned: Vec<PlannedExercise>,
+}
+
+/// A single workout session (SPEC §5.2 `workout_sessions` row).
+/// Timestamps are UTC; in SQLite they are stored as RFC 3339 text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorkoutSession {
+    pub id: String,
+    pub template_id: String,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: Option<DateTime<Utc>>,
+    pub week_number: u32,
+    pub is_deload: bool,
+    pub is_express: bool,
+    pub total_volume_lbs: f64,
+    pub perceived_fatigue: Option<u8>,
+    pub notes: Option<String>,
+}
+
+/// One logged set within a session (SPEC §5.2 `logged_sets` row).
+/// `swapped_from_id` is `Some(original)` when a swap replaced the planned
+/// exercise; `rir` is a non-negative integer (typically 0–4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LoggedSet {
+    pub id: String,
+    pub session_id: String,
+    pub exercise_id: String,
+    pub swapped_from_id: Option<String>,
+    pub exercise_order: u32,
+    pub set_number: u32,
+    pub weight_lbs: f64,
+    pub reps: u32,
+    pub rir: u8,
+    pub is_warmup: bool,
+    pub completed_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NextTargetRecommendation {
+    pub suggested_weight_lbs: f64,
+    pub suggested_reps: u16,
+    pub suggested_sets: u8,
+    pub badge: Option<String>, // e.g., "LEVEL UP DIAL", "DELOAD", "CEILING TEMPO"
+    pub rationale: String,
+    pub warmup_sets: Vec<(f64, u16)>, // (snapped_weight_lbs, reps) for Exercise 1
+}
