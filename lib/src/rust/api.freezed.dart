@@ -254,7 +254,7 @@ class _$BridgeError_DbImpl extends BridgeError_Db {
 }
 
 abstract class BridgeError_Db extends BridgeError {
-  const factory BridgeError_Db({required final String message}) =
+  const factory BridgeError_Db({required String message}) =
       _$BridgeError_DbImpl;
   const BridgeError_Db._() : super._();
 
@@ -415,7 +415,7 @@ class _$BridgeError_PortabilityImpl extends BridgeError_Portability {
 }
 
 abstract class BridgeError_Portability extends BridgeError {
-  const factory BridgeError_Portability({required final String message}) =
+  const factory BridgeError_Portability({required String message}) =
       _$BridgeError_PortabilityImpl;
   const BridgeError_Portability._() : super._();
 
@@ -576,7 +576,7 @@ class _$BridgeError_LockPoisonedImpl extends BridgeError_LockPoisoned {
 }
 
 abstract class BridgeError_LockPoisoned extends BridgeError {
-  const factory BridgeError_LockPoisoned({required final String message}) =
+  const factory BridgeError_LockPoisoned({required String message}) =
       _$BridgeError_LockPoisonedImpl;
   const BridgeError_LockPoisoned._() : super._();
 
@@ -737,7 +737,7 @@ class _$BridgeError_InvalidInputImpl extends BridgeError_InvalidInput {
 }
 
 abstract class BridgeError_InvalidInput extends BridgeError {
-  const factory BridgeError_InvalidInput({required final String message}) =
+  const factory BridgeError_InvalidInput({required String message}) =
       _$BridgeError_InvalidInputImpl;
   const BridgeError_InvalidInput._() : super._();
 
