@@ -136,6 +136,15 @@ pub struct PlannedExercise {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorkoutTemplate {
+    pub id: String,
+    pub split_mode: SplitMode,
+    pub day_order: u8,
+    pub title: String,
+    pub planned: Vec<PlannedExercise>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NextTargetRecommendation {
     pub suggested_weight_lbs: f64,
     pub suggested_reps: u16,
