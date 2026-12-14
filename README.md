@@ -50,6 +50,31 @@ generated Rust module is on its declaration in
 `rust/crates/iron_bridge/src/lib.rs`, so codegen regen needs no
 re-application.
 
+## Releases
+
+`.github/workflows/release.yml` runs on every push to `main` and
+publishes a GitHub Release tagged `v<version_name>+<run_number>` —
+e.g. pubspec `version: 0.1.0+1` with workflow run 42 gives tag
+`v0.1.0+42`, build name `0.1.0`, build number `42`. Each release
+attaches `irondial-<tag>.apk` and `irondial-<tag>.ipa`.
+
+Be aware of the signing state (also stated in every release's notes):
+
+- **Android is debug-signed.** The release buildType uses the debug
+  signing config (`android/app/build.gradle.kts`); no upload keystore
+  is configured. Fine for testing/sideloading, not for Play Store
+  distribution.
+- **iOS is unsigned** (`--no-codesign`; runners have no signing
+  certs). Re-sign with your own developer certificate/provisioning
+  profile before installing on a device, sideloading, or submitting
+  to TestFlight/the App Store.
+
+Manual runs (`workflow_dispatch`, e.g.
+`gh workflow run release.yml --ref <branch>`) build and upload the
+same artifacts but **do not create a release** — the release job is
+gated to push-to-`main` events only. Use dispatch to test the
+workflow without tagging.
+
 ## Regenerating bridge code
 
 ```sh
