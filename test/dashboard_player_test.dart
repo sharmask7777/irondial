@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show IconButton;
+import 'package:material_ui/material_ui.dart' show IconButton, PopupMenuButton;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irondial/app/router.dart';
@@ -712,6 +712,101 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.deletedSessionIds, [sessionId]);
     expect(fake.sessions, isEmpty);
+  });
+
+  testWidgets('(b2) second back during gated save cannot pop player', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+
+    await tester.tap(find.byKey(const ValueKey('workout-menu')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.text('Finish'));
+    await _pumpFrames(tester);
+
+    fake.finishSessionGate = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('finish-save')));
+    await _pumpFrames(tester, 4);
+
+    // First back pops the sheet (barrier/drag are blocked, system
+    // back is not); the player is now on top with the save still
+    // in flight and `_finished` optimistically true.
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester, 6);
+    expect(find.byKey(const ValueKey('finish-save')), findsNothing);
+    expect(find.byTooltip('Discard and leave'), findsOneWidget);
+
+    // Second back: canPop is `_finished && !_savingFinish` = false,
+    // so the player must stay mounted and nothing is deleted.
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester, 6);
+    expect(find.byTooltip('Discard and leave'), findsOneWidget);
+    expect(find.textContaining('Flat Dumbbell Bench Press'), findsWidgets);
+    expect(fake.deletedSessionIds, isEmpty);
+
+    // Release the save: finishes successfully, player intact.
+    fake.finishSessionGate!.complete();
+    await _pumpFrames(tester, 8);
+    expect(find.byTooltip('Discard and leave'), findsOneWidget);
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    expect(fake.deletedSessionIds, isEmpty);
+    expect(fake.sessions, hasLength(1));
+    expect(fake.sessions.single.endedAt, isNotNull);
+    expect(fake.loggedSets, hasLength(1));
+  });
+
+  testWidgets('(e) finish cannot start while discard delete is in flight', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository()
+      ..deleteSessionGate = Completer<void>();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    final sessionId = fake.sessions.single.id;
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+
+    // Discard starts and parks inside the gated delete.
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester, 4);
+    expect(fake.deletedSessionIds, [sessionId]);
+
+    // Menu is disabled immediately, and no finish sheet can open.
+    expect(
+      tester
+          .widget<PopupMenuButton<String>>(
+            find.byKey(const ValueKey('workout-menu')),
+          )
+          .enabled,
+      isFalse,
+    );
+    await tester.tap(find.byKey(const ValueKey('workout-menu')));
+    await _pumpFrames(tester, 6);
+    expect(find.byKey(const ValueKey('finish-save')), findsNothing);
+
+    fake.deleteSessionGate!.complete();
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+    expect(fake.deletedSessionIds, hasLength(1));
+    expect(fake.sessions, isEmpty);
+    expect(fake.loggedSets, isEmpty);
   });
 
   test('fake todaysRecommendation filters optional calf', () async {

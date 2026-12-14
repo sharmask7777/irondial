@@ -768,7 +768,13 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   /// possibly-finished session nor double-delete.
   Future<void> _discard() async {
     if (_discarding || _loading || _savingFinish) return;
-    _discarding = true;
+    // Set synchronously (with a rebuild so the Finish menu disables
+    // immediately) before any await.
+    if (mounted) {
+      setState(() => _discarding = true);
+    } else {
+      _discarding = true;
+    }
     try {
       if (!_finished) {
         try {
@@ -789,6 +795,9 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   }
 
   Future<void> _openFinishSheet() async {
+    // A discard delete in flight (or load/save busy) must not race
+    // into finishing a session that is being deleted.
+    if (_discarding || _loading || _savingFinish) return;
     final playerContext = context;
     // Per-exercise best working set, computed from local logged sets.
     final bests = <String, String>{};
@@ -828,7 +837,9 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) {
           Future<void> save() async {
-            if (saving) return;
+            // Never start a finish while a discard delete is in
+            // flight (or a save is already running).
+            if (saving || _discarding) return;
             // Busy + optimistic-finished, set synchronously BEFORE
             // the await: a discard/back racing this save must never
             // delete a session that is concurrently becoming
@@ -865,7 +876,14 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                 );
               }
             } finally {
-              _savingFinish = false;
+              // Rebuild so PopScope canPop (`_finished &&
+              // !_savingFinish`) and the menu `enabled` recompute
+              // promptly instead of waiting for the elapsed tick.
+              if (mounted) {
+                setState(() => _savingFinish = false);
+              } else {
+                _savingFinish = false;
+              }
             }
           }
 
@@ -976,7 +994,11 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     // discard flow as the app-bar (delete then leave); a finished
     // session pops freely and is never deleted.
     return PopScope(
-      canPop: _finished,
+      // Optimistic `_finished` alone is not enough: while a save is
+      // in flight (or still loading) back must be ignored, so a
+      // second back after the sheet pops cannot pop the player out
+      // from under the pending save.
+      canPop: _finished && !_savingFinish && !_loading,
       onPopInvokedWithResult: (didPop, result) {
         // During load/save _discard is a no-op (ignore the press:
         // canPop stays false, nothing deletes, nothing pops).
@@ -997,7 +1019,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             PopupMenuButton<String>(
               key: const ValueKey('workout-menu'),
               tooltip: 'Finish/Discard',
-              enabled: !_loading && !_savingFinish,
+              enabled: !_loading && !_savingFinish && !_discarding,
               onSelected: (value) {
                 if (value == 'finish') {
                   unawaited(_openFinishSheet());
