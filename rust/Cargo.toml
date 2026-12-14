@@ -1,3 +1,3 @@
 [workspace]
-members = ["crates/iron_core"]
+members = ["crates/iron_core", "crates/iron_bridge"]
 resolver = "2"

@@ -1,0 +1,26 @@
+[package]
+name = "iron_bridge"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+iron_core = { path = "../iron_core" }
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "2"
+# SPEC §4.3: pin the exact patch matching the Dart package. Verified to
+# build on the installed rustc (1.100), so no feature-gating fallback is
+# needed; generated FRB code will link this runtime crate. The `chrono`
+# feature enables `IntoIntoDart` for `DateTime<Utc>` fields in mirrored
+# session/set structs (generated-code compile error without it).
+flutter_rust_bridge = { version = "=2.13.0", features = ["chrono"] }
+
+# The `frb` attribute macro expands using a custom `frb_expand` cfg
+# (set by flutter_rust_bridge_codegen during `cargo expand`); declare
+# it known so `-D warnings` clippy builds stay clean.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(frb_expand)"] }
+
+[dev-dependencies]
+iron_core = { path = "../iron_core" }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }

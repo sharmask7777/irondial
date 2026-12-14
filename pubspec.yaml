@@ -1,0 +1,16 @@
+# Minimal stub so flutter_rust_bridge_codegen 2.13.0 can detect the Dart
+# package root (lib/src/rust) before the Flutter scaffold exists.
+# Task 8 (`flutter create`) owns and replaces this file with the real
+# app pubspec per SPEC §4.3.
+name: irondial
+description: IronDial — knee-safe home gym tracker (bridge codegen stub).
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_rust_bridge: ^2.13.0
