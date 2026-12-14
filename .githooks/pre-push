@@ -8,7 +8,11 @@
 #   git config core.hooksPath .githooks
 #
 # Bypass in a genuine emergency with `git push --no-verify` (say why
-# in the PR/commit body). STDIN (refspecs) is intentionally unused:
-# the gates always run on the whole tree.
+# in the PR/commit body). Git invokes pre-push hooks with
+# $1 = remote name and $2 = remote URL, and feeds the ref lines to
+# read on stdin — neither is a check_all.sh flag (unknown args there
+# exit 2), and the gates always run on the whole tree, so we forward
+# neither: run check_all.sh with no args (fast mode) and stdin from
+# /dev/null so no gate can block on or consume the ref lines.
 ROOT="$(git rev-parse --show-toplevel)" || exit 1
-exec "$ROOT/tool/check_all.sh" "$@"
+exec "$ROOT/tool/check_all.sh" < /dev/null
