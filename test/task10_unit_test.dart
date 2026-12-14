@@ -129,24 +129,23 @@ void main() {
     test('kg edit path: display values convert back then sanitize', () {
       // Entered in kg mode: 2.5/5/10 kg -> lbs via exact inverse,
       // then the usual [5, 52.5] lbs clamp/sort/dedupe.
-      final result = sanitizeDialIncrementsForUnit(
-        [10, 2.5, 5, 5],
-        rust.WeightUnit.kg,
-      );
+      final result = sanitizeDialIncrementsForUnit([
+        10,
+        2.5,
+        5,
+        5,
+      ], rust.WeightUnit.kg);
       expect(result.length, 3);
       expect(result[0], closeTo(kgToLbs(2.5), 1e-9));
       expect(result[1], closeTo(kgToLbs(5), 1e-9));
       expect(result[2], closeTo(kgToLbs(10), 1e-9));
       // 30 kg = 66.1 lb clamps to the 52.5 lb ceiling; lbs mode is
       // unchanged (identity conversion into the same sanitizer).
-      expect(
-        sanitizeDialIncrementsForUnit([30], rust.WeightUnit.kg),
-        [52.5],
-      );
-      expect(
-        sanitizeDialIncrementsForUnit([30, 10], rust.WeightUnit.lbs),
-        [10.0, 30.0],
-      );
+      expect(sanitizeDialIncrementsForUnit([30], rust.WeightUnit.kg), [52.5]);
+      expect(sanitizeDialIncrementsForUnit([30, 10], rust.WeightUnit.lbs), [
+        10.0,
+        30.0,
+      ]);
       // Display side of the same path (lbs -> kg editor text).
       expect(displayWeightForUnit(kgToLbs(80), rust.WeightUnit.kg), '80');
       expect(
@@ -199,7 +198,13 @@ void main() {
       // Reps-only Epley improvement at the SAME weight (140 > 133.3):
       // NOT a notch unlock. The 200 lb warmup must not count either.
       final s2 = _detail('s2', DateTime.utc(2026, 1, 8), [
-        _set(id: 'c', exerciseId: 'flat_db_press', weightLbs: 200, reps: 1, isWarmup: true),
+        _set(
+          id: 'c',
+          exerciseId: 'flat_db_press',
+          weightLbs: 200,
+          reps: 1,
+          isWarmup: true,
+        ),
         _set(id: 'd', exerciseId: 'flat_db_press', weightLbs: 100, reps: 12),
       ]);
       // Heavier weight at low reps: Epley (119.6) is BELOW s2's, but
@@ -233,7 +238,13 @@ void main() {
       final prior = priorBestEpleyByExercise([
         _detail('s1', DateTime.utc(2026, 1, 1), [
           _set(id: 'a', exerciseId: 'flat_db_press', weightLbs: 15, reps: 10),
-          _set(id: 'w', exerciseId: 'flat_db_press', weightLbs: 50, reps: 5, isWarmup: true),
+          _set(
+            id: 'w',
+            exerciseId: 'flat_db_press',
+            weightLbs: 50,
+            reps: 5,
+            isWarmup: true,
+          ),
         ]),
       ]);
       expect(prior['flat_db_press'], closeTo(20.0, 0.001));
@@ -256,14 +267,25 @@ void main() {
       // Warmup never a PR; unknown exercise never a PR.
       expect(
         setIsPR(
-          _set(id: 'z', exerciseId: 'flat_db_press', weightLbs: 30, reps: 10, isWarmup: true),
+          _set(
+            id: 'z',
+            exerciseId: 'flat_db_press',
+            weightLbs: 30,
+            reps: 10,
+            isWarmup: true,
+          ),
           prior,
         ),
         isFalse,
       );
       expect(
         setIsPR(
-          _set(id: 'n', exerciseId: 'seated_lat_raise', weightLbs: 30, reps: 10),
+          _set(
+            id: 'n',
+            exerciseId: 'seated_lat_raise',
+            weightLbs: 30,
+            reps: 10,
+          ),
           prior,
         ),
         isFalse,
@@ -272,9 +294,30 @@ void main() {
 
     test('groupSetsByExercise preserves order and swapped-from', () {
       final detail = _detail('s1', DateTime.utc(2026, 1, 1), [
-        _set(id: 'a', exerciseId: 'incline_db_press', weightLbs: 20, reps: 8, swappedFromId: 'flat_db_press', setNumber: 1),
-        _set(id: 'b', exerciseId: 'chest_dips', weightLbs: 180, reps: 8, setNumber: 1, exerciseOrder: 2),
-        _set(id: 'c', exerciseId: 'incline_db_press', weightLbs: 20, reps: 7, swappedFromId: 'flat_db_press', setNumber: 2),
+        _set(
+          id: 'a',
+          exerciseId: 'incline_db_press',
+          weightLbs: 20,
+          reps: 8,
+          swappedFromId: 'flat_db_press',
+          setNumber: 1,
+        ),
+        _set(
+          id: 'b',
+          exerciseId: 'chest_dips',
+          weightLbs: 180,
+          reps: 8,
+          setNumber: 1,
+          exerciseOrder: 2,
+        ),
+        _set(
+          id: 'c',
+          exerciseId: 'incline_db_press',
+          weightLbs: 20,
+          reps: 7,
+          swappedFromId: 'flat_db_press',
+          setNumber: 2,
+        ),
       ]);
       final groups = groupSetsByExercise(detail);
       expect(groups.map((g) => g.exerciseId).toList(), [

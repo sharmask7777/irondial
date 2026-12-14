@@ -565,14 +565,8 @@ void main() {
     // ...but there are no log controls: no LOG button/logger card,
     // no edit/delete actions, swap disabled, Finish menu disabled.
     expect(find.byKey(const ValueKey('log-set-button')), findsNothing);
-    expect(
-      find.byKey(const ValueKey('edit-set-finished-1')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('delete-set-finished-1')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('edit-set-finished-1')), findsNothing);
+    expect(find.byKey(const ValueKey('delete-set-finished-1')), findsNothing);
     expect(
       tester
           .widget<PopupMenuButton<String>>(
