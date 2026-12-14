@@ -2,6 +2,7 @@
 // material_ui (same widget library, new package); see pubspec.yaml.
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,6 +73,17 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   Map<String, String> _lastByExercise = {};
 
   bool _showWarmups = false;
+
+  /// Player-owned chime player for the rest drawer, created lazily
+  /// on first drawer build and disposed in [dispose]. Ownership
+  /// lives here — above the drawer — because the drawer unmounts
+  /// synchronously on rest completion (`_showRest = false`): a
+  /// drawer-owned player would be disposed mid-chime (or leak),
+  /// while this State outlives every drawer mount.
+  AudioPlayer? _chimePlayer;
+
+  AudioPlayer get _ownedChimePlayer => _chimePlayer ??= AudioPlayer();
+
   bool _showRest = false;
   int _restSeconds = 0;
   int _restRunId = 0;
@@ -233,6 +245,9 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   @override
   void dispose() {
     _elapsedTimer?.cancel();
+    final chimePlayer = _chimePlayer;
+    _chimePlayer = null;
+    if (chimePlayer != null) unawaited(chimePlayer.dispose());
     unawaited(_disableWakelock());
     super.dispose();
   }
@@ -1350,6 +1365,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             nextUpText: _nextUpText,
             soundEnabled: settings?.soundEnabled ?? true,
             hapticsEnabled: settings?.hapticsEnabled ?? true,
+            audioPlayer: _ownedChimePlayer,
             onComplete: () {
               if (mounted) setState(() => _showRest = false);
             },

@@ -18,6 +18,15 @@ String formatRestClock(int totalSeconds) {
 /// `-15s/+15s/Skip`, haptic + chime at `0:00` (both guarded so
 /// headless/widget tests without platform channels never fail), and
 /// a "Next Up" setup preview [nextUpText].
+///
+/// Chime playback ownership lives ABOVE the drawer: the caller may
+/// pass an [audioPlayer] it owns (e.g. the workout player screen,
+/// which outlives this drawer — the drawer unmounts synchronously
+/// on complete via the parent's `_showRest = false`, so a
+/// drawer-owned player would be disposed mid-chime or leak). The
+/// drawer never disposes an externally-provided player. With no
+/// player provided, the drawer creates a local one, waits for
+/// playback completion (2s timeout) and only then disposes it.
 class RestTimerDrawer extends StatefulWidget {
   const RestTimerDrawer({
     required this.durationSeconds,
@@ -27,6 +36,7 @@ class RestTimerDrawer extends StatefulWidget {
     this.onNext,
     this.soundEnabled = true,
     this.hapticsEnabled = true,
+    this.audioPlayer,
     super.key,
   });
 
@@ -38,6 +48,11 @@ class RestTimerDrawer extends StatefulWidget {
   final bool soundEnabled;
   final bool hapticsEnabled;
 
+  /// Externally-owned chime player (optional). When provided, the
+  /// drawer plays through it and must never dispose it — the owner
+  /// disposes it in its own `dispose`.
+  final AudioPlayer? audioPlayer;
+
   @override
   State<RestTimerDrawer> createState() => _RestTimerDrawerState();
 }
@@ -46,13 +61,6 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
   late int _remaining;
   Timer? _timer;
   bool _completed = false;
-
-  /// The one chime player for this drawer's lifetime, created lazily
-  /// on first use and disposed in [dispose] (never immediately after
-  /// `play()`, which could cut the chime off).
-  AudioPlayer? _player;
-
-  AudioPlayer get _chimePlayer => _player ??= AudioPlayer();
 
   @override
   void initState() {
@@ -94,7 +102,14 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
   }
 
   Future<void> _playEffects() async {
-    if (widget.hapticsEnabled) {
+    // Capture widget values synchronously: `_finish` unawaited-calls
+    // this and then `widget.onComplete()` unmounts the drawer, so
+    // post-await continuations must not read `widget`/`mounted`
+    // state that may already be defunct.
+    final hapticsEnabled = widget.hapticsEnabled;
+    final soundEnabled = widget.soundEnabled;
+    final externalPlayer = widget.audioPlayer;
+    if (hapticsEnabled) {
       try {
         await HapticFeedback.mediumImpact();
       } catch (_) {
@@ -102,11 +117,35 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
         // best-effort only.
       }
     }
-    if (widget.soundEnabled) {
+    if (!soundEnabled) return;
+    if (externalPlayer != null) {
+      // Owner outlives the drawer: fire-and-forget after play()
+      // starts playback, and NEVER dispose the external player.
       try {
-        await _chimePlayer.play(AssetSource('audio/chime.wav'));
+        await externalPlayer.play(AssetSource('audio/chime.wav'));
       } catch (_) {
         // Guarded: no audio backend in tests/headless must not fail.
+      }
+      return;
+    }
+    // No external player: create a local one and dispose it only
+    // AFTER playback completes (2s timeout fallback), never in
+    // State.dispose — the drawer may already be unmounted by then,
+    // so the captured local reference owns cleanup in `finally`.
+    final localPlayer = AudioPlayer();
+    try {
+      await localPlayer.play(AssetSource('audio/chime.wav'));
+      await localPlayer.onPlayerComplete.first.timeout(
+        const Duration(seconds: 2),
+      );
+    } catch (_) {
+      // Guarded: no audio backend in tests/headless must not fail
+      // (a play() failure skips the completion wait entirely).
+    } finally {
+      try {
+        await localPlayer.dispose();
+      } catch (_) {
+        // Best-effort local cleanup only.
       }
     }
   }
@@ -121,9 +160,11 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
   @override
   void dispose() {
     _timer?.cancel();
-    final player = _player;
-    _player = null;
-    if (player != null) unawaited(player.dispose());
+    // Never dispose an audio player here: an externally-provided
+    // player is owned (and disposed) by its owner above the drawer,
+    // and a local fallback player is disposed by `_playEffects`
+    // after playback completion/timeout even if this State is
+    // already unmounted.
     super.dispose();
   }
 
