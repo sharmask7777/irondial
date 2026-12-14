@@ -45,6 +45,8 @@ dev_dependencies:
     sdk: flutter
   # Exact version: the 2.13.0 codegen dependency checker mishandles
   # caret constraints (upstream issue #3241; Task 7 fix round 1).
+  # After any regen, re-apply the Dart 3.14 `required final` patch
+  # to api.freezed.dart — see README "Regenerating bridge code".
   freezed: 2.5.8
   build_runner: ^2.4.0
   flutter_lints: ^6.0.0

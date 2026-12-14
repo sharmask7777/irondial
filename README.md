@@ -26,6 +26,27 @@ flutter build macos --debug   # or: flutter build apk --debug
 
 Widget tests never load the native library: they override
 `ironDialRepositoryProvider` with a fake (see
-`test/app_smoke_test.dart`). Regenerating bridge code:
-`flutter_rust_bridge_codegen generate` (config in
-`flutter_rust_bridge.yaml`), then `dart run build_runner build`.
+`test/app_smoke_test.dart`).
+
+## Regenerating bridge code
+
+```sh
+flutter_rust_bridge_codegen generate   # config in flutter_rust_bridge.yaml
+dart run build_runner build
+```
+
+> **Warning — re-apply the freezed patch after every regen:**
+> freezed 2.5.8 emits `required final String message` in the four
+> `BridgeError_*` factory constructors in
+> `lib/src/rust/api.freezed.dart`, and the Dart 3.14 compiler
+> rejects the redundant modifier (`Can't have modifier 'final'
+> here`), breaking compilation. After any
+> `flutter_rust_bridge_codegen generate` / `build_runner` run,
+> edit that file to remove `final` from those four factory
+> parameters — `({required final String message})` (×4:
+> `BridgeError_Db`, `BridgeError_Portability`,
+> `BridgeError_LockPoisoned`, `BridgeError_InvalidInput`) becomes
+> `({required String message})` — then verify with
+> `dart analyze lib` (must be clean) before committing. This
+> manual patch is currently required until the pinned
+> freezed/FRB versions are deliberately upgraded.
