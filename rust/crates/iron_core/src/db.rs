@@ -16,6 +16,8 @@ pub enum IronDbError {
     Io(#[from] std::io::Error),
     #[error("session not found: {id}")]
     SessionNotFound { id: String },
+    #[error("session already finished: {id}")]
+    AlreadyFinished { id: String },
     #[error("template not found: {id}")]
     TemplateNotFound { id: String },
     #[error("exercise not found: {id}")]
@@ -282,7 +284,11 @@ impl IronDb {
     }
 
     /// Mark a session finished: set `ended_at`, `total_volume_lbs`,
-    /// `perceived_fatigue`, and `notes`. Errors if the session is unknown.
+    /// `perceived_fatigue`, and `notes`. Errors with
+    /// [`IronDbError::SessionNotFound`] if the session is unknown and
+    /// with [`IronDbError::AlreadyFinished`] if it was already
+    /// finished (the UPDATE only matches `ended_at IS NULL` rows, so
+    /// a second finish can never overwrite the first finish's values).
     #[allow(clippy::too_many_arguments)]
     pub fn finish_session(
         &self,
@@ -294,7 +300,8 @@ impl IronDb {
     ) -> IronDbResult<()> {
         let changed = self.conn.execute(
             "UPDATE workout_sessions SET ended_at = ?1, total_volume_lbs = ?2, \
-                 perceived_fatigue = ?3, notes = ?4 WHERE id = ?5",
+                 perceived_fatigue = ?3, notes = ?4 \
+             WHERE id = ?5 AND ended_at IS NULL",
             params![
                 format_ts(&ended_at),
                 total_volume_lbs,
@@ -304,8 +311,22 @@ impl IronDb {
             ],
         )?;
         if changed == 0 {
-            return Err(IronDbError::SessionNotFound {
-                id: session_id.to_string(),
+            // Distinguish unknown id from an already-finished session.
+            let exists: Option<i64> = self
+                .conn
+                .query_row(
+                    "SELECT 1 FROM workout_sessions WHERE id = ?1",
+                    params![session_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            return Err(match exists {
+                Some(_) => IronDbError::AlreadyFinished {
+                    id: session_id.to_string(),
+                },
+                None => IronDbError::SessionNotFound {
+                    id: session_id.to_string(),
+                },
             });
         }
         Ok(())

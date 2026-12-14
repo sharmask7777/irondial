@@ -310,6 +310,62 @@ fn test_crud_session_roundtrip() {
 }
 
 #[test]
+fn test_finish_twice_second_errors_and_first_values_unchanged() {
+    let path = temp_db_path("finish-twice");
+    let db = IronDb::open(&path).unwrap();
+    db.create_session(&sample_session()).unwrap();
+
+    let first_ended_at = ts("2026-12-14T11:00:00Z");
+    db.finish_session(
+        "session-test-1",
+        first_ended_at,
+        1250.5,
+        Some(3),
+        Some("felt strong"),
+    )
+    .unwrap();
+
+    // Second finish (different values) must be rejected...
+    let err = db
+        .finish_session(
+            "session-test-1",
+            ts("2026-12-14T12:00:00Z"),
+            9999.0,
+            Some(5),
+            Some("overwrite attempt"),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(err, IronDbError::AlreadyFinished { .. }),
+        "{err:?}"
+    );
+
+    // ...and the first finish's values stay untouched.
+    let loaded = db.load_session("session-test-1").unwrap().session;
+    assert_eq!(loaded.ended_at, Some(first_ended_at));
+    assert_eq!(loaded.total_volume_lbs, 1250.5);
+    assert_eq!(loaded.perceived_fatigue, Some(3));
+    assert_eq!(loaded.notes.as_deref(), Some("felt strong"));
+
+    // Unknown id is a distinct not-found error.
+    let err = db
+        .finish_session(
+            "no-such-session",
+            ts("2026-12-14T12:00:00Z"),
+            0.0,
+            None,
+            None,
+        )
+        .unwrap_err();
+    assert!(
+        matches!(err, IronDbError::SessionNotFound { .. }),
+        "{err:?}"
+    );
+    drop(db);
+    cleanup(&path);
+}
+
+#[test]
 fn test_update_set_roundtrip_keeps_exercise_and_warmup() {
     let path = temp_db_path("update-set");
     let db = IronDb::open(&path).unwrap();
