@@ -217,6 +217,32 @@ class FakeIronDialRepository implements IronDialRepository {
     planned: [],
   );
 
+  static const pullATemplate = rust.WorkoutTemplate(
+    id: 'pull_a',
+    splitMode: rust.SplitMode.fourDay,
+    dayOrder: 2,
+    title: 'Pull A',
+    planned: [],
+  );
+
+  static const pushBTemplate = rust.WorkoutTemplate(
+    id: 'push_b',
+    splitMode: rust.SplitMode.fourDay,
+    dayOrder: 3,
+    title: 'Push B',
+    planned: [],
+  );
+
+  /// 4-day cycle used after a session is finished (mirrors the
+  /// bridge's next-template rule): push_a→pull_a→push_b→pull_b→push_a.
+  static String nextTemplateIdAfter(String templateId) => switch (templateId) {
+    'push_a' => 'pull_a',
+    'pull_a' => 'push_b',
+    'push_b' => 'pull_b',
+    'pull_b' => 'push_a',
+    _ => 'push_a',
+  };
+
   // -- Mutable fake state --------------------------------------------
 
   rust.UserSettings settings;
@@ -352,6 +378,34 @@ class FakeIronDialRepository implements IronDialRepository {
     ];
   }
 
+  List<rust.TodayExerciseEntry> _pullAEntries() {
+    return [
+      _entry(
+        1,
+        csDbRowWide,
+        targetSets: 4,
+        expressSets: 3,
+        repMin: 8,
+        repMax: 12,
+        restSeconds: 90,
+        suggestedWeight: 22.5,
+        suggestedReps: 8,
+        warmups: const [(10.0, 10), (15.0, 5)],
+      ),
+      _entry(
+        2,
+        seatedLatRaise,
+        targetSets: 3,
+        expressSets: 2,
+        repMin: 12,
+        repMax: 15,
+        restSeconds: 60,
+        suggestedWeight: 10,
+        suggestedReps: 12,
+      ),
+    ];
+  }
+
   List<rust.TodayExerciseEntry> _pullBEntries() {
     final all = [
       _entry(
@@ -411,20 +465,41 @@ class FakeIronDialRepository implements IronDialRepository {
   Future<rust.TodayWorkout> todaysRecommendation({
     required bool express,
   }) async {
-    if (todayTemplateId == 'pull_b') {
-      return rust.TodayWorkout(
+    // History step (mirrors the bridge): once a session has been
+    // finished, today advances to the next template in the 4-day
+    // cycle. With no finished history, [todayTemplateId] wins.
+    var templateId = todayTemplateId;
+    final finished = sessions.where((s) => s.endedAt != null).toList()
+      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    if (finished.isNotEmpty) {
+      templateId = nextTemplateIdAfter(finished.last.templateId);
+    }
+    return switch (templateId) {
+      'pull_b' => rust.TodayWorkout(
         template: pullBTemplate,
         isExpress: express,
         isDeloadSuggested: deloadSuggested,
         entries: _pullBEntries(),
-      );
-    }
-    return rust.TodayWorkout(
-      template: pushATemplate,
-      isExpress: express,
-      isDeloadSuggested: deloadSuggested,
-      entries: _pushAEntries(express: express),
-    );
+      ),
+      'pull_a' => rust.TodayWorkout(
+        template: pullATemplate,
+        isExpress: express,
+        isDeloadSuggested: deloadSuggested,
+        entries: _pullAEntries(),
+      ),
+      'push_b' => rust.TodayWorkout(
+        template: pushBTemplate,
+        isExpress: express,
+        isDeloadSuggested: deloadSuggested,
+        entries: _pushAEntries(express: express),
+      ),
+      _ => rust.TodayWorkout(
+        template: pushATemplate,
+        isExpress: express,
+        isDeloadSuggested: deloadSuggested,
+        entries: _pushAEntries(express: express),
+      ),
+    };
   }
 
   @override
@@ -437,12 +512,19 @@ class FakeIronDialRepository implements IronDialRepository {
   @override
   Future<List<rust.WorkoutTemplate>> listTemplates() async => const [
     pushATemplate,
+    pullATemplate,
+    pushBTemplate,
     pullBTemplate,
   ];
 
   @override
   Future<rust.WorkoutTemplate> getTemplate(String templateId) async =>
-      templateId == 'pull_b' ? pullBTemplate : pushATemplate;
+      switch (templateId) {
+        'pull_b' => pullBTemplate,
+        'pull_a' => pullATemplate,
+        'push_b' => pushBTemplate,
+        _ => pushATemplate,
+      };
 
   @override
   Future<void> createSession(rust.WorkoutSession session) async {
@@ -452,6 +534,49 @@ class FakeIronDialRepository implements IronDialRepository {
   @override
   Future<void> logSet(rust.LoggedSet set) async {
     loggedSets.add(set);
+  }
+
+  @override
+  Future<void> updateSet({
+    required String setId,
+    required double weightLbs,
+    required int reps,
+    required int rir,
+  }) async {
+    if (!weightLbs.isFinite || weightLbs < 0 || reps < 0) {
+      throw ArgumentError('invalid weight/reps for set edit');
+    }
+    final index = loggedSets.indexWhere((s) => s.id == setId);
+    if (index < 0) throw StateError('logged set not found: $setId');
+    final old = loggedSets[index];
+    loggedSets[index] = rust.LoggedSet(
+      id: old.id,
+      sessionId: old.sessionId,
+      exerciseId: old.exerciseId,
+      swappedFromId: old.swappedFromId,
+      exerciseOrder: old.exerciseOrder,
+      setNumber: old.setNumber,
+      weightLbs: weightLbs,
+      reps: reps,
+      rir: rir,
+      isWarmup: old.isWarmup,
+      completedAt: old.completedAt,
+    );
+  }
+
+  @override
+  Future<void> deleteSet(String setId) async {
+    final removed = loggedSets.where((s) => s.id == setId).length;
+    if (removed == 0) throw StateError('logged set not found: $setId');
+    loggedSets.removeWhere((s) => s.id == setId);
+  }
+
+  @override
+  Future<void> deleteSession(String sessionId) async {
+    final removed = sessions.where((s) => s.id == sessionId).length;
+    if (removed == 0) throw StateError('session not found: $sessionId');
+    sessions.removeWhere((s) => s.id == sessionId);
+    loggedSets.removeWhere((s) => s.sessionId == sessionId);
   }
 
   @override
@@ -473,22 +598,28 @@ class FakeIronDialRepository implements IronDialRepository {
       };
       tonnage += set.weightLbs * set.reps * multiplier;
     }
-    final startedAt = sessions
-        .where((s) => s.id == sessionId)
-        .map((s) => s.startedAt)
-        .firstOrNull;
-    return rust.WorkoutSession(
+    final existingIndex = sessions.indexWhere((s) => s.id == sessionId);
+    final existing = existingIndex >= 0 ? sessions[existingIndex] : null;
+    final finished = rust.WorkoutSession(
       id: sessionId,
-      templateId: 'push_a',
-      startedAt: startedAt ?? endedAt,
+      templateId: existing?.templateId ?? 'push_a',
+      startedAt: existing?.startedAt ?? endedAt,
       endedAt: endedAt,
-      weekNumber: 1,
-      isDeload: false,
-      isExpress: false,
+      weekNumber: existing?.weekNumber ?? 1,
+      isDeload: existing?.isDeload ?? false,
+      isExpress: existing?.isExpress ?? false,
       totalVolumeLbs: tonnage,
       perceivedFatigue: perceivedFatigue,
       notes: notes,
     );
+    // Persist as finished so [todaysRecommendation] advances, like
+    // the real bridge's next-template rule.
+    if (existingIndex >= 0) {
+      sessions[existingIndex] = finished;
+    } else {
+      sessions.add(finished);
+    }
+    return finished;
   }
 
   @override

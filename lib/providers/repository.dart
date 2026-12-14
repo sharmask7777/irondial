@@ -36,6 +36,21 @@ abstract interface class IronDialRepository {
 
   Future<void> logSet(rust.LoggedSet set);
 
+  /// Edit one set's weight/reps/RIR. Exercise, warmup flag, and set
+  /// number are immutable in the core.
+  Future<void> updateSet({
+    required String setId,
+    required double weightLbs,
+    required int reps,
+    required int rir,
+  });
+
+  /// Delete one logged set. Survivors keep stored set numbers.
+  Future<void> deleteSet(String setId);
+
+  /// Delete a session and all its sets (player Discard).
+  Future<void> deleteSession(String sessionId);
+
   /// Finishes a session; tonnage is computed by the Rust bridge.
   Future<rust.WorkoutSession> finishSession({
     required String sessionId,
@@ -127,6 +142,28 @@ class RustIronDialRepository implements IronDialRepository {
   @override
   Future<void> logSet(rust.LoggedSet set) =>
       rust.logSet(state: _state, set_: set);
+
+  @override
+  Future<void> updateSet({
+    required String setId,
+    required double weightLbs,
+    required int reps,
+    required int rir,
+  }) => rust.updateSet(
+    state: _state,
+    setId: setId,
+    weightLbs: weightLbs,
+    reps: reps,
+    rir: rir,
+  );
+
+  @override
+  Future<void> deleteSet(String setId) =>
+      rust.deleteSet(state: _state, setId: setId);
+
+  @override
+  Future<void> deleteSession(String sessionId) =>
+      rust.deleteSession(state: _state, sessionId: sessionId);
 
   @override
   Future<rust.WorkoutSession> finishSession({

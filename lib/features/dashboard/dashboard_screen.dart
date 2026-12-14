@@ -137,7 +137,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       '&express=$express'
       '&deload=${today.isDeloadSuggested}',
     );
-    if (mounted) ref.invalidate(sessionsProvider);
+    if (!mounted) return;
+    // The workout may have been finished or discarded: refresh every
+    // dashboard-facing provider (the family invalidate covers all
+    // express instances) so hero/muscle/streak data never go stale.
+    ref.invalidate(todaysRecommendationExpressProvider);
+    ref.invalidate(recoveryMapProvider);
+    ref.invalidate(weeklyMuscleSetsProvider);
+    ref.invalidate(sessionsProvider);
   }
 
   void _showMuscleSheet(

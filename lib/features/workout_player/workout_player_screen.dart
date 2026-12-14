@@ -65,6 +65,11 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   final Map<int, String> _swappedFromByIndex = {};
   late List<List<rust.LoggedSet>> _loggedByIndex = [];
 
+  /// Cached "Last:" ghost lines per exercise id, built once in
+  /// [_load] from completed-session history (never refetched per
+  /// rebuild/render).
+  Map<String, String> _lastByExercise = {};
+
   bool _showWarmups = false;
   bool _showRest = false;
   int _restSeconds = 0;
@@ -95,6 +100,80 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
 
   rust.ExerciseDefinition _effectiveExercise(int index) =>
       _exerciseByIndex[index] ?? _entries[index].exercise;
+
+  /// Next stored set number for a slot: max existing + 1 (surviving
+  /// DB set_numbers are never renumbered after deletes).
+  int _nextSetNumber(int index) {
+    var max = 0;
+    for (final set in _loggedByIndex[index]) {
+      if (set.setNumber > max) max = set.setNumber;
+    }
+    return max + 1;
+  }
+
+  /// Build the per-exercise "Last:" ghost lines from history.
+  ///
+  /// Rule: for each exercise id seen in working (non-warmup) sets of
+  /// completed sessions (excluding the current session), take the
+  /// most recent such session whose sets match by `exerciseId` **or**
+  /// `swappedFromId`, and render that session's matching sets in
+  /// logged order: `Last: <first set weight> lb × <reps joined ", ">`
+  /// (weight 0 → seconds form `Last: 20s, 30s`). Best-effort: any
+  /// repository failure yields an empty cache (no Last line).
+  Future<Map<String, String>> _loadLastLines(
+    IronDialRepository repository,
+  ) async {
+    try {
+      final sessions =
+          (await repository.listSessions())
+              .where((s) => s.endedAt != null && s.id != widget.sessionId)
+              .toList()
+            ..sort(
+              (a, b) => (b.endedAt ?? b.startedAt).compareTo(
+                a.endedAt ?? a.startedAt,
+              ),
+            );
+      final details = <rust.SessionDetail>[];
+      for (final session in sessions) {
+        try {
+          details.add(await repository.loadSession(session.id));
+        } catch (_) {
+          // Skip unreadable history rows.
+        }
+      }
+      final keys = <String>{};
+      for (final detail in details) {
+        for (final set in detail.sets) {
+          if (set.isWarmup) continue;
+          keys.add(set.exerciseId);
+          final swapped = set.swappedFromId;
+          if (swapped != null) keys.add(swapped);
+        }
+      }
+      final result = <String, String>{};
+      for (final key in keys) {
+        for (final detail in details) {
+          final matching = detail.sets
+              .where(
+                (s) =>
+                    !s.isWarmup &&
+                    (s.exerciseId == key || s.swappedFromId == key),
+              )
+              .toList();
+          if (matching.isEmpty) continue;
+          final first = matching.first;
+          result[key] = first.weightLbs == 0
+              ? 'Last: ${matching.map((s) => '${s.reps}s').join(', ')}'
+              : 'Last: ${formatDialWeight(first.weightLbs)} lb '
+                    '× ${matching.map((s) => '${s.reps}').join(', ')}';
+          break;
+        }
+      }
+      return result;
+    } catch (_) {
+      return const {};
+    }
+  }
 
   @override
   void initState() {
@@ -149,17 +228,52 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         title = fallback.$2;
       }
 
+      // Ghost "Last:" cache (once, from completed history) and
+      // resume: re-entering this session reloads its already-logged
+      // sets via loadSession. A missing session (deep link before
+      // creation, smoke tests) simply resumes with nothing.
+      final lastLines = await _loadLastLines(repository);
+      var resumed = const <rust.LoggedSet>[];
+      try {
+        resumed = (await repository.loadSession(widget.sessionId)).sets;
+      } catch (_) {
+        resumed = const [];
+      }
+      final swapOverrides = <int, rust.ExerciseDefinition>{};
+      final swappedFrom = <int, String>{};
+      for (final set in resumed) {
+        final idx = entries.indexWhere(
+          (e) => e.exerciseOrder == set.exerciseOrder,
+        );
+        if (idx < 0 || set.exerciseId == entries[idx].exercise.id) continue;
+        swappedFrom[idx] = set.swappedFromId ?? entries[idx].exercise.id;
+        try {
+          swapOverrides[idx] = await repository.getExercise(set.exerciseId);
+        } catch (_) {
+          // Keep the planned exercise if the swap target is unknown.
+        }
+      }
+
       if (!mounted) return;
       setState(() {
         _settings = settings;
         _entries = entries;
         _templateTitle = title;
+        _lastByExercise = lastLines;
         _isExpress = today.isExpress;
         _isDeload = widget.isDeload ?? today.isDeloadSuggested;
         _loggedByIndex = List.generate(
           entries.length,
           (_) => <rust.LoggedSet>[],
         );
+        _exerciseByIndex.addAll(swapOverrides);
+        _swappedFromByIndex.addAll(swappedFrom);
+        for (final set in resumed) {
+          final idx = entries.indexWhere(
+            (e) => e.exerciseOrder == set.exerciseOrder,
+          );
+          if (idx >= 0) _loggedByIndex[idx].add(set);
+        }
         for (var i = 0; i < entries.length; i++) {
           final entry = entries[i];
           _weightByIndex[i] = _snap(entry.recommendation.suggestedWeightLbs);
@@ -271,7 +385,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       exerciseId: exercise.id,
       swappedFromId: _swappedFromByIndex[_index],
       exerciseOrder: entry.exerciseOrder,
-      setNumber: _loggedByIndex[_index].length + 1,
+      setNumber: _nextSetNumber(_index),
       weightLbs: weightLbs,
       reps: _repsByIndex[_index] ?? entry.planned.repMin,
       rir: _rirByIndex[_index] ?? 1,
@@ -315,7 +429,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       exerciseId: exercise.id,
       swappedFromId: _swappedFromByIndex[_index],
       exerciseOrder: entry.exerciseOrder,
-      setNumber: _loggedByIndex[_index].length + 1,
+      setNumber: _nextSetNumber(_index),
       weightLbs: warmup.$1,
       reps: warmup.$2,
       rir: 2,
@@ -422,9 +536,202 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     return total;
   }
 
-  void _discard() {
-    // No delete/discard API in the bridge: the unfinished session row
-    // simply remains in the DB. Documented gap (Task 9 report).
+  /// 1-tap edit (SPEC §6.2): weight via the dial/stepper per load
+  /// type, reps (or seconds) stepper, RIR pills. Persists via
+  /// `repository.updateSet`; exercise/warmup/set-number immutable.
+  Future<void> _openEditSet(int index, rust.LoggedSet set) async {
+    final exercise = _effectiveExercise(index);
+    final isIsometric = exercise.loadType == rust.LoadType.isometricSeconds;
+    final isBodyweight = exercise.loadType == rust.LoadType.bodyweight;
+    var weight = set.weightLbs;
+    var reps = set.reps;
+    var rir = set.rir.clamp(0, 3);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Edit set'),
+          // Fixed width: AlertDialog wraps content in IntrinsicWidth,
+          // which cannot query the dial's horizontal ListView.
+          content: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isIsometric)
+                  const Text('Hold seconds (weight stays 0)')
+                else if (isBodyweight)
+                  Row(
+                    children: [
+                      IconButton(
+                        key: const ValueKey('edit-weight-minus'),
+                        icon: const Icon(Icons.remove),
+                        onPressed: () => setDialogState(() {
+                          weight = weight - 2.5 < 0 ? 0 : weight - 2.5;
+                        }),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '${formatDialWeight(weight)} lb',
+                          key: const ValueKey('edit-weight-value'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('edit-weight-plus'),
+                        icon: const Icon(Icons.add),
+                        onPressed: () =>
+                            setDialogState(() => weight = weight + 2.5),
+                      ),
+                    ],
+                  )
+                else
+                  PowerBellDial(
+                    value: _snap(weight),
+                    increments: _increments,
+                    onChanged: (value) => setDialogState(() => weight = value),
+                  ),
+                Row(
+                  children: [
+                    IconButton(
+                      key: const ValueKey('edit-reps-minus'),
+                      icon: const Icon(Icons.remove),
+                      onPressed: () => setDialogState(() {
+                        reps = isIsometric
+                            ? (reps - 5 < 0 ? 0 : reps - 5)
+                            : (reps - 1 < 0 ? 0 : reps - 1);
+                      }),
+                    ),
+                    Expanded(
+                      child: Text(
+                        isIsometric ? '${reps}s' : '$reps reps',
+                        key: const ValueKey('edit-reps-value'),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('edit-reps-plus'),
+                      icon: const Icon(Icons.add),
+                      onPressed: () => setDialogState(
+                        () => reps = isIsometric ? reps + 5 : reps + 1,
+                      ),
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final value in [0, 1, 2, 3])
+                      ChoiceChip(
+                        key: ValueKey('edit-rir-$value'),
+                        label: Text(value == 3 ? 'RIR 3+' : 'RIR $value'),
+                        selected: rir == value,
+                        onSelected: (_) => setDialogState(() => rir = value),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('edit-save'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref
+          .read(ironDialRepositoryProvider)
+          .updateSet(setId: set.id, weightLbs: weight, reps: reps, rir: rir);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not edit set: $error')));
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      final slot = _loggedByIndex[index];
+      final pos = slot.indexWhere((s) => s.id == set.id);
+      if (pos >= 0) {
+        slot[pos] = rust.LoggedSet(
+          id: set.id,
+          sessionId: set.sessionId,
+          exerciseId: set.exerciseId,
+          swappedFromId: set.swappedFromId,
+          exerciseOrder: set.exerciseOrder,
+          setNumber: set.setNumber,
+          weightLbs: weight,
+          reps: reps,
+          rir: rir,
+          isWarmup: set.isWarmup,
+          completedAt: set.completedAt,
+        );
+      }
+    });
+  }
+
+  /// 1-tap delete with confirmation (SPEC §6.2). Local list is the
+  /// source for display; surviving stored set_numbers are unchanged
+  /// (display numbers renumber — see the logged-sets card note).
+  Future<void> _confirmDeleteSet(int index, rust.LoggedSet set) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete set?'),
+        content: Text(
+          'Delete ${formatDialWeight(set.weightLbs)} lb × ${set.reps}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('delete-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(ironDialRepositoryProvider).deleteSet(set.id);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not delete set: $error')));
+      return;
+    }
+    if (mounted) {
+      setState(() => _loggedByIndex[index].removeWhere((s) => s.id == set.id));
+    }
+  }
+
+  /// Discard: delete the just-created session (sets cascade) when it
+  /// exists in the repository. Guarded — a session that was never
+  /// created (deep link, failed start) simply leaves.
+  Future<void> _discard() async {
+    try {
+      await ref
+          .read(ironDialRepositoryProvider)
+          .deleteSession(widget.sessionId);
+    } catch (_) {
+      // Session never created / already gone: leaving is enough.
+    }
+    if (!mounted) return;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -584,7 +891,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: 'Discard and leave',
-          onPressed: _discard,
+          onPressed: () => unawaited(_discard()),
         ),
         title: Text(_templateTitle),
         actions: [
@@ -595,7 +902,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
               if (value == 'finish') {
                 unawaited(_openFinishSheet());
               } else {
-                _discard();
+                unawaited(_discard());
               }
             },
             itemBuilder: (context) => const [
@@ -626,6 +933,10 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     final bodyweightLbs = settings?.bodyweightLbs ?? 0;
     final added = _addedByIndex[_index] ?? 0;
     final totalLoad = bodyweightLbs + added;
+    // Ghost "Last:" prefers the effective (possibly swapped-to)
+    // exercise, falling back to the planned exercise's history.
+    final lastLine =
+        _lastByExercise[exercise.id] ?? _lastByExercise[entry.exercise.id];
 
     return Column(
       children: [
@@ -727,6 +1038,12 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (lastLine != null)
+                        Text(
+                          lastLine,
+                          key: const ValueKey('ghost-last'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       if (rec.badge != null) Chip(label: Text(rec.badge!)),
                       Text(rec.rationale),
                       Text(
@@ -782,17 +1099,57 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                       children: [
                         const Text('Logged sets'),
                         for (final set in _loggedByIndex[_index])
-                          Text(
-                            set.isWarmup
-                                ? 'Warm-up: ${formatDialWeight(set.weightLbs)} lb '
-                                      '× ${set.reps}'
-                                : 'Set ${set.setNumber}: '
-                                      '${formatDialWeight(set.weightLbs)} lb '
-                                      '× ${set.reps} (RIR ${set.rir})',
+                          Builder(
+                            builder: (context) {
+                              // Display numbers renumber on screen
+                              // after edits/deletes; stored DB
+                              // set_numbers are unchanged.
+                              // Count working sets up to this one.
+                              var workingNo = 0;
+                              for (final s in _loggedByIndex[_index]) {
+                                if (!s.isWarmup) workingNo++;
+                                if (identical(s, set) || s.id == set.id) {
+                                  break;
+                                }
+                              }
+                              return ListTile(
+                                dense: true,
+                                title: Text(
+                                  set.isWarmup
+                                      ? 'Warm-up: '
+                                            '${formatDialWeight(set.weightLbs)} lb '
+                                            '× ${set.reps}'
+                                      : 'Set $workingNo: '
+                                            '${formatDialWeight(set.weightLbs)} lb '
+                                            '× ${set.reps} (RIR ${set.rir})',
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      key: ValueKey('edit-set-${set.id}'),
+                                      icon: const Icon(Icons.edit),
+                                      tooltip: 'Edit set',
+                                      onPressed: () =>
+                                          unawaited(_openEditSet(_index, set)),
+                                    ),
+                                    IconButton(
+                                      key: ValueKey('delete-set-${set.id}'),
+                                      icon: const Icon(Icons.delete),
+                                      tooltip: 'Delete set',
+                                      onPressed: () => unawaited(
+                                        _confirmDeleteSet(_index, set),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
                         const Text(
-                          'Sets are read-only after logging '
-                          '(no edit/delete in the bridge API).',
+                          'Tap edit/delete to fix a set. Numbers '
+                          'renumber here on screen; stored set '
+                          'numbers stay unchanged.',
                           style: TextStyle(fontSize: 12),
                         ),
                       ],

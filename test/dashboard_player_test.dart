@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:irondial/app/router.dart';
 import 'package:irondial/main.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
@@ -19,6 +20,16 @@ Widget _testApp(FakeIronDialRepository fake) {
 Future<void> _pumpFrames(WidgetTester tester, [int times = 12]) async {
   for (var i = 0; i < times; i++) {
     await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Drag the player's main (second, vertical) ListView upward until
+/// [finder] is built — setup/ghost/logged cards below the fold are
+/// lazy-built and may not exist yet at the 800x600 test surface.
+Future<void> _scrollPlayerUntilFound(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 10 && finder.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(ListView).at(1), const Offset(0, -250));
+    await _pumpFrames(tester, 3);
   }
 }
 
@@ -143,7 +154,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('finish-done')));
     await _pumpFrames(tester);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Day 1'), findsWidgets);
+    // Dashboard refreshed after finish: the fake advanced the
+    // split (finished push_a -> next is pull_a, Day 2).
+    expect(find.textContaining('Day 2'), findsOneWidget);
+    expect(find.textContaining('Day 1'), findsNothing);
   });
 
   testWidgets('express clamps rest to 75s', (tester) async {
@@ -193,6 +207,169 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Chest Mid'), findsWidgets);
     expect(find.textContaining('Weekly sets: 4.0'), findsOneWidget);
+  });
+
+  testWidgets('logged set can be edited and deleted', (tester) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester, 4);
+    expect(fake.loggedSets.single.reps, 8);
+
+    final editKey = ValueKey('edit-set-${fake.loggedSets.single.id}');
+    await _scrollPlayerUntilFound(tester, find.byKey(editKey));
+    // Nudge the row fully into view with a drag (ensureVisible on a
+    // ListView child trips intrinsic-dimension layout asserts).
+    await tester.drag(find.byType(ListView).at(1), const Offset(0, -120));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(editKey));
+    await _pumpFrames(tester, 6);
+    await tester.tap(find.byKey(const ValueKey('edit-reps-plus')));
+    await tester.pump();
+    expect(find.text('9 reps'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await _pumpFrames(tester, 6);
+    expect(fake.loggedSets.single.reps, 9);
+    expect(find.textContaining('× 9'), findsWidgets);
+
+    // The set kept its id through the edit (only reps changed).
+    final deleteKey = ValueKey('delete-set-${fake.loggedSets.single.id}');
+    await _scrollPlayerUntilFound(tester, find.byKey(deleteKey));
+    await tester.drag(find.byType(ListView).at(1), const Offset(0, -120));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.byKey(deleteKey));
+    await _pumpFrames(tester, 6);
+    await tester.tap(find.byKey(const ValueKey('delete-confirm')));
+    await _pumpFrames(tester, 6);
+    expect(fake.loggedSets, isEmpty);
+    expect(find.textContaining('Set 1:'), findsNothing);
+  });
+
+  testWidgets('ghost banner shows Last line from history', (tester) async {
+    final fake = FakeIronDialRepository();
+    final historyStart = DateTime.now()
+        .subtract(const Duration(days: 3))
+        .toUtc();
+    // Finished pull_b history (sets belong to flat_db_press) makes
+    // the fake cycle back to push_a, whose first exercise is the
+    // flat press again.
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'history-1',
+        templateId: 'pull_b',
+        startedAt: historyStart,
+        endedAt: historyStart.add(const Duration(hours: 1)),
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 0,
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      fake.loggedSets.add(
+        rust.LoggedSet(
+          id: 'hist-$i',
+          sessionId: 'history-1',
+          exerciseId: 'flat_db_press',
+          exerciseOrder: 1,
+          setNumber: i + 1,
+          weightLbs: 20,
+          reps: [10, 10, 8][i],
+          rir: 1,
+          isWarmup: false,
+          completedAt: historyStart.add(Duration(minutes: 10 + i)),
+        ),
+      );
+    }
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    await _scrollPlayerUntilFound(
+      tester,
+      find.byKey(const ValueKey('ghost-last')),
+    );
+    expect(find.byKey(const ValueKey('ghost-last')), findsOneWidget);
+    expect(find.textContaining('Last: 20 lb × 10, 10, 8'), findsOneWidget);
+  });
+
+  testWidgets('discard deletes the created session and refreshes', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    expect(fake.sessions, hasLength(1));
+    expect(fake.loggedSets, hasLength(1));
+
+    await tester.tap(find.byTooltip('Discard and leave'));
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    // Cascade: session and its sets are gone; dashboard is back on
+    // the same (unfinished) recommendation.
+    expect(fake.sessions, isEmpty);
+    expect(fake.loggedSets, isEmpty);
+    expect(find.textContaining('Day 1'), findsWidgets);
+  });
+
+  testWidgets('player resumes already-logged sets on re-entry', (tester) async {
+    final fake = FakeIronDialRepository();
+    final started = DateTime.now().toUtc();
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'session-42',
+        templateId: 'push_a',
+        startedAt: started,
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 0,
+      ),
+    );
+    fake.loggedSets.add(
+      rust.LoggedSet(
+        id: 'resume-1',
+        sessionId: 'session-42',
+        exerciseId: 'flat_db_press',
+        exerciseOrder: 1,
+        setNumber: 1,
+        weightLbs: 20,
+        reps: 7,
+        rir: 2,
+        isWarmup: false,
+        completedAt: started,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(routerProvider).go('/workout/session-42');
+    await _pumpFrames(tester);
+    await _scrollPlayerUntilFound(tester, find.textContaining('× 7'));
+
+    expect(find.textContaining('× 7'), findsWidgets);
   });
 
   test('fake todaysRecommendation filters optional calf', () async {
