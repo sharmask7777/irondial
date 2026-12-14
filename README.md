@@ -34,7 +34,13 @@ Widget tests never load the native library: they override
 git config core.hooksPath .githooks   # once per clone: pre-push fast gates
 tool/check_all.sh                     # fast gates (same as the hook)
 tool/check_all.sh --full              # + coverage gates (Rust ≥90%, Dart ≥82%)
+tool/check_codegen.sh                 # FRB regen must be diff-clean
+tool/run_e2e_local.sh                 # Maestro e2e: Android emulator (--ios for simulator)
 ```
+
+CI (`.github/workflows/ci.yml`, PR + push to main) runs all of the
+above plus the integration test and the Maestro e2e jobs. The
+pre-push hook itself stays fast-gates-only.
 
 Lint/coverage/complexity thresholds, their measured baselines, and
 the allow-list rationale live in `CONTRIBUTING.md`. Generated code

@@ -15,7 +15,11 @@ git config core.hooksPath .githooks
 `.githooks/pre-push` runs the fast gates (`tool/check_all.sh`):
 rustfmt check, clippy `-D warnings`, `flutter analyze`, scoped
 `dart format` check, `cargo test`, `flutter test`. Coverage and e2e
-are deliberately not in the hook (too slow for push); they run in CI.
+are deliberately not in the hook (too slow for push — an emulator
+boot alone takes minutes); they run in CI (`.github/workflows/ci.yml`)
+and locally via `tool/run_e2e_local.sh` (see "Maestro e2e" below).
+The hook stays fast-gates-only by design; do not add emulator or
+simulator runs to it.
 Bypass with `git push --no-verify` only in a genuine emergency, and
 say why in the commit/PR body.
 
@@ -84,7 +88,74 @@ is FFI-based, so there is no method channel to mock), and deletes it
 afterwards. These tests are deliberately **not** part of
 `tool/check_all.sh` or the pre-push hook (they need a device/build);
 `flutter test` (no args) still runs only the 53 unit/widget tests.
-CI wiring is Task 15.
+CI runs them on `macos-latest` in the `flutter` job (Task 15).
+
+## CI (`.github/workflows/ci.yml`)
+
+Runs on every PR and push to `main`. Job → local equivalent:
+
+| Job | Runs-on | Local equivalent |
+|---|---|---|
+| `rust` | ubuntu | rustfmt `--check`, clippy `-D warnings`, `cargo test`, `cargo llvm-cov … --fail-under-lines 90` (excl. `frb_generated.rs`) |
+| `flutter` | macos | `flutter analyze`, scoped `dart format` check, `flutter test --coverage` + `tool/check_coverage.py` (82.0), integration test `-d macos` |
+| `codegen` | ubuntu | `tool/check_codegen.sh` (FRB 2.13.0 regen + freezed patch must be diff-clean) |
+| `apk` | ubuntu | `flutter build apk --debug` + `unzip -l` must list `libiron_bridge.so` |
+| `e2e-android` | ubuntu | Maestro flows on an emulator (API 35 `google_apis` x86_64; local runs use API 37.0 arm64 — see below) |
+| `e2e-ios` | macos | Maestro flows on an iOS simulator (best effort) |
+
+Flutter is pinned to 3.50.3 (stable) via `subosito/flutter-action`;
+Rust via `dtolnay/rust-toolchain@stable`.
+
+## Maestro e2e (`.maestro/`)
+
+Black-box UI flows over the installed app (`com.irondial.irondial`
+on both platforms), driven by visible-text semantics:
+
+- `01_dashboard.yaml` — hero ("Day 1: Push A") + Start Workout
+  visible; Settings tab → back to Today.
+- `02_log_set.yaml` — Start Workout → LOG SET/dial visible → reps
+  "+" → LOG SET → rest drawer "Next Up" → Skip.
+- `03_finish_history.yaml` — self-contained: start, log a set,
+  finish via the app-bar menu (fatigue 4 → Save → Done), History
+  shows the Push A row with `Fatigue: 4/5`.
+
+Selector notes (verified against the Android hierarchy, Maestro
+2.12.1): Flutter `ValueKey`s do **not** surface as Android
+resource-ids (they are empty), so flows match on text semantics.
+Maestro text matching is anchored, and Flutter merges some nodes
+(tab labels render as `Settings\nTab 4 of 4`, the rest-drawer
+label as `86, Next Up: …\n1:43`), so patterns are written as
+`.*Settings.*`, `.*Next Up:.*`, etc. Icon-button tooltips become
+the semantics label (`More reps`, `Finish/Discard`).
+
+Preconditions and order: flows assume a fresh/cleared app database
+(the seeded first template is Push A), and **01 must run before
+03** — finishing Push A rotates the dashboard hero. Invoke the
+files explicitly in 01,02,03 order; `maestro test .maestro/` runs
+directory flows in reverse order (verified locally) and breaks
+01. `tool/run_e2e_local.sh` and both CI e2e jobs already do this.
+
+Run locally:
+
+```sh
+tool/run_e2e_local.sh                 # Android emulator (default)
+tool/run_e2e_local.sh --ios           # iOS simulator
+tool/run_e2e_local.sh .maestro/02_log_set.yaml   # single flow
+```
+
+The Android path builds the debug APK, boots AVD
+`Medium_Phone_API_37.0` headless (system-images android-37.0
+`google_apis_playstore` arm64 under `~/Library/Android/sdk`; an
+emulator started by the script is killed on exit, `KEEP_EMULATOR=1`
+keeps it), installs, `pm clear`s the app (fresh seeded DB), and
+runs Maestro. `cmdline-tools`/`avdmanager` is not installed on the
+reference machine, so the script does not create AVDs — the header
+of `tool/run_e2e_local.sh` documents the one-time creation commands
+(Android Studio, or Google's commandlinetools zip). The iOS path
+builds `--simulator`, boots the first available iPhone simulator
+(`IOS_SIMULATOR_UDID` overrides), installs via `simctl`, and runs
+the same flows. E2E is **not** in the pre-push hook; CI + this
+script are the entry points.
 
 ## CLI harness smoke (CLI-Anything pattern, ADAPT)
 
