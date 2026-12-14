@@ -495,9 +495,74 @@ class FakeIronDialRepository implements IronDialRepository {
     settings = newSettings;
   }
 
+  /// Snap [weight] to the nearest notch of the settings dial
+  /// (ties keep the first/best match, like the core snapper's
+  /// strict-less scan).
+  double _snapDial(double weight) {
+    final increments = settings.dialIncrementsLbs.isEmpty
+        ? _increments
+        : settings.dialIncrementsLbs.toList();
+    var best = increments.first;
+    var bestDistance = (weight - best).abs();
+    for (final notch in increments.skip(1)) {
+      final distance = (weight - notch).abs();
+      if (distance < bestDistance) {
+        best = notch;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  /// Core deload-branch transform (simplified but faithful): badge
+  /// DELOAD, sets `max(2, floor(0.6 * baseSets))`, reps at rep_min,
+  /// dumbbell weight stepped down two dial notches from the snapped
+  /// base suggestion (bodyweight/isometric weight unchanged).
+  /// Order-1 warm-ups are recomputed from the deloaded weight
+  /// (40%/65% snapped), mirroring core `warmup_sets_for`.
+  rust.TodayExerciseEntry _deloadEntry(rust.TodayExerciseEntry entry) {
+    final exercise = entry.exercise;
+    final dumbbell =
+        exercise.loadType == rust.LoadType.dumbbellPerHand ||
+        exercise.loadType == rust.LoadType.singleDumbbell;
+    final increments = settings.dialIncrementsLbs.isEmpty
+        ? _increments
+        : settings.dialIncrementsLbs.toList();
+    var weight = entry.recommendation.suggestedWeightLbs;
+    if (dumbbell) {
+      final snapped = _snapDial(weight);
+      var index = increments.indexOf(snapped);
+      if (index < 0) index = 0;
+      final lowered = index - 2 < 0 ? 0 : index - 2;
+      weight = increments[lowered];
+    }
+    final baseSets = entry.recommendation.suggestedSets;
+    final reduced = (baseSets * 0.6).floor();
+    var warmups = entry.recommendation.warmupSets;
+    if (dumbbell && entry.exerciseOrder == 1) {
+      warmups = [(_snapDial(weight * 0.4), 10), (_snapDial(weight * 0.65), 5)];
+    }
+    return rust.TodayExerciseEntry(
+      exerciseOrder: entry.exerciseOrder,
+      planned: entry.planned,
+      exercise: exercise,
+      recommendation: rust.NextTargetRecommendation(
+        suggestedWeightLbs: weight,
+        suggestedReps: entry.planned.repMin,
+        suggestedSets: reduced < 2 ? 2 : reduced,
+        badge: 'DELOAD',
+        rationale: dumbbell
+            ? 'Deload — dropped two dial notches and reduced sets by 40% (minimum 2 sets).'
+            : 'Deload — reduced sets by 40% (minimum 2 sets); bodyweight load unchanged.',
+        warmupSets: warmups,
+      ),
+    );
+  }
+
   @override
   Future<rust.TodayWorkout> todaysRecommendation({
     required bool express,
+    bool forceDeload = false,
   }) async {
     // History step (mirrors the bridge): once a session has been
     // finished, today advances to the next template in the 4-day
@@ -508,32 +573,44 @@ class FakeIronDialRepository implements IronDialRepository {
     if (finished.isNotEmpty) {
       templateId = nextTemplateIdAfter(finished.last.templateId);
     }
-    return switch (templateId) {
+    // Effective deload mirrors the bridge: scheduled || forced.
+    // Unlike the real core (starter branch wins with no history),
+    // the fake always applies the transform so widget tests can
+    // observe deload entries without seeding history.
+    final effectiveDeload = deloadSuggested || forceDeload;
+    final built = switch (templateId) {
       'pull_b' => rust.TodayWorkout(
         template: pullBTemplate,
         isExpress: express,
-        isDeloadSuggested: deloadSuggested,
+        isDeloadSuggested: effectiveDeload,
         entries: _pullBEntries(),
       ),
       'pull_a' => rust.TodayWorkout(
         template: pullATemplate,
         isExpress: express,
-        isDeloadSuggested: deloadSuggested,
+        isDeloadSuggested: effectiveDeload,
         entries: _pullAEntries(),
       ),
       'push_b' => rust.TodayWorkout(
         template: pushBTemplate,
         isExpress: express,
-        isDeloadSuggested: deloadSuggested,
+        isDeloadSuggested: effectiveDeload,
         entries: _pushAEntries(express: express),
       ),
       _ => rust.TodayWorkout(
         template: pushATemplate,
         isExpress: express,
-        isDeloadSuggested: deloadSuggested,
+        isDeloadSuggested: effectiveDeload,
         entries: _pushAEntries(express: express),
       ),
     };
+    if (!effectiveDeload) return built;
+    return rust.TodayWorkout(
+      template: built.template,
+      isExpress: built.isExpress,
+      isDeloadSuggested: true,
+      entries: [for (final entry in built.entries) _deloadEntry(entry)],
+    );
   }
 
   @override

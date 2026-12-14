@@ -112,10 +112,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final repository = ref.read(ironDialRepositoryProvider);
     final sessions = ref.read(sessionsProvider).valueOrNull ?? const [];
     // Manual deload override from Settings ("Start Deload Week"):
-    // `createSession` accepts `isDeload` on the session row, so the
-    // queued override is recorded there and passed to the player.
-    // The bridge recommendation entries still come from its own
-    // internal deload schedule (see manualDeloadProvider docs).
+    // the queued flag was already forwarded as `forceDeload` into
+    // the recommendation fetch above (real deload entries), and is
+    // recorded on the session row + passed to the player here.
     final effectiveDeload =
         today.isDeloadSuggested || ref.read(manualDeloadProvider);
     final sessionId = 'session-${now.microsecondsSinceEpoch}';
@@ -200,7 +199,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final settingsAsync = ref.watch(settingsProvider);
     final settings = settingsAsync.valueOrNull;
     final express = _expressOverride ?? settings?.expressModeDefault ?? false;
-    final todayAsync = ref.watch(todaysRecommendationExpressProvider(express));
+    // A queued manual deload forces deload progression in the fetch
+    // (consumed + cleared in _startWorkout once the session exists).
+    final forceDeload = ref.watch(manualDeloadProvider);
+    final todayAsync = ref.watch(
+      todaysRecommendationExpressProvider((express, forceDeload)),
+    );
     final sessions = ref.watch(sessionsProvider).valueOrNull ?? const [];
     final zones =
         ref.watch(recoveryMapProvider).valueOrNull ??

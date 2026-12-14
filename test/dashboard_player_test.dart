@@ -68,8 +68,11 @@ void main() {
 
     expect(fake.loggedSets, hasLength(1));
     expect(fake.loggedSets.single.weightLbs, 20.0);
-    // First exercise rest is 120s.
-    expect(find.text('2:00'), findsOneWidget);
+    // Rest now comes from settings: flat_db_press is a compound, so
+    // the drawer uses restCompoundSec (fake default 105s -> 1:45),
+    // not the planned template rest (120s, shown in the setup card).
+    expect(find.text('1:45'), findsOneWidget);
+    expect(find.text('Planned rest 2:00'), findsOneWidget);
     expect(find.textContaining('Next Up'), findsWidgets);
     expect(find.textContaining('Chest Dips'), findsWidgets);
   });

@@ -150,22 +150,37 @@ void main() {
   });
 
   group('ladderPointsFor', () {
-    test('per-session max, warmups excluded, PR only beats previous', () {
+    test('notch unlock = heaviest weight yet, not Epley PR', () {
       final s1 = _detail('s1', DateTime.utc(2026, 1, 1), [
         _set(id: 'a', exerciseId: 'flat_db_press', weightLbs: 100, reps: 10),
         _set(id: 'b', exerciseId: 'chest_dips', weightLbs: 999, reps: 10),
       ]);
+      // Reps-only Epley improvement at the SAME weight (140 > 133.3):
+      // NOT a notch unlock. The 200 lb warmup must not count either.
       final s2 = _detail('s2', DateTime.utc(2026, 1, 8), [
         _set(id: 'c', exerciseId: 'flat_db_press', weightLbs: 200, reps: 1, isWarmup: true),
-        _set(id: 'd', exerciseId: 'flat_db_press', weightLbs: 102.5, reps: 8),
+        _set(id: 'd', exerciseId: 'flat_db_press', weightLbs: 100, reps: 12),
       ]);
+      // Heavier weight at low reps: Epley (119.6) is BELOW s2's, but
+      // the new max weight (102.5 > 100) unlocks a notch → annotated.
       final s3 = _detail('s3', DateTime.utc(2026, 1, 15), [
-        _set(id: 'e', exerciseId: 'flat_db_press', weightLbs: 105, reps: 10),
+        _set(id: 'e', exerciseId: 'flat_db_press', weightLbs: 102.5, reps: 5),
       ]);
-      final points = ladderPointsFor('flat_db_press', [s1, s2, s3]);
-      expect(points.length, 3);
+      // Same max weight again with a huge Epley (153.8): no new notch.
+      final s4 = _detail('s4', DateTime.utc(2026, 1, 22), [
+        _set(id: 'f', exerciseId: 'flat_db_press', weightLbs: 102.5, reps: 15),
+      ]);
+      final points = ladderPointsFor('flat_db_press', [s1, s2, s3, s4]);
+      expect(points.length, 4);
       expect(points[0].epleyLbs, closeTo(133.333, 0.001));
-      expect(points.map((p) => p.isPR).toList(), [false, false, true]);
+      expect(points[1].epleyLbs, closeTo(140.0, 0.001));
+      expect(points[2].epleyLbs, closeTo(119.583, 0.001));
+      expect(points.map((p) => p.isNotchUnlock).toList(), [
+        false,
+        false,
+        true,
+        false,
+      ]);
       // Sessions without the exercise are skipped entirely.
       final only = ladderPointsFor('seated_lat_raise', [s1]);
       expect(only, isEmpty);

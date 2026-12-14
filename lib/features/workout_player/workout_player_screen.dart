@@ -256,7 +256,13 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       final settings = await repository.getSettings();
       _settings = settings;
       final express = widget.express ?? settings.expressModeDefault;
-      final today = await repository.todaysRecommendation(express: express);
+      // Manual deload queued in Settings arrives as ?deload=true from
+      // the dashboard; forward it so the bridge computes real deload
+      // progression entries (DELOAD badge, −2 notches, −40% sets).
+      final today = await repository.todaysRecommendation(
+        express: express,
+        forceDeload: widget.isDeload ?? false,
+      );
 
       var entries = today.entries;
       var title = today.template.title;
@@ -372,10 +378,21 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     return (result, template.title);
   }
 
-  /// Express rest choice (SPEC §3.1 "caps rest at 60–75s"): clamp the
-  /// exercise rest into the 60–75s band when express is on.
-  int _restSecondsFor(rust.TodayExerciseEntry entry) {
-    final rest = entry.planned.restSeconds;
+  /// Effective rest for [exercise]: the Settings rest defaults
+  /// (`restCompoundSec` for compounds, `restIsolationSec` otherwise;
+  /// planned template rest only as a pre-settings fallback), then
+  /// the express choice (SPEC §3.1 "caps rest at 60–75s"): clamp
+  /// into the 60–75s band when express is on.
+  int _restSecondsFor(
+    rust.TodayExerciseEntry entry,
+    rust.ExerciseDefinition exercise,
+  ) {
+    final settings = _settings;
+    final rest = settings == null
+        ? entry.planned.restSeconds
+        : exercise.isCompound
+        ? settings.restCompoundSec
+        : settings.restIsolationSec;
     return _isExpress ? rest.clamp(60, 75) : rest;
   }
 
@@ -441,7 +458,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     setState(() {
       _logging = false;
       _loggedByIndex[_index].add(set);
-      _restSeconds = _restSecondsFor(entry);
+      _restSeconds = _restSecondsFor(entry, exercise);
       _nextUpText = _nextUpTextFor(_index);
       _restRunId++;
       _showRest = true;
@@ -1148,6 +1165,12 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                         const SizedBox(height: 8),
                         Text(exercise.formCues.first),
                       ],
+                      const SizedBox(height: 4),
+                      Text(
+                        'Planned rest ${formatRestClock(entry.planned.restSeconds)}',
+                        key: const ValueKey('planned-rest'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
                       const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerLeft,

@@ -69,17 +69,21 @@ class LadderPoint {
     required this.sessionId,
     required this.date,
     required this.epleyLbs,
-    required this.isPR,
+    required this.isNotchUnlock,
   });
 
   final String sessionId;
   final DateTime date;
   final double epleyLbs;
 
-  /// True when this session's best exceeds every previous point's
-  /// best (a new dial-notch high). The first point is never a PR —
-  /// there is no previous best to beat.
-  final bool isPR;
+  /// True when this session's max working weight for the exercise
+  /// strictly exceeds every prior session's max working weight — a
+  /// new heaviest PowerBell notch was unlocked (SPEC §6.3 ladder
+  /// annotation). This is about the WEIGHT, not estimated 1RM: a
+  /// reps-only Epley improvement at the same weight does not count,
+  /// and a heavier low-rep set counts even if its Epley is lower.
+  /// The first point is never annotated — nothing to exceed.
+  final bool isNotchUnlock;
 }
 
 /// Build ladder points for [exerciseId] from session details sorted
@@ -95,27 +99,34 @@ List<LadderPoint> ladderPointsFor(
   List<rust.SessionDetail> chronologicalDetails,
 ) {
   final points = <LadderPoint>[];
-  double? bestSoFar;
+  double? bestWeightSoFar;
   for (final detail in chronologicalDetails) {
-    double? sessionBest;
+    double? sessionBestEpley;
+    double? sessionMaxWeight;
     for (final set in detail.sets) {
       if (set.exerciseId != exerciseId || set.isWarmup) continue;
       if (set.weightLbs <= 0 || set.reps <= 0) continue;
       final value = estimate1RmLbs(set.weightLbs, set.reps);
-      if (sessionBest == null || value > sessionBest) sessionBest = value;
+      if (sessionBestEpley == null || value > sessionBestEpley) {
+        sessionBestEpley = value;
+      }
+      if (sessionMaxWeight == null || set.weightLbs > sessionMaxWeight) {
+        sessionMaxWeight = set.weightLbs;
+      }
     }
-    if (sessionBest == null) continue;
-    final isPR = bestSoFar != null && sessionBest > bestSoFar;
+    if (sessionBestEpley == null || sessionMaxWeight == null) continue;
+    final isNotchUnlock =
+        bestWeightSoFar != null && sessionMaxWeight > bestWeightSoFar;
     points.add(
       LadderPoint(
         sessionId: detail.session.id,
         date: detail.session.startedAt.toLocal(),
-        epleyLbs: sessionBest,
-        isPR: isPR,
+        epleyLbs: sessionBestEpley,
+        isNotchUnlock: isNotchUnlock,
       ),
     );
-    if (bestSoFar == null || sessionBest > bestSoFar) {
-      bestSoFar = sessionBest;
+    if (bestWeightSoFar == null || sessionMaxWeight > bestWeightSoFar) {
+      bestWeightSoFar = sessionMaxWeight;
     }
   }
   return points;
@@ -349,8 +360,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Amber dots mark a new PR (best exceeds all previous '
-              'sessions).',
+              'Amber dots mark a new heaviest notch (max working '
+              'weight above every previous session).',
               style: TextStyle(fontSize: 12),
             ),
           ],
@@ -361,7 +372,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   Widget _buildLadderChart(BuildContext context, rust.WeightUnit unit) {
     final primary = Theme.of(context).colorScheme.primary;
-    const prColor = Color(0xFFF59E0B);
+    const notchColor = Color(0xFFF59E0B);
     double display(double lbs) =>
         unit == rust.WeightUnit.kg ? kgValue(lbs) : lbs;
     final spots = [
@@ -428,7 +439,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 LineTooltipItem(
                   '${_fmtDate(_points[spot.spotIndex].date)}\n'
                   '${formatWeight(_points[spot.spotIndex].epleyLbs, unit)}'
-                  '${_points[spot.spotIndex].isPR ? ' · PR' : ''}',
+                  '${_points[spot.spotIndex].isNotchUnlock ? ' · New notch' : ''}',
                   const TextStyle(color: Colors.white),
                 ),
             ],
@@ -447,8 +458,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             dotData: FlDotData(
               getDotPainter: (spot, percent, barData, index) =>
                   FlDotCirclePainter(
-                    radius: _points[index].isPR ? 5 : 3.5,
-                    color: _points[index].isPR ? prColor : primary,
+                    radius: _points[index].isNotchUnlock ? 5 : 3.5,
+                    color: _points[index].isNotchUnlock ? notchColor : primary,
                     strokeWidth: 0,
                   ),
             ),

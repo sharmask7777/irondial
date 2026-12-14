@@ -22,7 +22,14 @@ abstract interface class IronDialRepository {
 
   /// Next scheduled workout; [express] defaults (in callers) from
   /// `settings.expressModeDefault`, per the bridge contract.
-  Future<rust.TodayWorkout> todaysRecommendation({required bool express});
+  /// [forceDeload] is the manual "Start Deload Week" override: the
+  /// bridge ORs it into the deload flag fed to the progression
+  /// engine (entries get the DELOAD badge / −2 notches / −40% sets
+  /// where history exists) and surfaces it as `isDeloadSuggested`.
+  Future<rust.TodayWorkout> todaysRecommendation({
+    required bool express,
+    bool forceDeload = false,
+  });
 
   Future<List<rust.ExerciseDefinition>> listExercises();
 
@@ -116,8 +123,14 @@ class RustIronDialRepository implements IronDialRepository {
       rust.saveSettings(state: _state, settings: settings);
 
   @override
-  Future<rust.TodayWorkout> todaysRecommendation({required bool express}) =>
-      rust.todaysRecommendation(state: _state, express: express);
+  Future<rust.TodayWorkout> todaysRecommendation({
+    required bool express,
+    bool forceDeload = false,
+  }) => rust.todaysRecommendation(
+    state: _state,
+    express: express,
+    forceDeload: forceDeload,
+  );
 
   @override
   Future<List<rust.ExerciseDefinition>> listExercises() =>
@@ -245,23 +258,29 @@ final settingsProvider = FutureProvider<rust.UserSettings>((ref) {
 });
 
 /// Today's recommended workout, defaulting the express toggle from
-/// settings per the bridge contract (Task 7).
+/// settings per the bridge contract (Task 7). A queued manual
+/// deload ([manualDeloadProvider]) is forwarded as `forceDeload`.
 final todaysRecommendationProvider = FutureProvider<rust.TodayWorkout>((
   ref,
 ) async {
   final repository = ref.watch(ironDialRepositoryProvider);
   final settings = await repository.getSettings();
-  return repository.todaysRecommendation(express: settings.expressModeDefault);
+  return repository.todaysRecommendation(
+    express: settings.expressModeDefault,
+    forceDeload: ref.watch(manualDeloadProvider),
+  );
 });
 
-/// Same as [todaysRecommendationProvider] but with an explicit
-/// (locally overridden) express flag — the dashboard Express toggle
-/// re-fetches through this family keyed by the override value.
+/// Same as [todaysRecommendationProvider] but with explicit
+/// (locally overridden) flags — the dashboard Express toggle and
+/// manual-deload queue re-fetch through this family keyed by the
+/// `(express, forceDeload)` record.
 final todaysRecommendationExpressProvider =
-    FutureProvider.family<rust.TodayWorkout, bool>((ref, express) {
+    FutureProvider.family<rust.TodayWorkout, (bool, bool)>((ref, flags) {
+      final (express, forceDeload) = flags;
       return ref
           .watch(ironDialRepositoryProvider)
-          .todaysRecommendation(express: express);
+          .todaysRecommendation(express: express, forceDeload: forceDeload);
     });
 
 /// All past sessions, newest first as returned by the bridge.
@@ -276,16 +295,13 @@ final recoveryMapProvider =
     });
 
 /// One-shot manual deload override set from the Settings
-/// "Start Deload Week" button: the next workout started from the
+/// "Start Deload Week" button. While queued, recommendation fetches
+/// pass `forceDeload: true` to the bridge (real deload progression:
+/// −2 dial notches, −40% sets, DELOAD badge — see
+/// `todaysRecommendation`), and the next workout started from the
 /// dashboard is created with `isDeload: true` (and passed to the
-/// player as `?deload=true`), then this resets to false.
-///
-/// Limitation (documented): the bridge's `todaysRecommendation`
-/// takes only `express` and computes its own deload flag internally
-/// (`should_suggest_deload`), so the *recommendation entries* for
-/// that workout are not recomputed as deload — only the session row
-/// and player chip are. A forced-deload bridge parameter is the
-/// proper follow-up.
+/// player as `?deload=true`); consuming it at session creation
+/// resets this to false.
 final manualDeloadProvider = StateProvider<bool>((ref) => false);
 
 /// Rolling 7-day weighted sets per muscle (Task 9/10).

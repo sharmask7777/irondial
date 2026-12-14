@@ -179,11 +179,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _startDeloadWeek() {
-    // Local one-shot override consumed by the dashboard at next
-    // workout start (createSession isDeload + player deload flag).
-    // No settings field is invented for this (SPEC has none); the
-    // bridge's own deload schedule still drives progression entries
-    // — see manualDeloadProvider docs / Task 10 report.
+    // One-shot override: while queued, recommendation fetches pass
+    // forceDeload to the bridge (real deload progression), and the
+    // dashboard consumes + clears it at next workout start. No
+    // settings field is invented for this (SPEC has none).
     ref.read(manualDeloadProvider.notifier).state = true;
     _snack('Deload queued: your next workout will start as a deload session.');
   }

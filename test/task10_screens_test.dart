@@ -440,7 +440,25 @@ void main() {
     // Consumed one-shot; the created session + player are deload.
     expect(container.read(manualDeloadProvider), isFalse);
     expect(fake.sessions.any((s) => s.isDeload), isTrue);
-    expect(find.text('DELOAD'), findsOneWidget);
+    // Top-bar DELOAD chip AND the ghost-banner DELOAD badge chip.
+    expect(find.text('DELOAD'), findsWidgets);
+    // Real deload progression reached the player entries: suggested
+    // dropped two notches (20 -> 15 lb) and sets -40% (4 -> 2).
+    // The ghost banner sits below the fold in the lazy player list.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('ghost-banner')),
+      200,
+      scrollable: find.byType(Scrollable).at(1),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      find.text('Suggested: 15 lb × 8 reps × 2 sets'),
+      findsOneWidget,
+    );
+    final dialCurrent = tester.widget<Text>(
+      find.byKey(const ValueKey('dial-current')),
+    );
+    expect(dialCurrent.data, 'Dial 15 lb');
   });
 
   testWidgets('kg setting converts player dial + chips display', (
