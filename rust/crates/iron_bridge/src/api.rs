@@ -69,6 +69,11 @@
 //!   isometric sets internally.
 //! - **Swap candidates**: catalog entries sharing the source exercise's
 //!   `swap_group_id`, excluding the source exercise itself.
+//! - **Set/session mutations**: [`update_set`] edits only
+//!   weight/reps/RIR (exercise, warmup flag, and set number are
+//!   immutable — see core), [`delete_set`] removes one set without
+//!   renumbering survivors, and [`delete_session`] removes a session
+//!   with its sets via FK cascade (player Discard).
 //! - **Import is REPLACE**: [`import_backup`] wholly replaces the
 //!   database contents (see `iron_core::portability`). The Dart caller
 //!   MUST confirm with the user before calling it; there is no undo.
@@ -579,6 +584,35 @@ pub fn create_session(state: &AppState, session: WorkoutSession) -> BridgeResult
 
 pub fn log_set(state: &AppState, set: LoggedSet) -> BridgeResult<()> {
     Ok(state.lock_db()?.log_set(&set)?)
+}
+
+/// Edit one logged set's weight/reps/RIR (SPEC §6.2 "1-tap edit").
+/// Exercise, warmup flag, and set number are immutable (enforced in
+/// core). Core validation errors (non-finite/negative weight,
+/// unknown set id) surface as [`BridgeError::Db`] with the message.
+pub fn update_set(
+    state: &AppState,
+    set_id: String,
+    weight_lbs: f64,
+    reps: u32,
+    rir: u8,
+) -> BridgeResult<()> {
+    Ok(state
+        .lock_db()?
+        .update_set(&set_id, weight_lbs, reps, rir)?)
+}
+
+/// Delete one logged set (SPEC §6.2 "1-tap delete"). Surviving sets
+/// keep their stored `set_number` values (no renumbering in the DB).
+pub fn delete_set(state: &AppState, set_id: String) -> BridgeResult<()> {
+    Ok(state.lock_db()?.delete_set(&set_id)?)
+}
+
+/// Delete a session together with all of its logged sets (FK
+/// cascade). Used by the player's Discard action for a just-created
+/// session.
+pub fn delete_session(state: &AppState, session_id: String) -> BridgeResult<()> {
+    Ok(state.lock_db()?.delete_session(&session_id)?)
 }
 
 /// Finish a session, computing `total_volume_lbs` in the bridge via

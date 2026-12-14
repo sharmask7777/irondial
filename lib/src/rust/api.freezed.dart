@@ -12,7 +12,8 @@ part of 'api.dart';
 T _$identity<T>(T value) => value;
 
 final _privateConstructorUsedError = UnsupportedError(
-    'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models');
+  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
+);
 
 /// @nodoc
 mixin _$BridgeError {
@@ -23,16 +24,14 @@ mixin _$BridgeError {
     required TResult Function(String message) portability,
     required TResult Function(String message) lockPoisoned,
     required TResult Function(String message) invalidInput,
-  }) =>
-      throw _privateConstructorUsedError;
+  }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(String message)? db,
     TResult? Function(String message)? portability,
     TResult? Function(String message)? lockPoisoned,
     TResult? Function(String message)? invalidInput,
-  }) =>
-      throw _privateConstructorUsedError;
+  }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(String message)? db,
@@ -40,24 +39,21 @@ mixin _$BridgeError {
     TResult Function(String message)? lockPoisoned,
     TResult Function(String message)? invalidInput,
     required TResult orElse(),
-  }) =>
-      throw _privateConstructorUsedError;
+  }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult map<TResult extends Object?>({
     required TResult Function(BridgeError_Db value) db,
     required TResult Function(BridgeError_Portability value) portability,
     required TResult Function(BridgeError_LockPoisoned value) lockPoisoned,
     required TResult Function(BridgeError_InvalidInput value) invalidInput,
-  }) =>
-      throw _privateConstructorUsedError;
+  }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult? mapOrNull<TResult extends Object?>({
     TResult? Function(BridgeError_Db value)? db,
     TResult? Function(BridgeError_Portability value)? portability,
     TResult? Function(BridgeError_LockPoisoned value)? lockPoisoned,
     TResult? Function(BridgeError_InvalidInput value)? invalidInput,
-  }) =>
-      throw _privateConstructorUsedError;
+  }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult maybeMap<TResult extends Object?>({
     TResult Function(BridgeError_Db value)? db,
@@ -65,8 +61,7 @@ mixin _$BridgeError {
     TResult Function(BridgeError_LockPoisoned value)? lockPoisoned,
     TResult Function(BridgeError_InvalidInput value)? invalidInput,
     required TResult orElse(),
-  }) =>
-      throw _privateConstructorUsedError;
+  }) => throw _privateConstructorUsedError;
 
   /// Create a copy of BridgeError
   /// with the given fields replaced by the non-null parameter values.
@@ -78,8 +73,9 @@ mixin _$BridgeError {
 /// @nodoc
 abstract class $BridgeErrorCopyWith<$Res> {
   factory $BridgeErrorCopyWith(
-          BridgeError value, $Res Function(BridgeError) then) =
-      _$BridgeErrorCopyWithImpl<$Res, BridgeError>;
+    BridgeError value,
+    $Res Function(BridgeError) then,
+  ) = _$BridgeErrorCopyWithImpl<$Res, BridgeError>;
   @useResult
   $Res call({String message});
 }
@@ -98,24 +94,26 @@ class _$BridgeErrorCopyWithImpl<$Res, $Val extends BridgeError>
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({
-    Object? message = null,
-  }) {
-    return _then(_value.copyWith(
-      message: null == message
-          ? _value.message
-          : message // ignore: cast_nullable_to_non_nullable
-              as String,
-    ) as $Val);
+  $Res call({Object? message = null}) {
+    return _then(
+      _value.copyWith(
+            message: null == message
+                ? _value.message
+                : message // ignore: cast_nullable_to_non_nullable
+                      as String,
+          )
+          as $Val,
+    );
   }
 }
 
 /// @nodoc
 abstract class _$$BridgeError_DbImplCopyWith<$Res>
     implements $BridgeErrorCopyWith<$Res> {
-  factory _$$BridgeError_DbImplCopyWith(_$BridgeError_DbImpl value,
-          $Res Function(_$BridgeError_DbImpl) then) =
-      __$$BridgeError_DbImplCopyWithImpl<$Res>;
+  factory _$$BridgeError_DbImplCopyWith(
+    _$BridgeError_DbImpl value,
+    $Res Function(_$BridgeError_DbImpl) then,
+  ) = __$$BridgeError_DbImplCopyWithImpl<$Res>;
   @override
   @useResult
   $Res call({String message});
@@ -126,22 +124,23 @@ class __$$BridgeError_DbImplCopyWithImpl<$Res>
     extends _$BridgeErrorCopyWithImpl<$Res, _$BridgeError_DbImpl>
     implements _$$BridgeError_DbImplCopyWith<$Res> {
   __$$BridgeError_DbImplCopyWithImpl(
-      _$BridgeError_DbImpl _value, $Res Function(_$BridgeError_DbImpl) _then)
-      : super(_value, _then);
+    _$BridgeError_DbImpl _value,
+    $Res Function(_$BridgeError_DbImpl) _then,
+  ) : super(_value, _then);
 
   /// Create a copy of BridgeError
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({
-    Object? message = null,
-  }) {
-    return _then(_$BridgeError_DbImpl(
-      message: null == message
-          ? _value.message
-          : message // ignore: cast_nullable_to_non_nullable
-              as String,
-    ));
+  $Res call({Object? message = null}) {
+    return _then(
+      _$BridgeError_DbImpl(
+        message: null == message
+            ? _value.message
+            : message // ignore: cast_nullable_to_non_nullable
+                  as String,
+      ),
+    );
   }
 }
 
@@ -176,7 +175,9 @@ class _$BridgeError_DbImpl extends BridgeError_Db {
   @pragma('vm:prefer-inline')
   _$$BridgeError_DbImplCopyWith<_$BridgeError_DbImpl> get copyWith =>
       __$$BridgeError_DbImplCopyWithImpl<_$BridgeError_DbImpl>(
-          this, _$identity);
+        this,
+        _$identity,
+      );
 
   @override
   @optionalTypeArgs
@@ -273,9 +274,9 @@ abstract class BridgeError_Db extends BridgeError {
 abstract class _$$BridgeError_PortabilityImplCopyWith<$Res>
     implements $BridgeErrorCopyWith<$Res> {
   factory _$$BridgeError_PortabilityImplCopyWith(
-          _$BridgeError_PortabilityImpl value,
-          $Res Function(_$BridgeError_PortabilityImpl) then) =
-      __$$BridgeError_PortabilityImplCopyWithImpl<$Res>;
+    _$BridgeError_PortabilityImpl value,
+    $Res Function(_$BridgeError_PortabilityImpl) then,
+  ) = __$$BridgeError_PortabilityImplCopyWithImpl<$Res>;
   @override
   @useResult
   $Res call({String message});
@@ -286,23 +287,23 @@ class __$$BridgeError_PortabilityImplCopyWithImpl<$Res>
     extends _$BridgeErrorCopyWithImpl<$Res, _$BridgeError_PortabilityImpl>
     implements _$$BridgeError_PortabilityImplCopyWith<$Res> {
   __$$BridgeError_PortabilityImplCopyWithImpl(
-      _$BridgeError_PortabilityImpl _value,
-      $Res Function(_$BridgeError_PortabilityImpl) _then)
-      : super(_value, _then);
+    _$BridgeError_PortabilityImpl _value,
+    $Res Function(_$BridgeError_PortabilityImpl) _then,
+  ) : super(_value, _then);
 
   /// Create a copy of BridgeError
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({
-    Object? message = null,
-  }) {
-    return _then(_$BridgeError_PortabilityImpl(
-      message: null == message
-          ? _value.message
-          : message // ignore: cast_nullable_to_non_nullable
-              as String,
-    ));
+  $Res call({Object? message = null}) {
+    return _then(
+      _$BridgeError_PortabilityImpl(
+        message: null == message
+            ? _value.message
+            : message // ignore: cast_nullable_to_non_nullable
+                  as String,
+      ),
+    );
   }
 }
 
@@ -336,8 +337,10 @@ class _$BridgeError_PortabilityImpl extends BridgeError_Portability {
   @override
   @pragma('vm:prefer-inline')
   _$$BridgeError_PortabilityImplCopyWith<_$BridgeError_PortabilityImpl>
-      get copyWith => __$$BridgeError_PortabilityImplCopyWithImpl<
-          _$BridgeError_PortabilityImpl>(this, _$identity);
+  get copyWith =>
+      __$$BridgeError_PortabilityImplCopyWithImpl<
+        _$BridgeError_PortabilityImpl
+      >(this, _$identity);
 
   @override
   @optionalTypeArgs
@@ -427,16 +430,16 @@ abstract class BridgeError_Portability extends BridgeError {
   @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   _$$BridgeError_PortabilityImplCopyWith<_$BridgeError_PortabilityImpl>
-      get copyWith => throw _privateConstructorUsedError;
+  get copyWith => throw _privateConstructorUsedError;
 }
 
 /// @nodoc
 abstract class _$$BridgeError_LockPoisonedImplCopyWith<$Res>
     implements $BridgeErrorCopyWith<$Res> {
   factory _$$BridgeError_LockPoisonedImplCopyWith(
-          _$BridgeError_LockPoisonedImpl value,
-          $Res Function(_$BridgeError_LockPoisonedImpl) then) =
-      __$$BridgeError_LockPoisonedImplCopyWithImpl<$Res>;
+    _$BridgeError_LockPoisonedImpl value,
+    $Res Function(_$BridgeError_LockPoisonedImpl) then,
+  ) = __$$BridgeError_LockPoisonedImplCopyWithImpl<$Res>;
   @override
   @useResult
   $Res call({String message});
@@ -447,23 +450,23 @@ class __$$BridgeError_LockPoisonedImplCopyWithImpl<$Res>
     extends _$BridgeErrorCopyWithImpl<$Res, _$BridgeError_LockPoisonedImpl>
     implements _$$BridgeError_LockPoisonedImplCopyWith<$Res> {
   __$$BridgeError_LockPoisonedImplCopyWithImpl(
-      _$BridgeError_LockPoisonedImpl _value,
-      $Res Function(_$BridgeError_LockPoisonedImpl) _then)
-      : super(_value, _then);
+    _$BridgeError_LockPoisonedImpl _value,
+    $Res Function(_$BridgeError_LockPoisonedImpl) _then,
+  ) : super(_value, _then);
 
   /// Create a copy of BridgeError
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({
-    Object? message = null,
-  }) {
-    return _then(_$BridgeError_LockPoisonedImpl(
-      message: null == message
-          ? _value.message
-          : message // ignore: cast_nullable_to_non_nullable
-              as String,
-    ));
+  $Res call({Object? message = null}) {
+    return _then(
+      _$BridgeError_LockPoisonedImpl(
+        message: null == message
+            ? _value.message
+            : message // ignore: cast_nullable_to_non_nullable
+                  as String,
+      ),
+    );
   }
 }
 
@@ -497,8 +500,10 @@ class _$BridgeError_LockPoisonedImpl extends BridgeError_LockPoisoned {
   @override
   @pragma('vm:prefer-inline')
   _$$BridgeError_LockPoisonedImplCopyWith<_$BridgeError_LockPoisonedImpl>
-      get copyWith => __$$BridgeError_LockPoisonedImplCopyWithImpl<
-          _$BridgeError_LockPoisonedImpl>(this, _$identity);
+  get copyWith =>
+      __$$BridgeError_LockPoisonedImplCopyWithImpl<
+        _$BridgeError_LockPoisonedImpl
+      >(this, _$identity);
 
   @override
   @optionalTypeArgs
@@ -588,16 +593,16 @@ abstract class BridgeError_LockPoisoned extends BridgeError {
   @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   _$$BridgeError_LockPoisonedImplCopyWith<_$BridgeError_LockPoisonedImpl>
-      get copyWith => throw _privateConstructorUsedError;
+  get copyWith => throw _privateConstructorUsedError;
 }
 
 /// @nodoc
 abstract class _$$BridgeError_InvalidInputImplCopyWith<$Res>
     implements $BridgeErrorCopyWith<$Res> {
   factory _$$BridgeError_InvalidInputImplCopyWith(
-          _$BridgeError_InvalidInputImpl value,
-          $Res Function(_$BridgeError_InvalidInputImpl) then) =
-      __$$BridgeError_InvalidInputImplCopyWithImpl<$Res>;
+    _$BridgeError_InvalidInputImpl value,
+    $Res Function(_$BridgeError_InvalidInputImpl) then,
+  ) = __$$BridgeError_InvalidInputImplCopyWithImpl<$Res>;
   @override
   @useResult
   $Res call({String message});
@@ -608,23 +613,23 @@ class __$$BridgeError_InvalidInputImplCopyWithImpl<$Res>
     extends _$BridgeErrorCopyWithImpl<$Res, _$BridgeError_InvalidInputImpl>
     implements _$$BridgeError_InvalidInputImplCopyWith<$Res> {
   __$$BridgeError_InvalidInputImplCopyWithImpl(
-      _$BridgeError_InvalidInputImpl _value,
-      $Res Function(_$BridgeError_InvalidInputImpl) _then)
-      : super(_value, _then);
+    _$BridgeError_InvalidInputImpl _value,
+    $Res Function(_$BridgeError_InvalidInputImpl) _then,
+  ) : super(_value, _then);
 
   /// Create a copy of BridgeError
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({
-    Object? message = null,
-  }) {
-    return _then(_$BridgeError_InvalidInputImpl(
-      message: null == message
-          ? _value.message
-          : message // ignore: cast_nullable_to_non_nullable
-              as String,
-    ));
+  $Res call({Object? message = null}) {
+    return _then(
+      _$BridgeError_InvalidInputImpl(
+        message: null == message
+            ? _value.message
+            : message // ignore: cast_nullable_to_non_nullable
+                  as String,
+      ),
+    );
   }
 }
 
@@ -658,8 +663,10 @@ class _$BridgeError_InvalidInputImpl extends BridgeError_InvalidInput {
   @override
   @pragma('vm:prefer-inline')
   _$$BridgeError_InvalidInputImplCopyWith<_$BridgeError_InvalidInputImpl>
-      get copyWith => __$$BridgeError_InvalidInputImplCopyWithImpl<
-          _$BridgeError_InvalidInputImpl>(this, _$identity);
+  get copyWith =>
+      __$$BridgeError_InvalidInputImplCopyWithImpl<
+        _$BridgeError_InvalidInputImpl
+      >(this, _$identity);
 
   @override
   @optionalTypeArgs
@@ -749,5 +756,5 @@ abstract class BridgeError_InvalidInput extends BridgeError {
   @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   _$$BridgeError_InvalidInputImplCopyWith<_$BridgeError_InvalidInputImpl>
-      get copyWith => throw _privateConstructorUsedError;
+  get copyWith => throw _privateConstructorUsedError;
 }

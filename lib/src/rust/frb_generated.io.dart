@@ -4,10 +4,13 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
+
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
@@ -18,18 +21,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     required super.portManager,
   });
 
-  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_AppStatePtr => wire
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_AppStatePtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppStatePtr;
 
   @protected
   AppState
-      dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          dynamic raw);
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    dynamic raw,
+  );
 
   @protected
   AppState
-      dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          dynamic raw);
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    dynamic raw,
+  );
 
   @protected
   DateTime dco_decode_Chrono_Utc(dynamic raw);
@@ -39,12 +45,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Map<MuscleGroup, RecoveryZone> dco_decode_Map_muscle_group_recovery_zone_None(
-      dynamic raw);
+    dynamic raw,
+  );
 
   @protected
   AppState
-      dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          dynamic raw);
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    dynamic raw,
+  );
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -120,11 +128,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<(MuscleGroup, double)> dco_decode_list_record_muscle_group_f_64(
-      dynamic raw);
+    dynamic raw,
+  );
 
   @protected
   List<(MuscleGroup, RecoveryZone)>
-      dco_decode_list_record_muscle_group_recovery_zone(dynamic raw);
+  dco_decode_list_record_muscle_group_recovery_zone(dynamic raw);
 
   @protected
   List<TodayExerciseEntry> dco_decode_list_today_exercise_entry(dynamic raw);
@@ -170,7 +179,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (MuscleGroup, RecoveryZone) dco_decode_record_muscle_group_recovery_zone(
-      dynamic raw);
+    dynamic raw,
+  );
 
   @protected
   RecoveryZone dco_decode_recovery_zone(dynamic raw);
@@ -216,29 +226,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AppState
-      sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          SseDeserializer deserializer);
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    SseDeserializer deserializer,
+  );
 
   @protected
   AppState
-      sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          SseDeserializer deserializer);
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    SseDeserializer deserializer,
+  );
 
   @protected
   DateTime sse_decode_Chrono_Utc(SseDeserializer deserializer);
 
   @protected
   Map<MuscleGroup, double> sse_decode_Map_muscle_group_f_64_None(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   Map<MuscleGroup, RecoveryZone> sse_decode_Map_muscle_group_recovery_zone_None(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   AppState
-      sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          SseDeserializer deserializer);
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    SseDeserializer deserializer,
+  );
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -263,11 +278,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UserSettings sse_decode_box_autoadd_user_settings(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   WorkoutSession sse_decode_box_autoadd_workout_session(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeError sse_decode_bridge_error(SseDeserializer deserializer);
@@ -277,7 +294,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ExerciseDefinition sse_decode_exercise_definition(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
@@ -296,7 +314,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ExerciseDefinition> sse_decode_list_exercise_definition(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<LoggedSet> sse_decode_list_logged_set(SseDeserializer deserializer);
@@ -306,7 +325,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<PlannedExercise> sse_decode_list_planned_exercise(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
@@ -316,28 +336,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<(double, int)> sse_decode_list_record_f_64_u_16(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<(MuscleGroup, double)> sse_decode_list_record_muscle_group_f_64(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<(MuscleGroup, RecoveryZone)>
-      sse_decode_list_record_muscle_group_recovery_zone(
-          SseDeserializer deserializer);
+  sse_decode_list_record_muscle_group_recovery_zone(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<TodayExerciseEntry> sse_decode_list_today_exercise_entry(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<WorkoutSession> sse_decode_list_workout_session(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<WorkoutTemplate> sse_decode_list_workout_template(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   LoadType sse_decode_load_type(SseDeserializer deserializer);
@@ -350,7 +376,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   NextTargetRecommendation sse_decode_next_target_recommendation(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -372,11 +399,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (MuscleGroup, double) sse_decode_record_muscle_group_f_64(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   (MuscleGroup, RecoveryZone) sse_decode_record_muscle_group_recovery_zone(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   RecoveryZone sse_decode_recovery_zone(SseDeserializer deserializer);
@@ -389,7 +418,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TodayExerciseEntry sse_decode_today_exercise_entry(
-      SseDeserializer deserializer);
+    SseDeserializer deserializer,
+  );
 
   @protected
   TodayWorkout sse_decode_today_workout(SseDeserializer deserializer);
@@ -423,29 +453,39 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
-      sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          AppState self, SseSerializer serializer);
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    AppState self,
+    SseSerializer serializer,
+  );
 
   @protected
   void
-      sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          AppState self, SseSerializer serializer);
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    AppState self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_Chrono_Utc(DateTime self, SseSerializer serializer);
 
   @protected
   void sse_encode_Map_muscle_group_f_64_None(
-      Map<MuscleGroup, double> self, SseSerializer serializer);
+    Map<MuscleGroup, double> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_Map_muscle_group_recovery_zone_None(
-      Map<MuscleGroup, RecoveryZone> self, SseSerializer serializer);
+    Map<MuscleGroup, RecoveryZone> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void
-      sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          AppState self, SseSerializer serializer);
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    AppState self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -458,25 +498,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_Chrono_Utc(
-      DateTime self, SseSerializer serializer);
+    DateTime self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_logged_set(
-      LoggedSet self, SseSerializer serializer);
+    LoggedSet self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_user_settings(
-      UserSettings self, SseSerializer serializer);
+    UserSettings self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_workout_session(
-      WorkoutSession self, SseSerializer serializer);
+    WorkoutSession self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_bridge_error(BridgeError self, SseSerializer serializer);
@@ -486,7 +534,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_exercise_definition(
-      ExerciseDefinition self, SseSerializer serializer);
+    ExerciseDefinition self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
@@ -505,51 +555,75 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_exercise_definition(
-      List<ExerciseDefinition> self, SseSerializer serializer);
+    List<ExerciseDefinition> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_logged_set(
-      List<LoggedSet> self, SseSerializer serializer);
+    List<LoggedSet> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_muscle_group(
-      List<MuscleGroup> self, SseSerializer serializer);
+    List<MuscleGroup> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_planned_exercise(
-      List<PlannedExercise> self, SseSerializer serializer);
+    List<PlannedExercise> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_f_64_strict(
-      Float64List self, SseSerializer serializer);
+    Float64List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_strict(
-      Uint8List self, SseSerializer serializer);
+    Uint8List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_record_f_64_u_16(
-      List<(double, int)> self, SseSerializer serializer);
+    List<(double, int)> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_record_muscle_group_f_64(
-      List<(MuscleGroup, double)> self, SseSerializer serializer);
+    List<(MuscleGroup, double)> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_record_muscle_group_recovery_zone(
-      List<(MuscleGroup, RecoveryZone)> self, SseSerializer serializer);
+    List<(MuscleGroup, RecoveryZone)> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_today_exercise_entry(
-      List<TodayExerciseEntry> self, SseSerializer serializer);
+    List<TodayExerciseEntry> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_workout_session(
-      List<WorkoutSession> self, SseSerializer serializer);
+    List<WorkoutSession> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_workout_template(
-      List<WorkoutTemplate> self, SseSerializer serializer);
+    List<WorkoutTemplate> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_load_type(LoadType self, SseSerializer serializer);
@@ -562,14 +636,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_next_target_recommendation(
-      NextTargetRecommendation self, SseSerializer serializer);
+    NextTargetRecommendation self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_Chrono_Utc(
-      DateTime? self, SseSerializer serializer);
+    DateTime? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
@@ -579,19 +657,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_planned_exercise(
-      PlannedExercise self, SseSerializer serializer);
+    PlannedExercise self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_record_f_64_u_16(
-      (double, int) self, SseSerializer serializer);
+    (double, int) self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_record_muscle_group_f_64(
-      (MuscleGroup, double) self, SseSerializer serializer);
+    (MuscleGroup, double) self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_record_muscle_group_recovery_zone(
-      (MuscleGroup, RecoveryZone) self, SseSerializer serializer);
+    (MuscleGroup, RecoveryZone) self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_recovery_zone(RecoveryZone self, SseSerializer serializer);
@@ -604,7 +690,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_today_exercise_entry(
-      TodayExerciseEntry self, SseSerializer serializer);
+    TodayExerciseEntry self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_today_workout(TodayWorkout self, SseSerializer serializer);
@@ -632,11 +720,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_workout_session(
-      WorkoutSession self, SseSerializer serializer);
+    WorkoutSession self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_workout_template(
-      WorkoutTemplate self, SseSerializer serializer);
+    WorkoutTemplate self,
+    SseSerializer serializer,
+  );
 }
 
 // Section: wire_class
@@ -647,14 +739,14 @@ class RustLibWire implements BaseWire {
 
   /// Holds the symbol lookup function.
   final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
-      _lookup;
+  _lookup;
 
   /// The symbols are looked up in [dynamicLibrary].
   RustLibWire(ffi.DynamicLibrary dynamicLibrary)
-      : _lookup = dynamicLibrary.lookup;
+    : _lookup = dynamicLibrary.lookup;
 
   void
-      rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
     ffi.Pointer<ffi.Void> ptr,
   ) {
     return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
@@ -664,13 +756,14 @@ class RustLibWire implements BaseWire {
 
   late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppStatePtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-          'frbgen_irondial_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState');
+        'frbgen_irondial_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState',
+      );
   late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState =
       _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppStatePtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
-      rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
     ffi.Pointer<ffi.Void> ptr,
   ) {
     return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
@@ -680,7 +773,8 @@ class RustLibWire implements BaseWire {
 
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppStatePtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-          'frbgen_irondial_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState');
+        'frbgen_irondial_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState',
+      );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppStatePtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();

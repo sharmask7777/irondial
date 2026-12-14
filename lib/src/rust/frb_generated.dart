@@ -4,11 +4,14 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
 import 'frb_generated.io.dart'
     if (dart.library.js_interop) 'frb_generated.web.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// Main entrypoint of the Rust API
@@ -35,12 +38,8 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 
   /// Initialize flutter_rust_bridge in mock mode.
   /// No libraries for FFI are loaded.
-  static void initMock({
-    required RustLibApi api,
-  }) {
-    instance.initMockImpl(
-      api: api,
-    );
+  static void initMock({required RustLibApi api}) {
+    instance.initMockImpl(api: api);
   }
 
   /// Dispose flutter_rust_bridge
@@ -68,15 +67,15 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1813743915;
+  int get rustContentHash => 1044407826;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
-    stem: 'iron_bridge',
-    ioDirectory: 'rust/crates/iron_bridge/target/release/',
-    webPrefix: 'pkg/',
-    wasmBindgenName: 'wasm_bindgen',
-  );
+        stem: 'iron_bridge',
+        ioDirectory: 'rust/crates/iron_bridge/target/release/',
+        webPrefix: 'pkg/',
+        wasmBindgenName: 'wasm_bindgen',
+      );
 }
 
 abstract class RustLibApi extends BaseApi {
@@ -84,77 +83,121 @@ abstract class RustLibApi extends BaseApi {
 
   Future<AppState> crateApiAppStateOpenInMemory();
 
-  Future<double?> crateApiBest1RmForExercise(
-      {required AppState state, required String exerciseId});
+  Future<double?> crateApiBest1RmForExercise({
+    required AppState state,
+    required String exerciseId,
+  });
 
-  Future<void> crateApiCreateSession(
-      {required AppState state, required WorkoutSession session});
+  Future<void> crateApiCreateSession({
+    required AppState state,
+    required WorkoutSession session,
+  });
+
+  Future<void> crateApiDeleteSession({
+    required AppState state,
+    required String sessionId,
+  });
+
+  Future<void> crateApiDeleteSet({
+    required AppState state,
+    required String setId,
+  });
 
   Future<String> crateApiExportBackup({required AppState state});
 
   Future<String> crateApiExportCsv({required AppState state});
 
-  Future<WorkoutSession> crateApiFinishSession(
-      {required AppState state,
-      required String sessionId,
-      required DateTime endedAt,
-      int? perceivedFatigue,
-      String? notes});
+  Future<WorkoutSession> crateApiFinishSession({
+    required AppState state,
+    required String sessionId,
+    required DateTime endedAt,
+    int? perceivedFatigue,
+    String? notes,
+  });
 
-  Future<ExerciseDefinition> crateApiGetExercise(
-      {required AppState state, required String exerciseId});
+  Future<ExerciseDefinition> crateApiGetExercise({
+    required AppState state,
+    required String exerciseId,
+  });
 
   Future<UserSettings> crateApiGetSettings({required AppState state});
 
-  Future<WorkoutTemplate> crateApiGetTemplate(
-      {required AppState state, required String templateId});
+  Future<WorkoutTemplate> crateApiGetTemplate({
+    required AppState state,
+    required String templateId,
+  });
 
-  Future<void> crateApiImportBackup(
-      {required AppState state, required String json});
+  Future<void> crateApiImportBackup({
+    required AppState state,
+    required String json,
+  });
 
   Future<AppState> crateApiInitDb({required String path});
 
-  Future<List<ExerciseDefinition>> crateApiListExercises(
-      {required AppState state});
+  Future<List<ExerciseDefinition>> crateApiListExercises({
+    required AppState state,
+  });
 
   Future<List<WorkoutSession>> crateApiListSessions({required AppState state});
 
-  Future<List<WorkoutTemplate>> crateApiListTemplates(
-      {required AppState state});
+  Future<List<WorkoutTemplate>> crateApiListTemplates({
+    required AppState state,
+  });
 
-  Future<SessionDetail> crateApiLoadSession(
-      {required AppState state, required String sessionId});
+  Future<SessionDetail> crateApiLoadSession({
+    required AppState state,
+    required String sessionId,
+  });
 
-  Future<void> crateApiLogSet(
-      {required AppState state, required LoggedSet set_});
+  Future<void> crateApiLogSet({
+    required AppState state,
+    required LoggedSet set_,
+  });
 
-  Future<Map<MuscleGroup, RecoveryZone>> crateApiRecoveryMap(
-      {required AppState state});
+  Future<Map<MuscleGroup, RecoveryZone>> crateApiRecoveryMap({
+    required AppState state,
+  });
 
-  Future<void> crateApiSaveSettings(
-      {required AppState state, required UserSettings settings});
+  Future<void> crateApiSaveSettings({
+    required AppState state,
+    required UserSettings settings,
+  });
 
   Future<bool> crateApiShouldSuggestDeload({required AppState state});
 
-  Future<List<ExerciseDefinition>> crateApiSwapCandidates(
-      {required AppState state, required String exerciseId});
+  Future<List<ExerciseDefinition>> crateApiSwapCandidates({
+    required AppState state,
+    required String exerciseId,
+  });
 
-  Future<TodayWorkout> crateApiTodaysRecommendation(
-      {required AppState state, required bool express});
+  Future<TodayWorkout> crateApiTodaysRecommendation({
+    required AppState state,
+    required bool express,
+  });
 
-  Future<List<(double, int)>> crateApiWarmupSetsForFirstExercise(
-      {required AppState state,
-      required int exerciseOrder,
-      required double targetWeightLbs});
+  Future<void> crateApiUpdateSet({
+    required AppState state,
+    required String setId,
+    required double weightLbs,
+    required int reps,
+    required int rir,
+  });
 
-  Future<Map<MuscleGroup, double>> crateApiWeeklyMuscleSets(
-      {required AppState state});
+  Future<List<(double, int)>> crateApiWarmupSetsForFirstExercise({
+    required AppState state,
+    required int exerciseOrder,
+    required double targetWeightLbs,
+  });
+
+  Future<Map<MuscleGroup, double>> crateApiWeeklyMuscleSets({
+    required AppState state,
+  });
 
   RustArcIncrementStrongCountFnType
-      get rust_arc_increment_strong_count_AppState;
+  get rust_arc_increment_strong_count_AppState;
 
   RustArcDecrementStrongCountFnType
-      get rust_arc_decrement_strong_count_AppState;
+  get rust_arc_decrement_strong_count_AppState;
 
   CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_AppStatePtr;
 }
@@ -169,531 +212,750 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @override
   Future<AppState> crateApiAppStateOpen({required String path}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(path, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 1, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData:
-            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState,
-        decodeErrorData: sse_decode_bridge_error,
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 1,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiAppStateOpenConstMeta,
+        argValues: [path],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiAppStateOpenConstMeta,
-      argValues: [path],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiAppStateOpenConstMeta => const TaskConstMeta(
-        debugName: "AppState_open",
-        argNames: ["path"],
-      );
+  TaskConstMeta get kCrateApiAppStateOpenConstMeta =>
+      const TaskConstMeta(debugName: "AppState_open", argNames: ["path"]);
 
   @override
   Future<AppState> crateApiAppStateOpenInMemory() {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 2, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData:
-            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState,
-        decodeErrorData: sse_decode_bridge_error,
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 2,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiAppStateOpenInMemoryConstMeta,
+        argValues: [],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiAppStateOpenInMemoryConstMeta,
-      argValues: [],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiAppStateOpenInMemoryConstMeta =>
-      const TaskConstMeta(
-        debugName: "AppState_open_in_memory",
-        argNames: [],
-      );
+      const TaskConstMeta(debugName: "AppState_open_in_memory", argNames: []);
 
   @override
-  Future<double?> crateApiBest1RmForExercise(
-      {required AppState state, required String exerciseId}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_String(exerciseId, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 3, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_opt_box_autoadd_f_64,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<double?> crateApiBest1RmForExercise({
+    required AppState state,
+    required String exerciseId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(exerciseId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_f_64,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiBest1RmForExerciseConstMeta,
+        argValues: [state, exerciseId],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiBest1RmForExerciseConstMeta,
-      argValues: [state, exerciseId],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiBest1RmForExerciseConstMeta => const TaskConstMeta(
-        debugName: "best_1rm_for_exercise",
-        argNames: ["state", "exerciseId"],
-      );
+    debugName: "best_1rm_for_exercise",
+    argNames: ["state", "exerciseId"],
+  );
 
   @override
-  Future<void> crateApiCreateSession(
-      {required AppState state, required WorkoutSession session}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_box_autoadd_workout_session(session, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 4, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_unit,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<void> crateApiCreateSession({
+    required AppState state,
+    required WorkoutSession session,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_box_autoadd_workout_session(session, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiCreateSessionConstMeta,
+        argValues: [state, session],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiCreateSessionConstMeta,
-      argValues: [state, session],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiCreateSessionConstMeta => const TaskConstMeta(
-        debugName: "create_session",
-        argNames: ["state", "session"],
-      );
+    debugName: "create_session",
+    argNames: ["state", "session"],
+  );
+
+  @override
+  Future<void> crateApiDeleteSession({
+    required AppState state,
+    required String sessionId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(sessionId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiDeleteSessionConstMeta,
+        argValues: [state, sessionId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiDeleteSessionConstMeta => const TaskConstMeta(
+    debugName: "delete_session",
+    argNames: ["state", "sessionId"],
+  );
+
+  @override
+  Future<void> crateApiDeleteSet({
+    required AppState state,
+    required String setId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(setId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiDeleteSetConstMeta,
+        argValues: [state, setId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiDeleteSetConstMeta => const TaskConstMeta(
+    debugName: "delete_set",
+    argNames: ["state", "setId"],
+  );
 
   @override
   Future<String> crateApiExportBackup({required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 5, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_String,
-        decodeErrorData: sse_decode_bridge_error,
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiExportBackupConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiExportBackupConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiExportBackupConstMeta => const TaskConstMeta(
-        debugName: "export_backup",
-        argNames: ["state"],
-      );
+  TaskConstMeta get kCrateApiExportBackupConstMeta =>
+      const TaskConstMeta(debugName: "export_backup", argNames: ["state"]);
 
   @override
   Future<String> crateApiExportCsv({required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 6, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_String,
-        decodeErrorData: sse_decode_bridge_error,
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiExportCsvConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiExportCsvConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiExportCsvConstMeta => const TaskConstMeta(
-        debugName: "export_csv",
-        argNames: ["state"],
-      );
+  TaskConstMeta get kCrateApiExportCsvConstMeta =>
+      const TaskConstMeta(debugName: "export_csv", argNames: ["state"]);
 
   @override
-  Future<WorkoutSession> crateApiFinishSession(
-      {required AppState state,
-      required String sessionId,
-      required DateTime endedAt,
-      int? perceivedFatigue,
-      String? notes}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_String(sessionId, serializer);
-        sse_encode_Chrono_Utc(endedAt, serializer);
-        sse_encode_opt_box_autoadd_u_8(perceivedFatigue, serializer);
-        sse_encode_opt_String(notes, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 7, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_workout_session,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<WorkoutSession> crateApiFinishSession({
+    required AppState state,
+    required String sessionId,
+    required DateTime endedAt,
+    int? perceivedFatigue,
+    String? notes,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(sessionId, serializer);
+          sse_encode_Chrono_Utc(endedAt, serializer);
+          sse_encode_opt_box_autoadd_u_8(perceivedFatigue, serializer);
+          sse_encode_opt_String(notes, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 9,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout_session,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiFinishSessionConstMeta,
+        argValues: [state, sessionId, endedAt, perceivedFatigue, notes],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiFinishSessionConstMeta,
-      argValues: [state, sessionId, endedAt, perceivedFatigue, notes],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiFinishSessionConstMeta => const TaskConstMeta(
-        debugName: "finish_session",
-        argNames: [
-          "state",
-          "sessionId",
-          "endedAt",
-          "perceivedFatigue",
-          "notes"
-        ],
-      );
+    debugName: "finish_session",
+    argNames: ["state", "sessionId", "endedAt", "perceivedFatigue", "notes"],
+  );
 
   @override
-  Future<ExerciseDefinition> crateApiGetExercise(
-      {required AppState state, required String exerciseId}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_String(exerciseId, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 8, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_exercise_definition,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<ExerciseDefinition> crateApiGetExercise({
+    required AppState state,
+    required String exerciseId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(exerciseId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_exercise_definition,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiGetExerciseConstMeta,
+        argValues: [state, exerciseId],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiGetExerciseConstMeta,
-      argValues: [state, exerciseId],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiGetExerciseConstMeta => const TaskConstMeta(
-        debugName: "get_exercise",
-        argNames: ["state", "exerciseId"],
-      );
+    debugName: "get_exercise",
+    argNames: ["state", "exerciseId"],
+  );
 
   @override
   Future<UserSettings> crateApiGetSettings({required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 9, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_user_settings,
-        decodeErrorData: sse_decode_bridge_error,
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 11,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_user_settings,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiGetSettingsConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiGetSettingsConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiGetSettingsConstMeta => const TaskConstMeta(
-        debugName: "get_settings",
-        argNames: ["state"],
-      );
+  TaskConstMeta get kCrateApiGetSettingsConstMeta =>
+      const TaskConstMeta(debugName: "get_settings", argNames: ["state"]);
 
   @override
-  Future<WorkoutTemplate> crateApiGetTemplate(
-      {required AppState state, required String templateId}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_String(templateId, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 10, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_workout_template,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<WorkoutTemplate> crateApiGetTemplate({
+    required AppState state,
+    required String templateId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(templateId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_workout_template,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiGetTemplateConstMeta,
+        argValues: [state, templateId],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiGetTemplateConstMeta,
-      argValues: [state, templateId],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiGetTemplateConstMeta => const TaskConstMeta(
-        debugName: "get_template",
-        argNames: ["state", "templateId"],
-      );
+    debugName: "get_template",
+    argNames: ["state", "templateId"],
+  );
 
   @override
-  Future<void> crateApiImportBackup(
-      {required AppState state, required String json}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_String(json, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 11, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_unit,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<void> crateApiImportBackup({
+    required AppState state,
+    required String json,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(json, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiImportBackupConstMeta,
+        argValues: [state, json],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiImportBackupConstMeta,
-      argValues: [state, json],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiImportBackupConstMeta => const TaskConstMeta(
-        debugName: "import_backup",
-        argNames: ["state", "json"],
-      );
+    debugName: "import_backup",
+    argNames: ["state", "json"],
+  );
 
   @override
   Future<AppState> crateApiInitDb({required String path}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(path, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 12, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData:
-            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState,
-        decodeErrorData: sse_decode_bridge_error,
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiInitDbConstMeta,
+        argValues: [path],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiInitDbConstMeta,
-      argValues: [path],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiInitDbConstMeta => const TaskConstMeta(
-        debugName: "init_db",
-        argNames: ["path"],
-      );
+  TaskConstMeta get kCrateApiInitDbConstMeta =>
+      const TaskConstMeta(debugName: "init_db", argNames: ["path"]);
 
   @override
-  Future<List<ExerciseDefinition>> crateApiListExercises(
-      {required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 13, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_list_exercise_definition,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<List<ExerciseDefinition>> crateApiListExercises({
+    required AppState state,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_exercise_definition,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiListExercisesConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiListExercisesConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiListExercisesConstMeta => const TaskConstMeta(
-        debugName: "list_exercises",
-        argNames: ["state"],
-      );
+  TaskConstMeta get kCrateApiListExercisesConstMeta =>
+      const TaskConstMeta(debugName: "list_exercises", argNames: ["state"]);
 
   @override
   Future<List<WorkoutSession>> crateApiListSessions({required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 14, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_list_workout_session,
-        decodeErrorData: sse_decode_bridge_error,
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_workout_session,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiListSessionsConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiListSessionsConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiListSessionsConstMeta => const TaskConstMeta(
-        debugName: "list_sessions",
-        argNames: ["state"],
-      );
+  TaskConstMeta get kCrateApiListSessionsConstMeta =>
+      const TaskConstMeta(debugName: "list_sessions", argNames: ["state"]);
 
   @override
-  Future<List<WorkoutTemplate>> crateApiListTemplates(
-      {required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 15, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_list_workout_template,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<List<WorkoutTemplate>> crateApiListTemplates({
+    required AppState state,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_workout_template,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiListTemplatesConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiListTemplatesConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiListTemplatesConstMeta => const TaskConstMeta(
-        debugName: "list_templates",
-        argNames: ["state"],
-      );
+  TaskConstMeta get kCrateApiListTemplatesConstMeta =>
+      const TaskConstMeta(debugName: "list_templates", argNames: ["state"]);
 
   @override
-  Future<SessionDetail> crateApiLoadSession(
-      {required AppState state, required String sessionId}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_String(sessionId, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 16, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_session_detail,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<SessionDetail> crateApiLoadSession({
+    required AppState state,
+    required String sessionId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(sessionId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_session_detail,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiLoadSessionConstMeta,
+        argValues: [state, sessionId],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiLoadSessionConstMeta,
-      argValues: [state, sessionId],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiLoadSessionConstMeta => const TaskConstMeta(
-        debugName: "load_session",
-        argNames: ["state", "sessionId"],
-      );
+    debugName: "load_session",
+    argNames: ["state", "sessionId"],
+  );
 
   @override
-  Future<void> crateApiLogSet(
-      {required AppState state, required LoggedSet set_}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_box_autoadd_logged_set(set_, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 17, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_unit,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<void> crateApiLogSet({
+    required AppState state,
+    required LoggedSet set_,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_box_autoadd_logged_set(set_, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiLogSetConstMeta,
+        argValues: [state, set_],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiLogSetConstMeta,
-      argValues: [state, set_],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiLogSetConstMeta => const TaskConstMeta(
-        debugName: "log_set",
-        argNames: ["state", "set_"],
-      );
+  TaskConstMeta get kCrateApiLogSetConstMeta =>
+      const TaskConstMeta(debugName: "log_set", argNames: ["state", "set_"]);
 
   @override
-  Future<Map<MuscleGroup, RecoveryZone>> crateApiRecoveryMap(
-      {required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 18, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_Map_muscle_group_recovery_zone_None,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<Map<MuscleGroup, RecoveryZone>> crateApiRecoveryMap({
+    required AppState state,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_Map_muscle_group_recovery_zone_None,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiRecoveryMapConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiRecoveryMapConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiRecoveryMapConstMeta => const TaskConstMeta(
-        debugName: "recovery_map",
-        argNames: ["state"],
-      );
+  TaskConstMeta get kCrateApiRecoveryMapConstMeta =>
+      const TaskConstMeta(debugName: "recovery_map", argNames: ["state"]);
 
   @override
-  Future<void> crateApiSaveSettings(
-      {required AppState state, required UserSettings settings}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_box_autoadd_user_settings(settings, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 19, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_unit,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<void> crateApiSaveSettings({
+    required AppState state,
+    required UserSettings settings,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_box_autoadd_user_settings(settings, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 21,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSaveSettingsConstMeta,
+        argValues: [state, settings],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiSaveSettingsConstMeta,
-      argValues: [state, settings],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiSaveSettingsConstMeta => const TaskConstMeta(
-        debugName: "save_settings",
-        argNames: ["state", "settings"],
-      );
+    debugName: "save_settings",
+    argNames: ["state", "settings"],
+  );
 
   @override
   Future<bool> crateApiShouldSuggestDeload({required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 20, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_bool,
-        decodeErrorData: sse_decode_bridge_error,
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiShouldSuggestDeloadConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiShouldSuggestDeloadConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiShouldSuggestDeloadConstMeta =>
@@ -703,52 +965,72 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<List<ExerciseDefinition>> crateApiSwapCandidates(
-      {required AppState state, required String exerciseId}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_String(exerciseId, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 21, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_list_exercise_definition,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<List<ExerciseDefinition>> crateApiSwapCandidates({
+    required AppState state,
+    required String exerciseId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(exerciseId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_exercise_definition,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSwapCandidatesConstMeta,
+        argValues: [state, exerciseId],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiSwapCandidatesConstMeta,
-      argValues: [state, exerciseId],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiSwapCandidatesConstMeta => const TaskConstMeta(
-        debugName: "swap_candidates",
-        argNames: ["state", "exerciseId"],
-      );
+    debugName: "swap_candidates",
+    argNames: ["state", "exerciseId"],
+  );
 
   @override
-  Future<TodayWorkout> crateApiTodaysRecommendation(
-      {required AppState state, required bool express}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_bool(express, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 22, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_today_workout,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<TodayWorkout> crateApiTodaysRecommendation({
+    required AppState state,
+    required bool express,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_bool(express, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 24,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_today_workout,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiTodaysRecommendationConstMeta,
+        argValues: [state, express],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiTodaysRecommendationConstMeta,
-      argValues: [state, express],
-      apiImpl: this,
-    ));
+    );
   }
 
   TaskConstMeta get kCrateApiTodaysRecommendationConstMeta =>
@@ -758,28 +1040,80 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<List<(double, int)>> crateApiWarmupSetsForFirstExercise(
-      {required AppState state,
-      required int exerciseOrder,
-      required double targetWeightLbs}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        sse_encode_u_32(exerciseOrder, serializer);
-        sse_encode_f_64(targetWeightLbs, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 23, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_list_record_f_64_u_16,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<void> crateApiUpdateSet({
+    required AppState state,
+    required String setId,
+    required double weightLbs,
+    required int reps,
+    required int rir,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(setId, serializer);
+          sse_encode_f_64(weightLbs, serializer);
+          sse_encode_u_32(reps, serializer);
+          sse_encode_u_8(rir, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 25,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiUpdateSetConstMeta,
+        argValues: [state, setId, weightLbs, reps, rir],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiWarmupSetsForFirstExerciseConstMeta,
-      argValues: [state, exerciseOrder, targetWeightLbs],
-      apiImpl: this,
-    ));
+    );
+  }
+
+  TaskConstMeta get kCrateApiUpdateSetConstMeta => const TaskConstMeta(
+    debugName: "update_set",
+    argNames: ["state", "setId", "weightLbs", "reps", "rir"],
+  );
+
+  @override
+  Future<List<(double, int)>> crateApiWarmupSetsForFirstExercise({
+    required AppState state,
+    required int exerciseOrder,
+    required double targetWeightLbs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_u_32(exerciseOrder, serializer);
+          sse_encode_f_64(targetWeightLbs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 26,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_record_f_64_u_16,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiWarmupSetsForFirstExerciseConstMeta,
+        argValues: [state, exerciseOrder, targetWeightLbs],
+        apiImpl: this,
+      ),
+    );
   }
 
   TaskConstMeta get kCrateApiWarmupSetsForFirstExerciseConstMeta =>
@@ -789,51 +1123,60 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<Map<MuscleGroup, double>> crateApiWeeklyMuscleSets(
-      {required AppState state}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-            state, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 24, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_Map_muscle_group_f_64_None,
-        decodeErrorData: sse_decode_bridge_error,
+  Future<Map<MuscleGroup, double>> crateApiWeeklyMuscleSets({
+    required AppState state,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_Map_muscle_group_f_64_None,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiWeeklyMuscleSetsConstMeta,
+        argValues: [state],
+        apiImpl: this,
       ),
-      constMeta: kCrateApiWeeklyMuscleSetsConstMeta,
-      argValues: [state],
-      apiImpl: this,
-    ));
+    );
   }
 
-  TaskConstMeta get kCrateApiWeeklyMuscleSetsConstMeta => const TaskConstMeta(
-        debugName: "weekly_muscle_sets",
-        argNames: ["state"],
-      );
+  TaskConstMeta get kCrateApiWeeklyMuscleSetsConstMeta =>
+      const TaskConstMeta(debugName: "weekly_muscle_sets", argNames: ["state"]);
 
   RustArcIncrementStrongCountFnType
-      get rust_arc_increment_strong_count_AppState => wire
-          .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState;
+  get rust_arc_increment_strong_count_AppState => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState;
 
   RustArcDecrementStrongCountFnType
-      get rust_arc_decrement_strong_count_AppState => wire
-          .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState;
+  get rust_arc_decrement_strong_count_AppState => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState;
 
   @protected
   AppState
-      dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          dynamic raw) {
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    dynamic raw,
+  ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return AppStateImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
   AppState
-      dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          dynamic raw) {
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    dynamic raw,
+  ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return AppStateImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
@@ -847,23 +1190,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   Map<MuscleGroup, double> dco_decode_Map_muscle_group_f_64_None(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return Map.fromEntries(dco_decode_list_record_muscle_group_f_64(raw)
-        .map((e) => MapEntry(e.$1, e.$2)));
+    return Map.fromEntries(
+      dco_decode_list_record_muscle_group_f_64(raw)
+          .map((e) => MapEntry(e.$1, e.$2)),
+    );
   }
 
   @protected
   Map<MuscleGroup, RecoveryZone> dco_decode_Map_muscle_group_recovery_zone_None(
-      dynamic raw) {
+    dynamic raw,
+  ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return Map.fromEntries(
-        dco_decode_list_record_muscle_group_recovery_zone(raw)
-            .map((e) => MapEntry(e.$1, e.$2)));
+      dco_decode_list_record_muscle_group_recovery_zone(raw)
+          .map((e) => MapEntry(e.$1, e.$2)),
+    );
   }
 
   @protected
   AppState
-      dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          dynamic raw) {
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    dynamic raw,
+  ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return AppStateImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
@@ -927,21 +1275,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     switch (raw[0]) {
       case 0:
-        return BridgeError_Db(
-          message: dco_decode_String(raw[1]),
-        );
+        return BridgeError_Db(message: dco_decode_String(raw[1]));
       case 1:
-        return BridgeError_Portability(
-          message: dco_decode_String(raw[1]),
-        );
+        return BridgeError_Portability(message: dco_decode_String(raw[1]));
       case 2:
-        return BridgeError_LockPoisoned(
-          message: dco_decode_String(raw[1]),
-        );
+        return BridgeError_LockPoisoned(message: dco_decode_String(raw[1]));
       case 3:
-        return BridgeError_InvalidInput(
-          message: dco_decode_String(raw[1]),
-        );
+        return BridgeError_InvalidInput(message: dco_decode_String(raw[1]));
       default:
         throw Exception("unreachable");
     }
@@ -1051,7 +1391,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<(MuscleGroup, double)> dco_decode_list_record_muscle_group_f_64(
-      dynamic raw) {
+    dynamic raw,
+  ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>)
         .map(dco_decode_record_muscle_group_f_64)
@@ -1060,7 +1401,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<(MuscleGroup, RecoveryZone)>
-      dco_decode_list_record_muscle_group_recovery_zone(dynamic raw) {
+  dco_decode_list_record_muscle_group_recovery_zone(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>)
         .map(dco_decode_record_muscle_group_recovery_zone)
@@ -1183,10 +1524,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (arr.length != 2) {
       throw Exception('Expected 2 elements, got ${arr.length}');
     }
-    return (
-      dco_decode_f_64(arr[0]),
-      dco_decode_u_16(arr[1]),
-    );
+    return (dco_decode_f_64(arr[0]), dco_decode_u_16(arr[1]));
   }
 
   @protected
@@ -1196,24 +1534,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (arr.length != 2) {
       throw Exception('Expected 2 elements, got ${arr.length}');
     }
-    return (
-      dco_decode_muscle_group(arr[0]),
-      dco_decode_f_64(arr[1]),
-    );
+    return (dco_decode_muscle_group(arr[0]), dco_decode_f_64(arr[1]));
   }
 
   @protected
   (MuscleGroup, RecoveryZone) dco_decode_record_muscle_group_recovery_zone(
-      dynamic raw) {
+    dynamic raw,
+  ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
     if (arr.length != 2) {
       throw Exception('Expected 2 elements, got ${arr.length}');
     }
-    return (
-      dco_decode_muscle_group(arr[0]),
-      dco_decode_recovery_zone(arr[1]),
-    );
+    return (dco_decode_muscle_group(arr[0]), dco_decode_recovery_zone(arr[1]));
   }
 
   @protected
@@ -1362,20 +1695,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   AppState
-      sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          SseDeserializer deserializer) {
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return AppStateImpl.frbInternalSseDecode(
-        sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
   }
 
   @protected
   AppState
-      sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          SseDeserializer deserializer) {
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return AppStateImpl.frbInternalSseDecode(
-        sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
   }
 
   @protected
@@ -1387,7 +1726,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   Map<MuscleGroup, double> sse_decode_Map_muscle_group_f_64_None(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_record_muscle_group_f_64(deserializer);
     return Map.fromEntries(inner.map((e) => MapEntry(e.$1, e.$2)));
@@ -1395,7 +1735,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   Map<MuscleGroup, RecoveryZone> sse_decode_Map_muscle_group_recovery_zone_None(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_record_muscle_group_recovery_zone(deserializer);
     return Map.fromEntries(inner.map((e) => MapEntry(e.$1, e.$2)));
@@ -1403,11 +1744,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   AppState
-      sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          SseDeserializer deserializer) {
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return AppStateImpl.frbInternalSseDecode(
-        sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
   }
 
   @protected
@@ -1456,14 +1800,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   UserSettings sse_decode_box_autoadd_user_settings(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_user_settings(deserializer));
   }
 
   @protected
   WorkoutSession sse_decode_box_autoadd_workout_session(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_workout_session(deserializer));
   }
@@ -1500,7 +1846,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   ExerciseDefinition sse_decode_exercise_definition(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
     var var_name = sse_decode_String(deserializer);
@@ -1517,20 +1864,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_swapGroupId = sse_decode_String(deserializer);
     var var_svgPoseKey = sse_decode_String(deserializer);
     return ExerciseDefinition(
-        id: var_id,
-        name: var_name,
-        usesPowerbells: var_usesPowerbells,
-        isCompound: var_isCompound,
-        benchAngle: var_benchAngle,
-        dipBarHeight: var_dipBarHeight,
-        kneeLoad: var_kneeLoad,
-        loadType: var_loadType,
-        primaryMuscles: var_primaryMuscles,
-        secondaryMuscles: var_secondaryMuscles,
-        tempo: var_tempo,
-        formCues: var_formCues,
-        swapGroupId: var_swapGroupId,
-        svgPoseKey: var_svgPoseKey);
+      id: var_id,
+      name: var_name,
+      usesPowerbells: var_usesPowerbells,
+      isCompound: var_isCompound,
+      benchAngle: var_benchAngle,
+      dipBarHeight: var_dipBarHeight,
+      kneeLoad: var_kneeLoad,
+      loadType: var_loadType,
+      primaryMuscles: var_primaryMuscles,
+      secondaryMuscles: var_secondaryMuscles,
+      tempo: var_tempo,
+      formCues: var_formCues,
+      swapGroupId: var_swapGroupId,
+      svgPoseKey: var_svgPoseKey,
+    );
   }
 
   @protected
@@ -1572,7 +1920,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<ExerciseDefinition> sse_decode_list_exercise_definition(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1609,7 +1958,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<PlannedExercise> sse_decode_list_planned_exercise(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1636,7 +1986,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<(double, int)> sse_decode_list_record_f_64_u_16(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1649,7 +2000,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<(MuscleGroup, double)> sse_decode_list_record_muscle_group_f_64(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1662,8 +2014,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<(MuscleGroup, RecoveryZone)>
-      sse_decode_list_record_muscle_group_recovery_zone(
-          SseDeserializer deserializer) {
+  sse_decode_list_record_muscle_group_recovery_zone(
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1676,7 +2029,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<TodayExerciseEntry> sse_decode_list_today_exercise_entry(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1689,7 +2043,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<WorkoutSession> sse_decode_list_workout_session(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1702,7 +2057,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   List<WorkoutTemplate> sse_decode_list_workout_template(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var len_ = sse_decode_i_32(deserializer);
@@ -1735,17 +2091,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_isWarmup = sse_decode_bool(deserializer);
     var var_completedAt = sse_decode_Chrono_Utc(deserializer);
     return LoggedSet(
-        id: var_id,
-        sessionId: var_sessionId,
-        exerciseId: var_exerciseId,
-        swappedFromId: var_swappedFromId,
-        exerciseOrder: var_exerciseOrder,
-        setNumber: var_setNumber,
-        weightLbs: var_weightLbs,
-        reps: var_reps,
-        rir: var_rir,
-        isWarmup: var_isWarmup,
-        completedAt: var_completedAt);
+      id: var_id,
+      sessionId: var_sessionId,
+      exerciseId: var_exerciseId,
+      swappedFromId: var_swappedFromId,
+      exerciseOrder: var_exerciseOrder,
+      setNumber: var_setNumber,
+      weightLbs: var_weightLbs,
+      reps: var_reps,
+      rir: var_rir,
+      isWarmup: var_isWarmup,
+      completedAt: var_completedAt,
+    );
   }
 
   @protected
@@ -1757,7 +2114,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   NextTargetRecommendation sse_decode_next_target_recommendation(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_suggestedWeightLbs = sse_decode_f_64(deserializer);
     var var_suggestedReps = sse_decode_u_16(deserializer);
@@ -1766,12 +2124,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_rationale = sse_decode_String(deserializer);
     var var_warmupSets = sse_decode_list_record_f_64_u_16(deserializer);
     return NextTargetRecommendation(
-        suggestedWeightLbs: var_suggestedWeightLbs,
-        suggestedReps: var_suggestedReps,
-        suggestedSets: var_suggestedSets,
-        badge: var_badge,
-        rationale: var_rationale,
-        warmupSets: var_warmupSets);
+      suggestedWeightLbs: var_suggestedWeightLbs,
+      suggestedReps: var_suggestedReps,
+      suggestedSets: var_suggestedSets,
+      badge: var_badge,
+      rationale: var_rationale,
+      warmupSets: var_warmupSets,
+    );
   }
 
   @protected
@@ -1787,7 +2146,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   DateTime? sse_decode_opt_box_autoadd_Chrono_Utc(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     if (sse_decode_bool(deserializer)) {
@@ -1831,14 +2191,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_restSeconds = sse_decode_u_16(deserializer);
     var var_isOptional = sse_decode_bool(deserializer);
     return PlannedExercise(
-        exerciseId: var_exerciseId,
-        targetSets: var_targetSets,
-        expressSets: var_expressSets,
-        repMin: var_repMin,
-        repMax: var_repMax,
-        targetRir: var_targetRir,
-        restSeconds: var_restSeconds,
-        isOptional: var_isOptional);
+      exerciseId: var_exerciseId,
+      targetSets: var_targetSets,
+      expressSets: var_expressSets,
+      repMin: var_repMin,
+      repMax: var_repMax,
+      targetRir: var_targetRir,
+      restSeconds: var_restSeconds,
+      isOptional: var_isOptional,
+    );
   }
 
   @protected
@@ -1851,7 +2212,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   (MuscleGroup, double) sse_decode_record_muscle_group_f_64(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_field0 = sse_decode_muscle_group(deserializer);
     var var_field1 = sse_decode_f_64(deserializer);
@@ -1860,7 +2222,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   (MuscleGroup, RecoveryZone) sse_decode_record_muscle_group_recovery_zone(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_field0 = sse_decode_muscle_group(deserializer);
     var var_field1 = sse_decode_recovery_zone(deserializer);
@@ -1891,18 +2254,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   TodayExerciseEntry sse_decode_today_exercise_entry(
-      SseDeserializer deserializer) {
+    SseDeserializer deserializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_exerciseOrder = sse_decode_u_32(deserializer);
     var var_planned = sse_decode_planned_exercise(deserializer);
     var var_exercise = sse_decode_exercise_definition(deserializer);
-    var var_recommendation =
-        sse_decode_next_target_recommendation(deserializer);
+    var var_recommendation = sse_decode_next_target_recommendation(
+      deserializer,
+    );
     return TodayExerciseEntry(
-        exerciseOrder: var_exerciseOrder,
-        planned: var_planned,
-        exercise: var_exercise,
-        recommendation: var_recommendation);
+      exerciseOrder: var_exerciseOrder,
+      planned: var_planned,
+      exercise: var_exercise,
+      recommendation: var_recommendation,
+    );
   }
 
   @protected
@@ -1913,10 +2279,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_isDeloadSuggested = sse_decode_bool(deserializer);
     var var_entries = sse_decode_list_today_exercise_entry(deserializer);
     return TodayWorkout(
-        template: var_template,
-        isExpress: var_isExpress,
-        isDeloadSuggested: var_isDeloadSuggested,
-        entries: var_entries);
+      template: var_template,
+      isExpress: var_isExpress,
+      isDeloadSuggested: var_isDeloadSuggested,
+      entries: var_entries,
+    );
   }
 
   @protected
@@ -1957,17 +2324,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_restIsolationSec = sse_decode_u_16(deserializer);
     var var_dialIncrementsLbs = sse_decode_list_prim_f_64_strict(deserializer);
     return UserSettings(
-        unit: var_unit,
-        bodyweightLbs: var_bodyweightLbs,
-        splitMode: var_splitMode,
-        expressModeDefault: var_expressModeDefault,
-        includeOptionalCalves: var_includeOptionalCalves,
-        deloadFrequencyWeeks: var_deloadFrequencyWeeks,
-        hapticsEnabled: var_hapticsEnabled,
-        soundEnabled: var_soundEnabled,
-        restCompoundSec: var_restCompoundSec,
-        restIsolationSec: var_restIsolationSec,
-        dialIncrementsLbs: var_dialIncrementsLbs);
+      unit: var_unit,
+      bodyweightLbs: var_bodyweightLbs,
+      splitMode: var_splitMode,
+      expressModeDefault: var_expressModeDefault,
+      includeOptionalCalves: var_includeOptionalCalves,
+      deloadFrequencyWeeks: var_deloadFrequencyWeeks,
+      hapticsEnabled: var_hapticsEnabled,
+      soundEnabled: var_soundEnabled,
+      restCompoundSec: var_restCompoundSec,
+      restIsolationSec: var_restIsolationSec,
+      dialIncrementsLbs: var_dialIncrementsLbs,
+    );
   }
 
   @protected
@@ -1997,16 +2365,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_perceivedFatigue = sse_decode_opt_box_autoadd_u_8(deserializer);
     var var_notes = sse_decode_opt_String(deserializer);
     return WorkoutSession(
-        id: var_id,
-        templateId: var_templateId,
-        startedAt: var_startedAt,
-        endedAt: var_endedAt,
-        weekNumber: var_weekNumber,
-        isDeload: var_isDeload,
-        isExpress: var_isExpress,
-        totalVolumeLbs: var_totalVolumeLbs,
-        perceivedFatigue: var_perceivedFatigue,
-        notes: var_notes);
+      id: var_id,
+      templateId: var_templateId,
+      startedAt: var_startedAt,
+      endedAt: var_endedAt,
+      weekNumber: var_weekNumber,
+      isDeload: var_isDeload,
+      isExpress: var_isExpress,
+      totalVolumeLbs: var_totalVolumeLbs,
+      perceivedFatigue: var_perceivedFatigue,
+      notes: var_notes,
+    );
   }
 
   @protected
@@ -2018,61 +2387,84 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_title = sse_decode_String(deserializer);
     var var_planned = sse_decode_list_planned_exercise(deserializer);
     return WorkoutTemplate(
-        id: var_id,
-        splitMode: var_splitMode,
-        dayOrder: var_dayOrder,
-        title: var_title,
-        planned: var_planned);
+      id: var_id,
+      splitMode: var_splitMode,
+      dayOrder: var_dayOrder,
+      title: var_title,
+      planned: var_planned,
+    );
   }
 
   @protected
   void
-      sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          AppState self, SseSerializer serializer) {
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    AppState self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
-        (self as AppStateImpl).frbInternalSseEncode(move: true), serializer);
+      (self as AppStateImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
   }
 
   @protected
   void
-      sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          AppState self, SseSerializer serializer) {
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    AppState self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
-        (self as AppStateImpl).frbInternalSseEncode(move: false), serializer);
+      (self as AppStateImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
   }
 
   @protected
   void sse_encode_Chrono_Utc(DateTime self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_64(
-        PlatformInt64Util.from(self.microsecondsSinceEpoch), serializer);
+      PlatformInt64Util.from(self.microsecondsSinceEpoch),
+      serializer,
+    );
   }
 
   @protected
   void sse_encode_Map_muscle_group_f_64_None(
-      Map<MuscleGroup, double> self, SseSerializer serializer) {
+    Map<MuscleGroup, double> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_record_muscle_group_f_64(
-        self.entries.map((e) => (e.key, e.value)).toList(), serializer);
+      self.entries.map((e) => (e.key, e.value)).toList(),
+      serializer,
+    );
   }
 
   @protected
   void sse_encode_Map_muscle_group_recovery_zone_None(
-      Map<MuscleGroup, RecoveryZone> self, SseSerializer serializer) {
+    Map<MuscleGroup, RecoveryZone> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_record_muscle_group_recovery_zone(
-        self.entries.map((e) => (e.key, e.value)).toList(), serializer);
+      self.entries.map((e) => (e.key, e.value)).toList(),
+      serializer,
+    );
   }
 
   @protected
   void
-      sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
-          AppState self, SseSerializer serializer) {
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+    AppState self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
-        (self as AppStateImpl).frbInternalSseEncode(move: null), serializer);
+      (self as AppStateImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
   }
 
   @protected
@@ -2095,7 +2487,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_box_autoadd_Chrono_Utc(
-      DateTime self, SseSerializer serializer) {
+    DateTime self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_Chrono_Utc(self, serializer);
   }
@@ -2108,7 +2502,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_box_autoadd_logged_set(
-      LoggedSet self, SseSerializer serializer) {
+    LoggedSet self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_logged_set(self, serializer);
   }
@@ -2121,14 +2517,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_box_autoadd_user_settings(
-      UserSettings self, SseSerializer serializer) {
+    UserSettings self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_user_settings(self, serializer);
   }
 
   @protected
   void sse_encode_box_autoadd_workout_session(
-      WorkoutSession self, SseSerializer serializer) {
+    WorkoutSession self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_workout_session(self, serializer);
   }
@@ -2160,7 +2560,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_exercise_definition(
-      ExerciseDefinition self, SseSerializer serializer) {
+    ExerciseDefinition self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.name, serializer);
@@ -2213,7 +2615,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_exercise_definition(
-      List<ExerciseDefinition> self, SseSerializer serializer) {
+    List<ExerciseDefinition> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2223,7 +2627,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_logged_set(
-      List<LoggedSet> self, SseSerializer serializer) {
+    List<LoggedSet> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2233,7 +2639,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_muscle_group(
-      List<MuscleGroup> self, SseSerializer serializer) {
+    List<MuscleGroup> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2243,7 +2651,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_planned_exercise(
-      List<PlannedExercise> self, SseSerializer serializer) {
+    List<PlannedExercise> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2253,7 +2663,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_prim_f_64_strict(
-      Float64List self, SseSerializer serializer) {
+    Float64List self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putFloat64List(self);
@@ -2261,7 +2673,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_prim_u_8_strict(
-      Uint8List self, SseSerializer serializer) {
+    Uint8List self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putUint8List(self);
@@ -2269,7 +2683,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_record_f_64_u_16(
-      List<(double, int)> self, SseSerializer serializer) {
+    List<(double, int)> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2279,7 +2695,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_record_muscle_group_f_64(
-      List<(MuscleGroup, double)> self, SseSerializer serializer) {
+    List<(MuscleGroup, double)> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2289,7 +2707,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_record_muscle_group_recovery_zone(
-      List<(MuscleGroup, RecoveryZone)> self, SseSerializer serializer) {
+    List<(MuscleGroup, RecoveryZone)> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2299,7 +2719,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_today_exercise_entry(
-      List<TodayExerciseEntry> self, SseSerializer serializer) {
+    List<TodayExerciseEntry> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2309,7 +2731,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_workout_session(
-      List<WorkoutSession> self, SseSerializer serializer) {
+    List<WorkoutSession> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2319,7 +2743,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_list_workout_template(
-      List<WorkoutTemplate> self, SseSerializer serializer) {
+    List<WorkoutTemplate> self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
@@ -2357,7 +2783,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_next_target_recommendation(
-      NextTargetRecommendation self, SseSerializer serializer) {
+    NextTargetRecommendation self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_64(self.suggestedWeightLbs, serializer);
     sse_encode_u_16(self.suggestedReps, serializer);
@@ -2379,7 +2807,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_opt_box_autoadd_Chrono_Utc(
-      DateTime? self, SseSerializer serializer) {
+    DateTime? self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     sse_encode_bool(self != null, serializer);
@@ -2410,7 +2840,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_planned_exercise(
-      PlannedExercise self, SseSerializer serializer) {
+    PlannedExercise self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.exerciseId, serializer);
     sse_encode_u_8(self.targetSets, serializer);
@@ -2424,7 +2856,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_record_f_64_u_16(
-      (double, int) self, SseSerializer serializer) {
+    (double, int) self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_64(self.$1, serializer);
     sse_encode_u_16(self.$2, serializer);
@@ -2432,7 +2866,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_record_muscle_group_f_64(
-      (MuscleGroup, double) self, SseSerializer serializer) {
+    (MuscleGroup, double) self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_muscle_group(self.$1, serializer);
     sse_encode_f_64(self.$2, serializer);
@@ -2440,7 +2876,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_record_muscle_group_recovery_zone(
-      (MuscleGroup, RecoveryZone) self, SseSerializer serializer) {
+    (MuscleGroup, RecoveryZone) self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_muscle_group(self.$1, serializer);
     sse_encode_recovery_zone(self.$2, serializer);
@@ -2467,7 +2905,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_today_exercise_entry(
-      TodayExerciseEntry self, SseSerializer serializer) {
+    TodayExerciseEntry self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.exerciseOrder, serializer);
     sse_encode_planned_exercise(self.planned, serializer);
@@ -2537,7 +2977,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_workout_session(
-      WorkoutSession self, SseSerializer serializer) {
+    WorkoutSession self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.templateId, serializer);
@@ -2553,7 +2995,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_workout_template(
-      WorkoutTemplate self, SseSerializer serializer) {
+    WorkoutTemplate self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_split_mode(self.splitMode, serializer);
@@ -2567,11 +3011,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 class AppStateImpl extends RustOpaque implements AppState {
   // Not to be used by end users
   AppStateImpl.frbInternalDcoDecode(List<dynamic> wire)
-      : super.frbInternalDcoDecode(wire, _kStaticData);
+    : super.frbInternalDcoDecode(wire, _kStaticData);
 
   // Not to be used by end users
   AppStateImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
-      : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
 
   static final _kStaticData = RustArcStaticData(
     rustArcIncrementStrongCount:

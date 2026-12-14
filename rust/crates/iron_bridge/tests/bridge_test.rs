@@ -1,9 +1,10 @@
 use chrono::{DateTime, Utc};
 use iron_bridge::api::{
-    best_1rm_for_exercise, create_session, export_backup, export_csv, finish_session, get_settings,
-    import_backup, init_db, list_exercises, list_sessions, list_templates, load_session, log_set,
-    recovery_map, save_settings, should_suggest_deload, swap_candidates, todays_recommendation,
-    warmup_sets_for_first_exercise, weekly_muscle_sets, AppState,
+    best_1rm_for_exercise, create_session, delete_session, delete_set, export_backup, export_csv,
+    finish_session, get_settings, import_backup, init_db, list_exercises, list_sessions,
+    list_templates, load_session, log_set, recovery_map, save_settings, should_suggest_deload,
+    swap_candidates, todays_recommendation, update_set, warmup_sets_for_first_exercise,
+    weekly_muscle_sets, AppState,
 };
 use iron_core::models::{
     LoggedSet, MuscleGroup, RecoveryZone, SplitMode, UserSettings, WeightUnit, WorkoutSession,
@@ -202,6 +203,77 @@ fn test_bridge_create_log_finish_computes_tonnage() {
     assert_eq!(detail.session, finished);
     assert_eq!(detail.sets.len(), 4);
     assert_eq!(list_sessions(&state).unwrap().len(), 1);
+}
+
+#[test]
+fn test_bridge_update_delete_set_and_delete_session() {
+    let state = AppState::open_in_memory().unwrap();
+    create_session(
+        &state,
+        session("s-mut", "push_a", "2026-12-10T10:00:00Z", 1),
+    )
+    .unwrap();
+    for n in 1..=3u32 {
+        log_set(
+            &state,
+            logged_set(
+                &format!("m{n}"),
+                "s-mut",
+                "flat_db_press",
+                1,
+                n,
+                20.0,
+                10,
+                1,
+                false,
+                ts("2026-12-10T10:10:00Z"),
+            ),
+        )
+        .unwrap();
+    }
+
+    // Edit: weight/reps/rir change, everything else stays.
+    update_set(&state, "m2".to_string(), 22.5, 8, 2).unwrap();
+    let detail = load_session(&state, "s-mut".to_string()).unwrap();
+    assert_eq!(detail.sets.len(), 3);
+    let edited = &detail.sets[1];
+    assert_eq!(edited.weight_lbs, 22.5);
+    assert_eq!(edited.reps, 8);
+    assert_eq!(edited.rir, 2);
+    assert_eq!(edited.exercise_id, "flat_db_press");
+    assert_eq!(edited.set_number, 2);
+    assert!(!edited.is_warmup);
+
+    // Invalid weight surfaces as a Db BridgeError with a message.
+    let err = update_set(&state, "m2".to_string(), -1.0, 8, 2).unwrap_err();
+    match &err {
+        iron_bridge::api::BridgeError::Db { message, .. } => {
+            assert!(message.contains("weight_lbs"), "got: {message}");
+        }
+        other => panic!("expected BridgeError::Db, got {other:?}"),
+    }
+    // Unknown set id errors too.
+    assert!(update_set(&state, "no-such-set".to_string(), 10.0, 8, 2).is_err());
+    assert!(delete_set(&state, "no-such-set".to_string()).is_err());
+
+    // Delete one set; survivors keep their stored set numbers.
+    delete_set(&state, "m2".to_string()).unwrap();
+    let detail = load_session(&state, "s-mut".to_string()).unwrap();
+    assert_eq!(
+        detail
+            .sets
+            .iter()
+            .map(|s| s.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["m1", "m3"]
+    );
+    assert_eq!(detail.sets[1].set_number, 3);
+
+    // Delete the session: sets cascade away with it.
+    delete_session(&state, "s-mut".to_string()).unwrap();
+    assert!(load_session(&state, "s-mut".to_string()).is_err());
+    assert!(list_sessions(&state).unwrap().is_empty());
+    assert!(delete_session(&state, "s-mut".to_string()).is_err());
 }
 
 #[test]
