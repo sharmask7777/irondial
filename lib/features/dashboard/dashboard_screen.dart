@@ -1,8 +1,8 @@
 // Flutter 3.50 replaces package:flutter/material.dart with
 // material_ui (same widget library, new package); see pubspec.yaml.
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;

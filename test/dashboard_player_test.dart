@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart'
-    show IconButton, OutlinedButton, PopupMenuButton;
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/app/router.dart';
 import 'package:irondial/main.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
+import 'package:material_ui/material_ui.dart'
+    show IconButton, OutlinedButton, PopupMenuButton;
 
 import 'fake_irondial_repository.dart';
 

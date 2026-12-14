@@ -1,7 +1,7 @@
 // Flutter 3.50 replaces package:flutter/material.dart with
 // material_ui (same widget library, new package); see pubspec.yaml.
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/router.dart';

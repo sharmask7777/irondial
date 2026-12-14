@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/core/weight_format.dart';
 import 'package:irondial/main.dart';
 import 'package:irondial/providers/repository.dart';
@@ -393,7 +393,7 @@ void main() {
   testWidgets('failed import shows BridgeError message', (tester) async {
     FilePicker.platform = _FakeFilePicker(_jsonResult('not-a-backup'));
     final fake = FakeIronDialRepository()
-      ..importErrorToThrow = rust.BridgeError.db(
+      ..importErrorToThrow = const rust.BridgeError.db(
         message: 'bad backup: schema v99',
       );
     await tester.pumpWidget(_testApp(fake));

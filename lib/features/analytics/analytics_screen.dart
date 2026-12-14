@@ -3,8 +3,8 @@
 import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
