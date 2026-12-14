@@ -14,21 +14,46 @@ part 'api.freezed.dart';
 
 /// Open (creating + seeding if needed) the database at `path` and
 /// return the owning handle. This is the Dart entry point.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<AppState> initDb({required String path}) =>
     RustLib.instance.api.crateApiInitDb(path: path);
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<UserSettings> getSettings({required AppState state}) =>
     RustLib.instance.api.crateApiGetSettings(state: state);
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<void> saveSettings({
   required AppState state,
   required UserSettings settings,
 }) =>
     RustLib.instance.api.crateApiSaveSettings(state: state, settings: settings);
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<List<ExerciseDefinition>> listExercises({required AppState state}) =>
     RustLib.instance.api.crateApiListExercises(state: state);
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<ExerciseDefinition> getExercise({
   required AppState state,
   required String exerciseId,
@@ -37,9 +62,19 @@ Future<ExerciseDefinition> getExercise({
   exerciseId: exerciseId,
 );
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<List<WorkoutTemplate>> listTemplates({required AppState state}) =>
     RustLib.instance.api.crateApiListTemplates(state: state);
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<WorkoutTemplate> getTemplate({
   required AppState state,
   required String templateId,
@@ -55,6 +90,11 @@ Future<WorkoutTemplate> getTemplate({
 /// the progression engine (see module docs); see also the
 /// next-template, optional-exercise, deload, history, and warm-up
 /// rules.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<TodayWorkout> todaysRecommendation({
   required AppState state,
   required bool express,
@@ -65,12 +105,22 @@ Future<TodayWorkout> todaysRecommendation({
   forceDeload: forceDeload,
 );
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<void> createSession({
   required AppState state,
   required WorkoutSession session,
 }) =>
     RustLib.instance.api.crateApiCreateSession(state: state, session: session);
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<void> logSet({required AppState state, required LoggedSet set_}) =>
     RustLib.instance.api.crateApiLogSet(state: state, set_: set_);
 
@@ -78,6 +128,11 @@ Future<void> logSet({required AppState state, required LoggedSet set_}) =>
 /// Exercise, warmup flag, and set number are immutable (enforced in
 /// core). Core validation errors (non-finite/negative weight,
 /// unknown set id) surface as [`BridgeError::Db`] with the message.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<void> updateSet({
   required AppState state,
   required String setId,
@@ -94,12 +149,22 @@ Future<void> updateSet({
 
 /// Delete one logged set (SPEC §6.2 "1-tap delete"). Surviving sets
 /// keep their stored `set_number` values (no renumbering in the DB).
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<void> deleteSet({required AppState state, required String setId}) =>
     RustLib.instance.api.crateApiDeleteSet(state: state, setId: setId);
 
 /// Delete a session together with all of its logged sets (FK
 /// cascade). Used by the player's Discard action for a just-created
 /// session.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<void> deleteSession({
   required AppState state,
   required String sessionId,
@@ -111,6 +176,11 @@ Future<void> deleteSession({
 /// Finish a session, computing `total_volume_lbs` in the bridge via
 /// core `session_tonnage` over the full catalog (warm-ups excluded
 /// internally). Returns the finished session row.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<WorkoutSession> finishSession({
   required AppState state,
   required String sessionId,
@@ -125,9 +195,19 @@ Future<WorkoutSession> finishSession({
   notes: notes,
 );
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<List<WorkoutSession>> listSessions({required AppState state}) =>
     RustLib.instance.api.crateApiListSessions(state: state);
 
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<SessionDetail> loadSession({
   required AppState state,
   required String sessionId,
@@ -138,11 +218,21 @@ Future<SessionDetail> loadSession({
 
 /// Muscle recovery zones (always one entry per `MuscleGroup`),
 /// computed with the full catalog at `now = Utc::now()`.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<Map<MuscleGroup, RecoveryZone>> recoveryMap({required AppState state}) =>
     RustLib.instance.api.crateApiRecoveryMap(state: state);
 
 /// Weighted sets per muscle over the rolling 7 days ending now
 /// (always one entry per `MuscleGroup`), full catalog.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<Map<MuscleGroup, double>> weeklyMuscleSets({required AppState state}) =>
     RustLib.instance.api.crateApiWeeklyMuscleSets(state: state);
 
@@ -150,6 +240,11 @@ Future<Map<MuscleGroup, double>> weeklyMuscleSets({required AppState state}) =>
 /// history. Passes the full catalog to core and pre-filters sets to
 /// the exercise; core skips warmup/isometric sets. `None` when no
 /// qualifying working set exists.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<double?> best1RmForExercise({
   required AppState state,
   required String exerciseId,
@@ -160,10 +255,20 @@ Future<double?> best1RmForExercise({
 
 /// Deload auto-trigger flag (week multiple or two stalled high-fatigue
 /// sessions), delegating to core `should_suggest_deload`.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<bool> shouldSuggestDeload({required AppState state}) =>
     RustLib.instance.api.crateApiShouldSuggestDeload(state: state);
 
 /// Full versioned JSON backup of the database as a string.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<String> exportBackup({required AppState state}) =>
     RustLib.instance.api.crateApiExportBackup(state: state);
 
@@ -175,17 +280,32 @@ Future<String> exportBackup({required AppState state}) =>
 /// confirm with the user before calling this — there is no undo.
 /// Validation failures leave the database unchanged (core guarantees
 /// atomicity).
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<void> importBackup({required AppState state, required String json}) =>
     RustLib.instance.api.crateApiImportBackup(state: state, json: json);
 
 /// Flat CSV set log (header + one row per logged set, warmups
 /// included) as a string.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<String> exportCsv({required AppState state}) =>
     RustLib.instance.api.crateApiExportCsv(state: state);
 
 /// Exercises the user may swap in for `exercise_id`: same
 /// `swap_group_id` in the catalog, excluding the exercise itself.
 /// Errors if the source exercise is not in the catalog.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<List<ExerciseDefinition>> swapCandidates({
   required AppState state,
   required String exerciseId,
@@ -198,6 +318,11 @@ Future<List<ExerciseDefinition>> swapCandidates({
 /// `warmup_sets_for` when `exercise_order == 1`, empty otherwise.
 /// Uses the settings' dial increments. This is the standalone form
 /// of the gating [`todays_recommendation`] applies per entry.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
 Future<List<(double, int)>> warmupSetsForFirstExercise({
   required AppState state,
   required int exerciseOrder,
@@ -213,11 +338,21 @@ abstract class AppState implements RustOpaqueInterface {
   /// Open (creating + seeding if needed) the database at `path`.
   /// Takes a `String` (not a generic `Path`) so FRB codegen can
   /// generate this method for Dart as well as [`init_db`].
+  ///
+  /// # Errors
+  ///
+  /// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+  /// lock, or the underlying `iron_core` operation failed).
   static Future<AppState> open({required String path}) =>
       RustLib.instance.api.crateApiAppStateOpen(path: path);
 
   /// Open a migrated + seeded in-memory database. For tests and
   /// previews; the Dart app uses the file-backed [`init_db`].
+  ///
+  /// # Errors
+  ///
+  /// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+  /// lock, or the underlying `iron_core` operation failed).
   static Future<AppState> openInMemory() =>
       RustLib.instance.api.crateApiAppStateOpenInMemory();
 }
