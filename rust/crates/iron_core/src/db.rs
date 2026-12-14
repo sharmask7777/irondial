@@ -20,6 +20,10 @@ pub enum IronDbError {
     TemplateNotFound { id: String },
     #[error("exercise not found: {id}")]
     ExerciseNotFound { id: String },
+    #[error("logged set not found: {id}")]
+    SetNotFound { id: String },
+    #[error("invalid input: {0}")]
+    InvalidInput(String),
     #[error("corrupt data in database: {0}")]
     CorruptData(String),
 }
@@ -298,6 +302,67 @@ impl IronDb {
                 notes,
                 session_id,
             ],
+        )?;
+        if changed == 0 {
+            return Err(IronDbError::SessionNotFound {
+                id: session_id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Edit one logged set's `weight_lbs`/`reps`/`rir` (SPEC §6.2
+    /// "1-tap edit" on the player). `weight_lbs` must be finite and
+    /// non-negative (`reps` is unsigned by type). Everything else —
+    /// exercise id, `is_warmup`, set number, order, timestamps — is
+    /// immutable through this API: the UPDATE touches only the three
+    /// editable columns. Errors on unknown set ids.
+    pub fn update_set(
+        &self,
+        set_id: &str,
+        weight_lbs: f64,
+        reps: u32,
+        rir: u8,
+    ) -> IronDbResult<()> {
+        if !weight_lbs.is_finite() || weight_lbs < 0.0 {
+            return Err(IronDbError::InvalidInput(format!(
+                "weight_lbs must be finite and >= 0, got {weight_lbs}"
+            )));
+        }
+        let changed = self.conn.execute(
+            "UPDATE logged_sets SET weight_lbs = ?1, reps = ?2, rir = ?3 \
+             WHERE id = ?4",
+            params![weight_lbs, i64::from(reps), i64::from(rir), set_id],
+        )?;
+        if changed == 0 {
+            return Err(IronDbError::SetNotFound {
+                id: set_id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Delete one logged set by id. Errors on unknown set ids.
+    /// `set_number` values of surviving sets are not renumbered.
+    pub fn delete_set(&self, set_id: &str) -> IronDbResult<()> {
+        let changed = self
+            .conn
+            .execute("DELETE FROM logged_sets WHERE id = ?1", params![set_id])?;
+        if changed == 0 {
+            return Err(IronDbError::SetNotFound {
+                id: set_id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Delete a session and (via `ON DELETE CASCADE`, with
+    /// `PRAGMA foreign_keys = ON` set at open) all of its logged sets.
+    /// Errors on unknown session ids.
+    pub fn delete_session(&self, session_id: &str) -> IronDbResult<()> {
+        let changed = self.conn.execute(
+            "DELETE FROM workout_sessions WHERE id = ?1",
+            params![session_id],
         )?;
         if changed == 0 {
             return Err(IronDbError::SessionNotFound {

@@ -310,6 +310,116 @@ fn test_crud_session_roundtrip() {
 }
 
 #[test]
+fn test_update_set_roundtrip_keeps_exercise_and_warmup() {
+    let path = temp_db_path("update-set");
+    let db = IronDb::open(&path).unwrap();
+    db.create_session(&sample_session()).unwrap();
+    for set in sample_sets() {
+        db.log_set(&set).unwrap();
+    }
+
+    // Edit a working set: only weight/reps/rir change; exercise,
+    // warmup flag and set_number stay immutable.
+    db.update_set("set-2", 30.0, 12, 0).unwrap();
+    // Warmup sets are editable too, but remain warmups.
+    db.update_set("set-1", 12.5, 8, 3).unwrap();
+
+    let loaded = db.list_sets("session-test-1").unwrap();
+    assert_eq!(loaded.len(), 3);
+    let edited = &loaded[1];
+    assert_eq!(edited.weight_lbs, 30.0);
+    assert_eq!(edited.reps, 12);
+    assert_eq!(edited.rir, 0);
+    assert_eq!(edited.exercise_id, "floor_press_db");
+    assert_eq!(edited.swapped_from_id.as_deref(), Some("flat_db_press"));
+    assert_eq!(edited.set_number, 2);
+    assert!(!edited.is_warmup);
+    let warmup = &loaded[0];
+    assert_eq!(warmup.weight_lbs, 12.5);
+    assert_eq!(warmup.reps, 8);
+    assert_eq!(warmup.rir, 3);
+    assert!(warmup.is_warmup, "is_warmup is immutable via update_set");
+
+    // Validation: finite, non-negative weight only.
+    for bad_weight in [-1.0, f64::NAN, f64::INFINITY] {
+        let err = db.update_set("set-2", bad_weight, 10, 1).unwrap_err();
+        assert!(
+            matches!(err, IronDbError::InvalidInput(_)),
+            "weight {bad_weight}: {err:?}"
+        );
+    }
+    // Rejected updates leave the stored set untouched.
+    assert_eq!(db.list_sets("session-test-1").unwrap()[1].weight_lbs, 30.0);
+
+    let err = db.update_set("no-such-set", 10.0, 10, 1).unwrap_err();
+    assert!(matches!(err, IronDbError::SetNotFound { .. }), "{err:?}");
+    drop(db);
+    cleanup(&path);
+}
+
+#[test]
+fn test_delete_set_roundtrip() {
+    let path = temp_db_path("delete-set");
+    let db = IronDb::open(&path).unwrap();
+    db.create_session(&sample_session()).unwrap();
+    for set in sample_sets() {
+        db.log_set(&set).unwrap();
+    }
+
+    db.delete_set("set-2").unwrap();
+    let loaded = db.list_sets("session-test-1").unwrap();
+    assert_eq!(
+        loaded.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+        vec!["set-1", "set-3"]
+    );
+
+    // Deleting again (or an unknown id) is an error, not a no-op.
+    let err = db.delete_set("set-2").unwrap_err();
+    assert!(matches!(err, IronDbError::SetNotFound { .. }), "{err:?}");
+    drop(db);
+    cleanup(&path);
+}
+
+#[test]
+fn test_delete_session_cascades_sets() {
+    let path = temp_db_path("delete-session");
+    let db = IronDb::open(&path).unwrap();
+    db.create_session(&sample_session()).unwrap();
+    for set in sample_sets() {
+        db.log_set(&set).unwrap();
+    }
+    // A second session whose sets must survive.
+    let mut other = sample_session();
+    other.id = "session-test-2".to_string();
+    db.create_session(&other).unwrap();
+    let mut other_set = sample_sets().into_iter().next().unwrap();
+    other_set.id = "set-other".to_string();
+    other_set.session_id = "session-test-2".to_string();
+    db.log_set(&other_set).unwrap();
+
+    db.delete_session("session-test-1").unwrap();
+
+    let err = db.load_session("session-test-1").unwrap_err();
+    assert!(
+        matches!(err, IronDbError::SessionNotFound { .. }),
+        "{err:?}"
+    );
+    // FK ON DELETE CASCADE (PRAGMA foreign_keys = ON at open): no
+    // orphaned sets remain for the deleted session.
+    assert!(db.list_sets("session-test-1").unwrap().is_empty());
+    assert_eq!(db.list_sets("session-test-2").unwrap().len(), 1);
+    assert_eq!(db.list_sessions().unwrap().len(), 1);
+
+    let err = db.delete_session("session-test-1").unwrap_err();
+    assert!(
+        matches!(err, IronDbError::SessionNotFound { .. }),
+        "{err:?}"
+    );
+    drop(db);
+    cleanup(&path);
+}
+
+#[test]
 fn test_settings_roundtrip_and_default_when_unset() {
     let path = temp_db_path("settings");
     let custom = UserSettings {
