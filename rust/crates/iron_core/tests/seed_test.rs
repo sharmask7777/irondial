@@ -20,7 +20,12 @@ fn template_by_id<'a>(templates: &'a [WorkoutTemplate], id: &str) -> &'a Workout
 }
 
 #[test]
-fn test_seed_idempotency() {
+fn test_seed_catalog_deterministic() {
+    // Scope note: this is an IN-MEMORY determinism check on the seed catalog
+    // functions only (same input -> same catalog, unique ids). It does NOT
+    // exercise SQLite. The DB-level proof required by SPEC §7
+    // (`test_seed_idempotency`: seed twice into a temp SQLite file -> exact
+    // row counts, zero duplicates) lives in `tests/db_test.rs`.
     let first_exercises = all_exercises();
     let second_exercises = all_exercises();
     // SPEC §3.3 tables list 23 programmed rows: 22 non-optional exercises plus

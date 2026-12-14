@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_POWERBELL_INCREMENTS_LBS: [f64; 15] = [
@@ -73,7 +74,12 @@ pub enum RecoveryZone {
     Ready,
 } // <24h, 24-48h, >=48h
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+// Resilient deserialization (decision, pinned by db tests): the settings are
+// stored as a single JSON blob in SQLite, so a blob written by an older build
+// that lacks newer fields must still load. Container-level `default` fills
+// any missing field from `UserSettings::default()` instead of failing.
+#[serde(default)]
 pub struct UserSettings {
     pub unit: WeightUnit,
     pub bodyweight_lbs: f64,
@@ -142,6 +148,40 @@ pub struct WorkoutTemplate {
     pub day_order: u8,
     pub title: String,
     pub planned: Vec<PlannedExercise>,
+}
+
+/// A single workout session (SPEC §5.2 `workout_sessions` row).
+/// Timestamps are UTC; in SQLite they are stored as RFC 3339 text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorkoutSession {
+    pub id: String,
+    pub template_id: String,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: Option<DateTime<Utc>>,
+    pub week_number: u32,
+    pub is_deload: bool,
+    pub is_express: bool,
+    pub total_volume_lbs: f64,
+    pub perceived_fatigue: Option<u8>,
+    pub notes: Option<String>,
+}
+
+/// One logged set within a session (SPEC §5.2 `logged_sets` row).
+/// `swapped_from_id` is `Some(original)` when a swap replaced the planned
+/// exercise; `rir` is a non-negative integer (typically 0–4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LoggedSet {
+    pub id: String,
+    pub session_id: String,
+    pub exercise_id: String,
+    pub swapped_from_id: Option<String>,
+    pub exercise_order: u32,
+    pub set_number: u32,
+    pub weight_lbs: f64,
+    pub reps: u32,
+    pub rir: u8,
+    pub is_warmup: bool,
+    pub completed_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
