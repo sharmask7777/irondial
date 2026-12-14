@@ -77,6 +77,12 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   String _nextUpText = '';
   bool _logging = false;
 
+  /// True from the very moment `finishSession` succeeds (or when a
+  /// resumed session already has `endedAt`). Gates discard: a
+  /// finished session must never be deleted via Discard/back.
+  /// Also drives the player [PopScope] `canPop`.
+  bool _finished = false;
+
   List<double> get _increments {
     final fromSettings = _settings?.dialIncrementsLbs.toList() ?? const [];
     return fromSettings.isEmpty
@@ -234,8 +240,11 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       // creation, smoke tests) simply resumes with nothing.
       final lastLines = await _loadLastLines(repository);
       var resumed = const <rust.LoggedSet>[];
+      var resumedFinished = false;
       try {
-        resumed = (await repository.loadSession(widget.sessionId)).sets;
+        final detail = await repository.loadSession(widget.sessionId);
+        resumed = detail.sets;
+        resumedFinished = detail.session.endedAt != null;
       } catch (_) {
         resumed = const [];
       }
@@ -259,6 +268,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         _settings = settings;
         _entries = entries;
         _templateTitle = title;
+        _finished = resumedFinished;
         _lastByExercise = lastLines;
         _isExpress = today.isExpress;
         _isDeload = widget.isDeload ?? today.isDeloadSuggested;
@@ -720,23 +730,36 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     }
   }
 
-  /// Discard: delete the just-created session (sets cascade) when it
-  /// exists in the repository. Guarded — a session that was never
-  /// created (deep link, failed start) simply leaves.
-  Future<void> _discard() async {
-    try {
-      await ref
-          .read(ironDialRepositoryProvider)
-          .deleteSession(widget.sessionId);
-    } catch (_) {
-      // Session never created / already gone: leaving is enough.
-    }
-    if (!mounted) return;
+  void _leave() {
     if (context.canPop()) {
       context.pop();
     } else {
       context.go('/');
     }
+  }
+
+  /// Discard: delete the just-created session (sets cascade) when it
+  /// exists in the repository. Guarded — a session that was never
+  /// created (deep link, failed start) simply leaves.
+  ///
+  /// A **finished** session is never deleted here: if the finish
+  /// sheet was dismissed after Save (or a finished session was
+  /// resumed), Discard/back just leaves the completed workout and
+  /// its sets intact.
+  Future<void> _discard() async {
+    if (!_finished) {
+      try {
+        await ref
+            .read(ironDialRepositoryProvider)
+            .deleteSession(widget.sessionId);
+      } catch (_) {
+        // Session never created / already gone: leaving is enough.
+      }
+    }
+    if (!mounted) return;
+    // Allow the PopScope-guarded pop below.
+    setState(() => _finished = true);
+    _leave();
   }
 
   Future<void> _openFinishSheet() async {
@@ -767,9 +790,15 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     double? resultTonnage;
     var saving = false;
 
+    // Non-dismissible sheet: after Save succeeds the ONLY way out is
+    // Done (which pops sheet + player). Barrier taps and drags can
+    // never strand the user on a finished session in the player.
+    // Before Save, the explicit Cancel button is the exit.
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) {
           Future<void> save() async {
@@ -783,6 +812,10 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                     perceivedFatigue: fatigue,
                     notes: null,
                   );
+              // The very moment finish succeeds, the player is
+              // finished: discard/back must never delete it (even if
+              // this sheet somehow gets dismissed).
+              if (mounted) setState(() => _finished = true);
               setModalState(() {
                 resultTonnage = finished.totalVolumeLbs;
                 saving = false;
@@ -857,10 +890,24 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                     ),
                   const SizedBox(height: 12),
                   if (resultTonnage == null)
-                    FilledButton(
-                      key: const ValueKey('finish-save'),
-                      onPressed: saving ? null : save,
-                      child: const Text('Save'),
+                    Row(
+                      children: [
+                        TextButton(
+                          key: const ValueKey('finish-cancel'),
+                          onPressed: saving
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton(
+                            key: const ValueKey('finish-save'),
+                            onPressed: saving ? null : save,
+                            child: const Text('Save'),
+                          ),
+                        ),
+                      ],
                     )
                   else
                     FilledButton(
@@ -886,39 +933,48 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Discard and leave',
-          onPressed: () => unawaited(_discard()),
-        ),
-        title: Text(_templateTitle),
-        actions: [
-          PopupMenuButton<String>(
-            key: const ValueKey('workout-menu'),
-            tooltip: 'Finish/Discard',
-            onSelected: (value) {
-              if (value == 'finish') {
-                unawaited(_openFinishSheet());
-              } else {
-                unawaited(_discard());
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'finish', child: Text('Finish')),
-              PopupMenuItem(value: 'discard', child: Text('Discard')),
-            ],
+    // System-back guard: an unfinished session goes through the same
+    // discard flow as the app-bar (delete then leave); a finished
+    // session pops freely and is never deleted.
+    return PopScope(
+      canPop: _finished,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && !_finished) unawaited(_discard());
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Discard and leave',
+            onPressed: () => unawaited(_discard()),
           ),
-        ],
+          title: Text(_templateTitle),
+          actions: [
+            PopupMenuButton<String>(
+              key: const ValueKey('workout-menu'),
+              tooltip: 'Finish/Discard',
+              onSelected: (value) {
+                if (value == 'finish') {
+                  unawaited(_openFinishSheet());
+                } else {
+                  unawaited(_discard());
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'finish', child: Text('Finish')),
+                PopupMenuItem(value: 'discard', child: Text('Discard')),
+              ],
+            ),
+          ],
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? Center(child: Text('Workout error: $_error'))
+            : _entries.isEmpty
+            ? const Center(child: Text('No exercises in this workout.'))
+            : _buildPlayer(context),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(child: Text('Workout error: $_error'))
-          : _entries.isEmpty
-          ? const Center(child: Text('No exercises in this workout.'))
-          : _buildPlayer(context),
     );
   }
 

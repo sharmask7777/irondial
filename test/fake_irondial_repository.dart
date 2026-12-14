@@ -255,6 +255,10 @@ class FakeIronDialRepository implements IronDialRepository {
   final List<rust.WorkoutSession> sessions = [];
   final List<rust.LoggedSet> loggedSets = [];
 
+  /// Every session id passed to [deleteSession] (call recording for
+  /// discard-guard tests; recorded even when the delete then fails).
+  final List<String> deletedSessionIds = [];
+
   /// When set, [swapCandidates] returns this verbatim (even wrong
   /// groups) so tests can prove the Dart defensive filter.
   List<rust.ExerciseDefinition>? swapCandidatesOverride;
@@ -573,6 +577,7 @@ class FakeIronDialRepository implements IronDialRepository {
 
   @override
   Future<void> deleteSession(String sessionId) async {
+    deletedSessionIds.add(sessionId);
     final removed = sessions.where((s) => s.id == sessionId).length;
     if (removed == 0) throw StateError('session not found: $sessionId');
     sessions.removeWhere((s) => s.id == sessionId);
