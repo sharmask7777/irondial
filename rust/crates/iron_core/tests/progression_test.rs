@@ -571,3 +571,30 @@ fn test_should_suggest_deload_compares_same_template_only() {
     ];
     assert!(!should_suggest_deload(&first_of_template, &s));
 }
+
+#[test]
+fn test_deload_does_not_retrigger_after_completed_deload() {
+    let s = settings(180.0); // week 3 avoids the week-frequency trigger
+
+    // A genuine stall: two high-fatigue same-template sessions with no
+    // progress suggests a deload...
+    let stalled = vec![
+        session_tpl("s1", "push_a", 3, 1, Some(5), 1000.0, false),
+        session_tpl("s2", "push_a", 3, 8, Some(5), 900.0, false),
+    ];
+    assert!(should_suggest_deload(&stalled, &s));
+
+    // ...the user completes that deload week...
+    let mut after_deload = stalled.clone();
+    after_deload.push(session_tpl("s3", "push_a", 3, 15, Some(2), 500.0, true));
+
+    // ...and the pre-deload stalled pair must not re-trigger the fatigue
+    // branch on the next check (the week branch is unaffected).
+    assert!(!should_suggest_deload(&after_deload, &s));
+
+    // Once a NEWER non-deload session is logged and stalls again vs the
+    // prior same-template session, the fatigue branch may suggest again.
+    let mut stalled_again = after_deload.clone();
+    stalled_again.push(session_tpl("s4", "push_a", 4, 22, Some(5), 850.0, false));
+    assert!(should_suggest_deload(&stalled_again, &s));
+}

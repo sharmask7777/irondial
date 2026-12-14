@@ -349,7 +349,11 @@ fn bodyweight_recommendation(
 /// completed non-deload session of the same template both have
 /// `perceived_fatigue >= 4` with no progress between them. Deload sessions
 /// are skipped when selecting that pair (their reduced volume would fake
-/// a stall or mask one), and sessions of other templates are not compared
+/// a stall or mask one), but the pair only counts if the latest non-deload
+/// session is newer than the most recent completed deload session —
+/// otherwise a completed deload would leave its pre-deload stalled pair in
+/// place and re-trigger every week until a new non-deload session lands.
+/// Sessions of other templates are not compared
 /// (different workouts have incomparable volumes). A session carries no
 /// per-set data, so its `total_volume_lbs` is the progress signal: the
 /// latest session's volume must not exceed the prior same-template one's.
@@ -381,16 +385,26 @@ pub fn should_suggest_deload(sessions: &[WorkoutSession], settings: &UserSetting
             .is_some_and(|fatigue| fatigue >= 4)
     };
     if let Some(latest) = completed.first() {
-        if let Some(previous) = completed
+        // A deload completed at or after the latest non-deload session
+        // already answered this stall: do not re-suggest via fatigue.
+        let deload_completed_after_latest = sessions
             .iter()
-            .skip(1)
-            .find(|session| session.template_id == latest.template_id)
-        {
-            if fatigued(latest)
-                && fatigued(previous)
-                && latest.total_volume_lbs <= previous.total_volume_lbs
+            .filter(|session| session.ended_at.is_some() && session.is_deload)
+            .map(|session| session.started_at)
+            .max()
+            .is_some_and(|deload_started_at| latest.started_at <= deload_started_at);
+        if !deload_completed_after_latest {
+            if let Some(previous) = completed
+                .iter()
+                .skip(1)
+                .find(|session| session.template_id == latest.template_id)
             {
-                return true;
+                if fatigued(latest)
+                    && fatigued(previous)
+                    && latest.total_volume_lbs <= previous.total_volume_lbs
+                {
+                    return true;
+                }
             }
         }
     }
