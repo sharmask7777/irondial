@@ -157,10 +157,9 @@ pub fn recommend_next_target(
     // No-history branch: conservative starter (or bodyweight), at rep_min.
     let Some(stats) = stats else {
         if dumbbell {
-            // SPEC §3.1 places compounds at 4 sets and isolations at 3
-            // (express: "4->3 compounds, 3->2 isolations"), and there is
-            // no is_compound flag, so a 4+-set plan is the compound.
-            let starter = if planned.target_sets >= 4 { 15.0 } else { 10.0 };
+            // Explicit compound classification on the exercise (seeded in
+            // seed.rs): 15 lbs for compounds, 10 lbs for isolations.
+            let starter = if exercise.is_compound { 15.0 } else { 10.0 };
             return build(
                 snap_to_dial(starter, increments),
                 planned.rep_min,
@@ -312,8 +311,10 @@ fn bodyweight_recommendation(
                 ),
             )
         } else {
+            // Adding a set keeps the earned rep_max reps on every set —
+            // resetting to rep_min would regress total volume (3x12 -> 4x8).
             (
-                planned.rep_min,
+                planned.rep_max,
                 planned.target_sets.saturating_add(1).min(4),
                 None,
                 format!(
@@ -344,12 +345,16 @@ fn bodyweight_recommendation(
 ///
 /// Returns `true` when the current week (the highest `week_number` among
 /// `sessions`) is a multiple of `settings.deload_frequency_weeks`, or when
-/// the two most recent completed sessions both have
-/// `perceived_fatigue >= 4` with no progress between them. A session
-/// carries no per-set data, so its `total_volume_lbs` is the progress
-/// signal: the latest session's volume must not exceed the previous
-/// one's. Input order does not matter; a zero deload frequency disables
-/// the week branch instead of dividing by zero.
+/// the most recent completed non-deload session and the most recent prior
+/// completed non-deload session of the same template both have
+/// `perceived_fatigue >= 4` with no progress between them. Deload sessions
+/// are skipped when selecting that pair (their reduced volume would fake
+/// a stall or mask one), and sessions of other templates are not compared
+/// (different workouts have incomparable volumes). A session carries no
+/// per-set data, so its `total_volume_lbs` is the progress signal: the
+/// latest session's volume must not exceed the prior same-template one's.
+/// Input order does not matter; a zero deload frequency disables the week
+/// branch instead of dividing by zero.
 pub fn should_suggest_deload(sessions: &[WorkoutSession], settings: &UserSettings) -> bool {
     let frequency = u32::from(settings.deload_frequency_weeks);
     if frequency > 0 {
@@ -362,7 +367,7 @@ pub fn should_suggest_deload(sessions: &[WorkoutSession], settings: &UserSetting
 
     let mut completed: Vec<&WorkoutSession> = sessions
         .iter()
-        .filter(|session| session.ended_at.is_some())
+        .filter(|session| session.ended_at.is_some() && !session.is_deload)
         .collect();
     completed.sort_by(|a, b| {
         b.started_at
@@ -370,17 +375,23 @@ pub fn should_suggest_deload(sessions: &[WorkoutSession], settings: &UserSetting
             .then_with(|| b.week_number.cmp(&a.week_number))
             .then_with(|| a.id.cmp(&b.id))
     });
-    if let [latest, previous, ..] = completed.as_slice() {
-        let fatigued = |session: &WorkoutSession| {
-            session
-                .perceived_fatigue
-                .is_some_and(|fatigue| fatigue >= 4)
-        };
-        if fatigued(latest)
-            && fatigued(previous)
-            && latest.total_volume_lbs <= previous.total_volume_lbs
+    let fatigued = |session: &WorkoutSession| {
+        session
+            .perceived_fatigue
+            .is_some_and(|fatigue| fatigue >= 4)
+    };
+    if let Some(latest) = completed.first() {
+        if let Some(previous) = completed
+            .iter()
+            .skip(1)
+            .find(|session| session.template_id == latest.template_id)
         {
-            return true;
+            if fatigued(latest)
+                && fatigued(previous)
+                && latest.total_volume_lbs <= previous.total_volume_lbs
+            {
+                return true;
+            }
         }
     }
     false

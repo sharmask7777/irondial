@@ -53,6 +53,39 @@ fn test_seed_catalog_deterministic() {
 }
 
 #[test]
+fn test_compound_classification_matches_explicit_compound_set() {
+    // Compounds: presses, rows, dips, inverted rows, pullover, push-ups.
+    // Isolations (raises, curls, extensions, flyes, shrugs, holds, calf
+    // raise, dead bug) must be false — this drives the 15 lb vs 10 lb
+    // first-session starter in the progression engine (SPEC §5.3.2).
+    let exercises = all_exercises();
+    let actual: HashSet<&str> = exercises
+        .iter()
+        .filter(|e| e.is_compound)
+        .map(|e| e.id.as_str())
+        .collect();
+    let expected: HashSet<&str> = [
+        "flat_db_press",
+        "incline_db_press",
+        "seated_db_ohp",
+        "seated_arnold_press",
+        "floor_press_db",
+        "cs_db_row_neutral",
+        "cs_db_row_wide",
+        "inv_row_overhand",
+        "inv_row_underhand",
+        "chest_dips",
+        "upright_tricep_dips",
+        "bench_dips_supported",
+        "flat_db_pullover",
+        "incline_bar_pushup",
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(actual, expected);
+}
+
+#[test]
 fn test_knee_safety_invariant() {
     for exercise in all_exercises() {
         assert_eq!(

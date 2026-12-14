@@ -200,6 +200,7 @@ fn exercise_definition_serde_roundtrip_and_knee_load_none() {
         id: "flat_db_press".to_string(),
         name: "Flat Dumbbell Bench Press".to_string(),
         uses_powerbells: true,
+        is_compound: true,
         bench_angle: BenchAngle::Flat0,
         dip_bar_height: DipBarHeight::None,
         knee_load: KneeLoad::None,
@@ -216,6 +217,19 @@ fn exercise_definition_serde_roundtrip_and_knee_load_none() {
     assert_eq!(serde_json::to_string(&decoded).unwrap(), json);
     assert_eq!(decoded.knee_load, KneeLoad::None);
     assert_eq!(decoded.bench_angle, BenchAngle::Flat0);
+    assert!(decoded.is_compound);
+
+    // A legacy blob written before `is_compound` existed (field absent)
+    // still loads, defaulting to false (isolation).
+    let mut legacy: serde_json::Value = serde_json::from_str(&json).unwrap();
+    legacy
+        .as_object_mut()
+        .unwrap()
+        .remove("is_compound")
+        .unwrap();
+    let decoded_legacy: ExerciseDefinition = serde_json::from_str(&legacy.to_string()).unwrap();
+    assert!(!decoded_legacy.is_compound);
+    assert_eq!(decoded_legacy.id, "flat_db_press");
 }
 
 #[test]

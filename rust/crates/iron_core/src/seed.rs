@@ -7,6 +7,29 @@ use crate::models::{
 /// `PlannedExercise.target_rir` field pins the lower bound of that range.
 const TARGET_RIR: u8 = 1;
 
+/// Explicit compound (multi-joint) classification of the seeded catalog:
+/// presses, rows, dips, inverted rows, the pullover, and push-ups.
+/// Everything else (raises, curls, extensions, flyes, shrugs, leg/L-sit
+/// holds, calf raise, dead bug) is an isolation. This drives the
+/// first-session starter weight in the progression engine (15 lb
+/// compounds, 10 lb isolations; SPEC §5.3.2).
+const COMPOUND_EXERCISE_IDS: &[&str] = &[
+    "flat_db_press",
+    "incline_db_press",
+    "seated_db_ohp",
+    "seated_arnold_press",
+    "floor_press_db",
+    "cs_db_row_neutral",
+    "cs_db_row_wide",
+    "inv_row_overhand",
+    "inv_row_underhand",
+    "chest_dips",
+    "upright_tricep_dips",
+    "bench_dips_supported",
+    "flat_db_pullover",
+    "incline_bar_pushup",
+];
+
 #[allow(clippy::too_many_arguments)]
 fn def(
     id: &str,
@@ -25,6 +48,7 @@ fn def(
         id: id.to_string(),
         name: name.to_string(),
         uses_powerbells,
+        is_compound: COMPOUND_EXERCISE_IDS.contains(&id),
         bench_angle,
         dip_bar_height,
         knee_load: KneeLoad::None,

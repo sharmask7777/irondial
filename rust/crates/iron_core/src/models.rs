@@ -117,6 +117,13 @@ pub struct ExerciseDefinition {
     pub id: String,
     pub name: String,
     pub uses_powerbells: bool,
+    /// Multi-joint compound lift (presses, rows, dips, inverted rows,
+    /// pullover, push-ups): drives the 15-lb first-session starter weight
+    /// in the progression engine (10 lb for isolations). `#[serde(default)]`
+    /// so catalog blobs persisted before this field existed still load,
+    /// as isolations (the conservative starter).
+    #[serde(default)]
+    pub is_compound: bool,
     pub bench_angle: BenchAngle,
     pub dip_bar_height: DipBarHeight,
     pub knee_load: KneeLoad,

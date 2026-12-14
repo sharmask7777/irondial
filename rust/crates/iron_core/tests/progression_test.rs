@@ -5,6 +5,7 @@ use iron_core::models::{
     DIP_BAR_MAX_LOAD_LBS,
 };
 use iron_core::progression::{recommend_next_target, should_suggest_deload, warmup_sets_for};
+use iron_core::seed::all_exercises;
 
 fn ts(day: u32) -> chrono::DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, day, 10, 0, 0).unwrap()
@@ -19,6 +20,7 @@ fn exercise(id: &str, load_type: LoadType) -> ExerciseDefinition {
         id: id.to_string(),
         name: id.to_string(),
         uses_powerbells,
+        is_compound: false,
         bench_angle: BenchAngle::Flat0,
         dip_bar_height: DipBarHeight::None,
         knee_load: KneeLoad::None,
@@ -82,13 +84,34 @@ fn session(
     perceived_fatigue: Option<u8>,
     total_volume_lbs: f64,
 ) -> WorkoutSession {
+    session_tpl(
+        id,
+        "push_a",
+        week_number,
+        day,
+        perceived_fatigue,
+        total_volume_lbs,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn session_tpl(
+    id: &str,
+    template_id: &str,
+    week_number: u32,
+    day: u32,
+    perceived_fatigue: Option<u8>,
+    total_volume_lbs: f64,
+    is_deload: bool,
+) -> WorkoutSession {
     WorkoutSession {
         id: id.to_string(),
-        template_id: "push_a".to_string(),
+        template_id: template_id.to_string(),
         started_at: ts(day),
         ended_at: Some(ts(day) + chrono::Duration::hours(1)),
         week_number,
-        is_deload: false,
+        is_deload,
         is_express: false,
         total_volume_lbs,
         perceived_fatigue,
@@ -198,38 +221,42 @@ fn test_deload_bodyweight_keeps_bodyweight_load() {
 
 #[test]
 fn test_no_history_starter_weights_snapped_and_rationale() {
-    let ex = exercise("press", LoadType::DumbbellPerHand);
+    let mut ex = exercise("press", LoadType::DumbbellPerHand);
 
-    // Compound (the 4-set lift per SPEC S3.1 express convention): 15 lbs.
-    let compound = recommend_next_target(&ex, &planned(4, 8, 10), &[], false, &settings(180.0));
+    // Compound-flagged lift: 15 lbs — even planned at only 3 sets, the
+    // flag (not the set count) drives the starter weight.
+    ex.is_compound = true;
+    let compound = recommend_next_target(&ex, &planned(3, 8, 10), &[], false, &settings(180.0));
     assert_eq!(compound.suggested_weight_lbs, 15.0);
     assert_eq!(compound.suggested_reps, 8);
-    assert_eq!(compound.suggested_sets, 4);
+    assert_eq!(compound.suggested_sets, 3);
     assert_eq!(compound.badge, None);
     assert_eq!(
         compound.rationale,
         "First session — establish baseline at RIR 2"
     );
 
-    // Isolation (3-set lift): 10 lbs. A history containing only a warm-up
-    // set still counts as no history.
+    // Isolation-flagged lift: 10 lbs — even planned at 4 sets. A history
+    // containing only a warm-up set still counts as no history.
+    ex.is_compound = false;
     let warmup_only = vec![logged("press", 1, 5.0, 10, 3, true)];
     let isolation = recommend_next_target(
         &ex,
-        &planned(3, 12, 15),
+        &planned(4, 12, 15),
         &warmup_only,
         false,
         &settings(180.0),
     );
     assert_eq!(isolation.suggested_weight_lbs, 10.0);
     assert_eq!(isolation.suggested_reps, 12);
-    assert_eq!(isolation.suggested_sets, 3);
+    assert_eq!(isolation.suggested_sets, 4);
     assert_eq!(
         isolation.rationale,
         "First session — establish baseline at RIR 2"
     );
 
     // Starter weights snap to a custom dial (15.0 ties 10.0/20.0 -> down).
+    ex.is_compound = true;
     let mut custom = settings(180.0);
     custom.dial_increments_lbs = vec![5.0, 10.0, 20.0, 52.5];
     let snapped = recommend_next_target(&ex, &planned(4, 8, 10), &[], false, &custom);
@@ -306,11 +333,12 @@ fn test_bodyweight_branch_adds_set_max_4_and_caps_load() {
         logged("dips", 3, 180.0, 12, 1, false),
     ];
 
-    // All sets at rep_max with RIR >= 1: +1 set (max 4), reps reset to rep_min.
+    // All sets at rep_max with RIR >= 1: +1 set (max 4), keeping the earned
+    // rep_max reps on every set (no volume regression to rep_min).
     let rec = recommend_next_target(&ex, &p, &history, false, &settings(180.0));
     assert_eq!(rec.suggested_weight_lbs, 180.0);
     assert_eq!(rec.suggested_sets, 4);
-    assert_eq!(rec.suggested_reps, 8);
+    assert_eq!(rec.suggested_reps, 12);
     assert!(rec.suggested_weight_lbs <= DIP_BAR_MAX_LOAD_LBS);
     assert!(rec.warmup_sets.is_empty());
 
@@ -444,4 +472,102 @@ fn test_should_suggest_deload_last_two_high_fatigue_no_progress() {
     // A single session, however fatigued: no trigger.
     let single = vec![session("s1", 3, 1, Some(5), 1000.0)];
     assert!(!should_suggest_deload(&single, &s));
+}
+
+#[test]
+fn test_no_history_starter_uses_seed_compound_classification() {
+    // First-session starter weight follows the explicit compound
+    // classification in the seed catalog, not the planned set count:
+    // every lift below is planned at 3 sets, yet compounds start at
+    // 15.0 lbs and isolations at 10.0 lbs.
+    fn starter_weight(id: &str) -> f64 {
+        let ex = all_exercises()
+            .into_iter()
+            .find(|e| e.id == id)
+            .unwrap_or_else(|| panic!("{id} must be in the seed catalog"));
+        let mut p = planned(3, 8, 12);
+        p.exercise_id = id.to_string();
+        recommend_next_target(&ex, &p, &[], false, &settings(180.0)).suggested_weight_lbs
+    }
+
+    for id in [
+        "flat_db_press",
+        "seated_db_ohp",
+        "cs_db_row_neutral",
+        "flat_db_pullover",
+        "incline_db_press",
+        "seated_arnold_press",
+        "cs_db_row_wide",
+        "floor_press_db",
+    ] {
+        assert_eq!(starter_weight(id), 15.0, "compound starter for {id}");
+    }
+    for id in [
+        "seated_lat_raise",
+        "flat_db_skullcrusher",
+        "cs_rear_delt_fly",
+        "incline_db_curl",
+        "flat_db_fly",
+        "seated_db_shrug",
+        "seated_hammer_curl",
+        "seated_db_calf_raise",
+        "cs_incline_curl_spider",
+        "seated_front_raise",
+    ] {
+        assert_eq!(starter_weight(id), 10.0, "isolation starter for {id}");
+    }
+}
+
+#[test]
+fn test_should_suggest_deload_skips_deload_sessions() {
+    let s = settings(180.0); // week 3 avoids the week-frequency trigger
+
+    // The low-volume deload session in between must be skipped: the last
+    // two non-deload sessions are both high-fatigue at equal volume.
+    let stalled_around_deload = vec![
+        session_tpl("s1", "push_a", 3, 1, Some(4), 1000.0, false),
+        session_tpl("s2", "push_a", 3, 8, Some(5), 100.0, true),
+        session_tpl("s3", "push_a", 3, 15, Some(5), 1000.0, false),
+    ];
+    assert!(should_suggest_deload(&stalled_around_deload, &s));
+
+    // ...and a high-volume deload session in between must not manufacture
+    // a stall either: vs the prior non-deload session volume progressed.
+    let progressing_around_deload = vec![
+        session_tpl("s1", "push_a", 3, 1, Some(4), 1000.0, false),
+        session_tpl("s2", "push_a", 3, 8, Some(5), 5000.0, true),
+        session_tpl("s3", "push_a", 3, 15, Some(5), 1200.0, false),
+    ];
+    assert!(!should_suggest_deload(&progressing_around_deload, &s));
+}
+
+#[test]
+fn test_should_suggest_deload_compares_same_template_only() {
+    let s = settings(180.0); // week 3 avoids the week-frequency trigger
+
+    // Latest push_a (1000) stalled vs the prior push_a (1200) even though
+    // the intervening pull_a session was lower (800).
+    let stalled_same_template = vec![
+        session_tpl("s1", "push_a", 3, 1, Some(4), 1200.0, false),
+        session_tpl("s2", "pull_a", 3, 8, Some(5), 800.0, false),
+        session_tpl("s3", "push_a", 3, 15, Some(5), 1000.0, false),
+    ];
+    assert!(should_suggest_deload(&stalled_same_template, &s));
+
+    // Latest push_a (1000) progressed vs the prior push_a (900) even
+    // though the intervening pull_a session was higher (1500).
+    let progressing_same_template = vec![
+        session_tpl("s1", "push_a", 3, 1, Some(4), 900.0, false),
+        session_tpl("s2", "pull_a", 3, 8, Some(5), 1500.0, false),
+        session_tpl("s3", "push_a", 3, 15, Some(5), 1000.0, false),
+    ];
+    assert!(!should_suggest_deload(&progressing_same_template, &s));
+
+    // No prior session of the latest template at all: no comparison, no
+    // trigger, however fatigued the other-template session was.
+    let first_of_template = vec![
+        session_tpl("s1", "pull_a", 3, 1, Some(5), 1000.0, false),
+        session_tpl("s2", "push_a", 3, 8, Some(5), 900.0, false),
+    ];
+    assert!(!should_suggest_deload(&first_of_template, &s));
 }
