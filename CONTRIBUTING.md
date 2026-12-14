@@ -55,6 +55,54 @@ change genuinely adds well-tested code, raise the gate in
 `tool/check_all.sh` (`RUST_COV_MIN` / `FLUTTER_COV_MIN`) and update
 the measured column here.
 
+**Integration coverage is not merged (known gap, Task 13 concern).**
+`flutter test --coverage` only runs `test/` (unit/widget tests with a
+fake repository), so `lib/providers/repository.dart` — the real FRB
+adapter — sits at ~20.8% in the unit lcov even though the integration
+test below exercises it against the real bridge. Merging the
+integration run's coverage into the gate denominator is future work;
+do not raise `FLUTTER_COV_MIN` on the basis of un-merged integration
+coverage, and do not lower it because of `repository.dart`.
+
+## Integration tests (real Rust bridge, not in `check_all`)
+
+`integration_test/app_flow_test.dart` calls the real `main()` (no fake
+repository) and drives the full flow on a host device: dashboard
+(seeded Push A hero) → Start Workout → dial/reps visible → LOG SET →
+rest drawer with Next Up → skip rest → Finish sheet → fatigue 4 →
+Save → Done → dashboard → History shows the finished session.
+
+```sh
+flutter test integration_test/app_flow_test.dart -d macos
+```
+
+Verified green locally on macOS desktop (2026-12-14, run twice;
+`All tests passed!`). The DB is hermetic: the test installs a
+`PathProviderPlatform` fake returning a fresh sub-directory of the
+real documents dir before `main()` runs (macOS `path_provider`
+is FFI-based, so there is no method channel to mock), and deletes it
+afterwards. These tests are deliberately **not** part of
+`tool/check_all.sh` or the pre-push hook (they need a device/build);
+`flutter test` (no args) still runs only the 53 unit/widget tests.
+CI wiring is Task 15.
+
+## CLI harness smoke (CLI-Anything pattern, ADAPT)
+
+`HKUDS/CLI-Anything` was evaluated in Task 14: **adapt the pattern,
+reject the generator** (Python/Click codegen for GUI-app backends
+does not fit a Flutter+FRB app whose backend is already a typed Rust
+library). Rationale and evidence: `docs/adr/cli-anything-adapt.md`.
+The adapted, native equivalent is a Rust example over `iron_core`
+(seed → session → log sets → finish → JSON/CSV export → summary):
+
+```sh
+tool/cli_harness_smoke.sh   # fresh temp DB, asserts summary + artifacts
+```
+
+It is not part of `check_all.sh`; clippy pedantic and the llvm-cov
+gate cover the example unchanged (examples are not in the llvm-cov
+denominator — measured 92.44% before and after adding it).
+
 ### cargo audit (informational, not a blocking gate yet)
 
 `cargo install cargo-audit` then `cargo audit` (from `rust/`). Run
