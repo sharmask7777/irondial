@@ -23,11 +23,6 @@
 name: Release
 
 on:
-  # TEMPORARY (remove before merge): GitHub cannot workflow_dispatch a
-  # workflow that isn't yet on the default branch, so this PR trigger
-  # exists only to runner-test the build jobs pre-merge. The release job
-  # stays push-to-main-gated, so PR runs never publish anything.
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
