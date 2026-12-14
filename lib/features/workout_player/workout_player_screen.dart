@@ -80,8 +80,20 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   /// True from the very moment `finishSession` succeeds (or when a
   /// resumed session already has `endedAt`). Gates discard: a
   /// finished session must never be deleted via Discard/back.
-  /// Also drives the player [PopScope] `canPop`.
+  /// Also drives the player [PopScope] `canPop`. While a save is in
+  /// flight this is set *optimistically* (see the sheet's save) and
+  /// reverted only on a caught finish error.
   bool _finished = false;
+
+  /// True synchronously from save start until `finishSession`
+  /// settles. Discard/back are inert (no delete, no pop) while busy,
+  /// so a discard racing the save can never delete a session that
+  /// is concurrently becoming finished.
+  bool _savingFinish = false;
+
+  /// Re-entry guard for [_discard], set synchronously on entry:
+  /// concurrent discard/back calls return immediately.
+  bool _discarding = false;
 
   List<double> get _increments {
     final fromSettings = _settings?.dialIncrementsLbs.toList() ?? const [];
@@ -217,6 +229,19 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   Future<void> _load() async {
     try {
       final repository = ref.read(ironDialRepositoryProvider);
+      // FIRST: determine finished state before any other await, so
+      // discard controls (inert while _loading anyway) learn about
+      // a finished resumed session as early as possible. A missing
+      // session (deep link, smoke tests) simply resumes empty.
+      rust.SessionDetail? resumedDetail;
+      try {
+        resumedDetail = await repository.loadSession(widget.sessionId);
+      } catch (_) {
+        resumedDetail = null;
+      }
+      final resumed = resumedDetail?.sets ?? const <rust.LoggedSet>[];
+      final resumedFinished = resumedDetail?.session.endedAt != null;
+      if (mounted && resumedFinished) setState(() => _finished = true);
       final settings = await repository.getSettings();
       _settings = settings;
       final express = widget.express ?? settings.expressModeDefault;
@@ -234,20 +259,9 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         title = fallback.$2;
       }
 
-      // Ghost "Last:" cache (once, from completed history) and
-      // resume: re-entering this session reloads its already-logged
-      // sets via loadSession. A missing session (deep link before
-      // creation, smoke tests) simply resumes with nothing.
+      // Ghost "Last:" cache (once, from completed history). The
+      // resumed sets/detail were already fetched first, above.
       final lastLines = await _loadLastLines(repository);
-      var resumed = const <rust.LoggedSet>[];
-      var resumedFinished = false;
-      try {
-        final detail = await repository.loadSession(widget.sessionId);
-        resumed = detail.sets;
-        resumedFinished = detail.session.endedAt != null;
-      } catch (_) {
-        resumed = const [];
-      }
       final swapOverrides = <int, rust.ExerciseDefinition>{};
       final swappedFrom = <int, String>{};
       for (final set in resumed) {
@@ -746,20 +760,32 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   /// sheet was dismissed after Save (or a finished session was
   /// resumed), Discard/back just leaves the completed workout and
   /// its sets intact.
+  ///
+  /// Race guards (checked synchronously on entry): while loading,
+  /// while a finish save is in flight, or while a previous discard
+  /// is still running, this is a complete no-op — no delete and no
+  /// pop — so rapid back/discard presses can neither delete a
+  /// possibly-finished session nor double-delete.
   Future<void> _discard() async {
-    if (!_finished) {
-      try {
-        await ref
-            .read(ironDialRepositoryProvider)
-            .deleteSession(widget.sessionId);
-      } catch (_) {
-        // Session never created / already gone: leaving is enough.
+    if (_discarding || _loading || _savingFinish) return;
+    _discarding = true;
+    try {
+      if (!_finished) {
+        try {
+          await ref
+              .read(ironDialRepositoryProvider)
+              .deleteSession(widget.sessionId);
+        } catch (_) {
+          // Session never created / already gone: leaving is enough.
+        }
       }
+      if (!mounted) return;
+      // Allow the PopScope-guarded pop below.
+      setState(() => _finished = true);
+      _leave();
+    } finally {
+      _discarding = false;
     }
-    if (!mounted) return;
-    // Allow the PopScope-guarded pop below.
-    setState(() => _finished = true);
-    _leave();
   }
 
   Future<void> _openFinishSheet() async {
@@ -802,6 +828,16 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) {
           Future<void> save() async {
+            if (saving) return;
+            // Busy + optimistic-finished, set synchronously BEFORE
+            // the await: a discard/back racing this save must never
+            // delete a session that is concurrently becoming
+            // finished. Choice documented: `_finished` is reverted
+            // only on a caught finish error (to its pre-save value)
+            // below; on success it simply stays true.
+            final wasFinished = _finished;
+            _savingFinish = true;
+            if (mounted) setState(() => _finished = true);
             setModalState(() => saving = true);
             try {
               final finished = await ref
@@ -812,21 +848,24 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                     perceivedFatigue: fatigue,
                     notes: null,
                   );
-              // The very moment finish succeeds, the player is
-              // finished: discard/back must never delete it (even if
-              // this sheet somehow gets dismissed).
-              if (mounted) setState(() => _finished = true);
-              setModalState(() {
-                resultTonnage = finished.totalVolumeLbs;
-                saving = false;
-              });
-            } catch (error) {
-              setModalState(() => saving = false);
               if (context.mounted) {
+                setModalState(() {
+                  resultTonnage = finished.totalVolumeLbs;
+                  saving = false;
+                });
+              }
+            } catch (error) {
+              // Finish failed: revert the optimistic flag (sheet is
+              // still open, session is genuinely unfinished again).
+              if (mounted) setState(() => _finished = wasFinished);
+              if (context.mounted) {
+                setModalState(() => saving = false);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Could not finish: $error')),
                 );
               }
+            } finally {
+              _savingFinish = false;
             }
           }
 
@@ -939,20 +978,26 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     return PopScope(
       canPop: _finished,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && !_finished) unawaited(_discard());
+        // During load/save _discard is a no-op (ignore the press:
+        // canPop stays false, nothing deletes, nothing pops).
+        if (!didPop && !_finished && !_loading && !_savingFinish) {
+          unawaited(_discard());
+        }
       },
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: 'Discard and leave',
-            onPressed: () => unawaited(_discard()),
+            // Inert while loading (finished state not yet known).
+            onPressed: _loading ? null : () => unawaited(_discard()),
           ),
           title: Text(_templateTitle),
           actions: [
             PopupMenuButton<String>(
               key: const ValueKey('workout-menu'),
               tooltip: 'Finish/Discard',
+              enabled: !_loading && !_savingFinish,
               onSelected: (value) {
                 if (value == 'finish') {
                   unawaited(_openFinishSheet());

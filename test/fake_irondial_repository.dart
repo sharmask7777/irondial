@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:irondial/providers/repository.dart';
@@ -258,6 +259,13 @@ class FakeIronDialRepository implements IronDialRepository {
   /// Every session id passed to [deleteSession] (call recording for
   /// discard-guard tests; recorded even when the delete then fails).
   final List<String> deletedSessionIds = [];
+
+  /// Race-test gates: when set, the matching repository call awaits
+  /// this completer before proceeding (complete it — optionally
+  /// with an error — to release the call).
+  Completer<void>? loadSessionGate;
+  Completer<void>? finishSessionGate;
+  Completer<void>? deleteSessionGate;
 
   /// When set, [swapCandidates] returns this verbatim (even wrong
   /// groups) so tests can prove the Dart defensive filter.
@@ -578,6 +586,7 @@ class FakeIronDialRepository implements IronDialRepository {
   @override
   Future<void> deleteSession(String sessionId) async {
     deletedSessionIds.add(sessionId);
+    await deleteSessionGate?.future;
     final removed = sessions.where((s) => s.id == sessionId).length;
     if (removed == 0) throw StateError('session not found: $sessionId');
     sessions.removeWhere((s) => s.id == sessionId);
@@ -591,6 +600,7 @@ class FakeIronDialRepository implements IronDialRepository {
     int? perceivedFatigue,
     String? notes,
   }) async {
+    await finishSessionGate?.future;
     var tonnage = 0.0;
     for (final set in loggedSets.where((s) => s.sessionId == sessionId)) {
       if (set.isWarmup) continue;
@@ -632,6 +642,7 @@ class FakeIronDialRepository implements IronDialRepository {
 
   @override
   Future<rust.SessionDetail> loadSession(String sessionId) async {
+    await loadSessionGate?.future;
     return rust.SessionDetail(
       session: sessions.firstWhere((s) => s.id == sessionId),
       sets: loggedSets.where((s) => s.sessionId == sessionId).toList(),
