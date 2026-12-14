@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show IconButton, PopupMenuButton;
+import 'package:material_ui/material_ui.dart'
+    show IconButton, OutlinedButton, PopupMenuButton;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:irondial/app/router.dart';
@@ -68,11 +69,13 @@ void main() {
 
     expect(fake.loggedSets, hasLength(1));
     expect(fake.loggedSets.single.weightLbs, 20.0);
-    // Rest now comes from settings: flat_db_press is a compound, so
-    // the drawer uses restCompoundSec (fake default 105s -> 1:45),
-    // not the planned template rest (120s, shown in the setup card).
-    expect(find.text('1:45'), findsOneWidget);
-    expect(find.text('Planned rest 2:00'), findsOneWidget);
+    // Rest ruling: the per-exercise planned restSeconds is
+    // authoritative (flat_db_press planned 120s -> 2:00); the
+    // settings compound default (105s) is only a fallback for
+    // exercises with no prescribed rest. The setup card shows the
+    // effective rest, and the drawer counts down from it.
+    expect(find.text('Rest 2:00'), findsOneWidget);
+    expect(find.text('2:00'), findsWidgets);
     expect(find.textContaining('Next Up'), findsWidgets);
     expect(find.textContaining('Chest Dips'), findsWidgets);
   });
@@ -508,6 +511,80 @@ void main() {
     expect(fake.deletedSessionIds, isEmpty);
     expect(fake.sessions, hasLength(1));
     expect(fake.loggedSets, hasLength(1));
+  });
+
+  testWidgets('resumed finished session is view-only (no log controls)', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    final started = DateTime.now().subtract(const Duration(hours: 2)).toUtc();
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'session-finished',
+        templateId: 'pull_b',
+        startedAt: started,
+        endedAt: started.add(const Duration(hours: 1)),
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 320,
+      ),
+    );
+    fake.loggedSets.add(
+      rust.LoggedSet(
+        id: 'finished-1',
+        sessionId: 'session-finished',
+        exerciseId: 'flat_db_press',
+        exerciseOrder: 1,
+        setNumber: 1,
+        weightLbs: 20,
+        reps: 8,
+        rir: 1,
+        isWarmup: false,
+        completedAt: started,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(routerProvider).go('/workout/session-finished');
+    await _pumpFrames(tester);
+
+    // The finished set is visible (view-only)...
+    await _scrollPlayerUntilFound(tester, find.textContaining('× 8'));
+    expect(find.textContaining('× 8'), findsWidgets);
+    // ...but there are no log controls: no LOG button/logger card,
+    // no edit/delete actions, swap disabled, Finish menu disabled.
+    expect(find.byKey(const ValueKey('log-set-button')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('edit-set-finished-1')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('delete-set-finished-1')),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<PopupMenuButton<String>>(
+            find.byKey(const ValueKey('workout-menu')),
+          )
+          .enabled,
+      isFalse,
+    );
+    final swapButton = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('swap-button')),
+    );
+    expect(swapButton.onPressed, isNull);
   });
 
   testWidgets('(a) back/discard during loading a finished session no-ops', (

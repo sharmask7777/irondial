@@ -47,6 +47,13 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
   Timer? _timer;
   bool _completed = false;
 
+  /// The one chime player for this drawer's lifetime, created lazily
+  /// on first use and disposed in [dispose] (never immediately after
+  /// `play()`, which could cut the chime off).
+  AudioPlayer? _player;
+
+  AudioPlayer get _chimePlayer => _player ??= AudioPlayer();
+
   @override
   void initState() {
     super.initState();
@@ -97,9 +104,7 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
     }
     if (widget.soundEnabled) {
       try {
-        final player = AudioPlayer();
-        await player.play(AssetSource('audio/chime.wav'));
-        await player.dispose();
+        await _chimePlayer.play(AssetSource('audio/chime.wav'));
       } catch (_) {
         // Guarded: no audio backend in tests/headless must not fail.
       }
@@ -116,6 +121,9 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
   @override
   void dispose() {
     _timer?.cancel();
+    final player = _player;
+    _player = null;
+    if (player != null) unawaited(player.dispose());
     super.dispose();
   }
 

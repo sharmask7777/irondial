@@ -1,5 +1,8 @@
 import '../src/rust/api.dart' as rust;
 
+/// Kilograms per pound, the exact conversion factor used both ways.
+const double kgPerLb = 0.45359237;
+
 /// Shared weight display formatting (SPEC §2).
 ///
 /// Canonical storage is ALWAYS lbs (`UserSettings`/`LoggedSet` fields
@@ -13,7 +16,17 @@ import '../src/rust/api.dart' as rust;
 /// `52.5 lb -> 24.0 kg`, `25 lb -> 11.5 kg`, `20 lb -> 9.0 kg`.
 double kgValue(double lbs) {
   if (!lbs.isFinite) return lbs;
-  return (lbs * 0.45359237 * 2).round() / 2;
+  return (lbs * kgPerLb * 2).round() / 2;
+}
+
+/// Exact inverse of the lbs→kg conversion (`kg / 0.45359237`), for
+/// turning a user-entered kg display value back into canonical lbs
+/// storage (e.g. the Settings bodyweight/dial-increment editors in
+/// kg mode). No rounding: display rounding already happened in
+/// [kgValue], so `kgValue(kgToLbs(80)) == 80.0`.
+double kgToLbs(double kg) {
+  if (!kg.isFinite) return kg;
+  return kg / kgPerLb;
 }
 
 /// Numeric part only, without a unit suffix and without a trailing

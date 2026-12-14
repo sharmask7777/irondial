@@ -6,6 +6,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:irondial/core/weight_format.dart';
 import 'package:irondial/main.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
@@ -127,9 +128,15 @@ void main() {
       tester,
       find.byKey(const ValueKey('bodyweight-field')),
     );
+    // Kg mode displays the stored 180 lbs converted (81.5 kg).
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText).first).controller
+          .text,
+      '81.5',
+    );
     await tester.enterText(
       find.byKey(const ValueKey('bodyweight-field')),
-      '175',
+      '80',
     );
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -154,7 +161,8 @@ void main() {
     expect(fake.savedSettingsHistory.length, 1);
     final saved = fake.savedSettingsHistory.single;
     expect(saved.unit, rust.WeightUnit.kg);
-    expect(saved.bodyweightLbs, 175);
+    // Entered 80 in kg mode -> stored back in lbs (exact inverse).
+    expect(saved.bodyweightLbs, closeTo(kgToLbs(80), 1e-9));
     expect(saved.splitMode, rust.SplitMode.threeDay);
     expect(saved.hapticsEnabled, isFalse);
     expect(find.textContaining('Settings saved'), findsOneWidget);

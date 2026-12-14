@@ -66,6 +66,18 @@ void main() {
       expect(kgValue(286.6), 130.0);
     });
 
+    test('kg roundtrip: 80 kg -> lbs -> display 80.0 kg', () {
+      final lbs = kgToLbs(80);
+      expect(lbs, closeTo(176.3698, 0.001));
+      expect(kgValue(lbs), 80.0);
+      expect(formatWeight(lbs, rust.WeightUnit.kg), '80 kg');
+      expect(displayValueToLbs(80, rust.WeightUnit.kg), lbs);
+      expect(displayValueToLbs(20, rust.WeightUnit.lbs), 20.0);
+      expect(kgToLbs(0), 0.0);
+      expect(kgToLbs(double.nan), isNaN);
+      expect(kgToLbs(double.infinity), double.infinity);
+    });
+
     test('kg tie rounds half away from zero (11.25 kg boundary)', () {
       // lbs whose exact conversion lands on the 11.25 kg tie between
       // 11.0 and 11.5 → rounds up to 11.5.
@@ -112,6 +124,35 @@ void main() {
     test('clamping can create duplicates that dedupe', () {
       expect(sanitizeDialIncrements([1, 4.9, 5]), [5.0]);
       expect(sanitizeDialIncrements([52.5, 52.5, 60]), [52.5]);
+    });
+
+    test('kg edit path: display values convert back then sanitize', () {
+      // Entered in kg mode: 2.5/5/10 kg -> lbs via exact inverse,
+      // then the usual [5, 52.5] lbs clamp/sort/dedupe.
+      final result = sanitizeDialIncrementsForUnit(
+        [10, 2.5, 5, 5],
+        rust.WeightUnit.kg,
+      );
+      expect(result.length, 3);
+      expect(result[0], closeTo(kgToLbs(2.5), 1e-9));
+      expect(result[1], closeTo(kgToLbs(5), 1e-9));
+      expect(result[2], closeTo(kgToLbs(10), 1e-9));
+      // 30 kg = 66.1 lb clamps to the 52.5 lb ceiling; lbs mode is
+      // unchanged (identity conversion into the same sanitizer).
+      expect(
+        sanitizeDialIncrementsForUnit([30], rust.WeightUnit.kg),
+        [52.5],
+      );
+      expect(
+        sanitizeDialIncrementsForUnit([30, 10], rust.WeightUnit.lbs),
+        [10.0, 30.0],
+      );
+      // Display side of the same path (lbs -> kg editor text).
+      expect(displayWeightForUnit(kgToLbs(80), rust.WeightUnit.kg), '80');
+      expect(
+        displayWeightForUnit(52.5, rust.WeightUnit.kg),
+        formatWeightValue(52.5, rust.WeightUnit.kg),
+      );
     });
   });
 

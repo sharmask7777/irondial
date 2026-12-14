@@ -378,18 +378,23 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     return (result, template.title);
   }
 
-  /// Effective rest for [exercise]: the Settings rest defaults
-  /// (`restCompoundSec` for compounds, `restIsolationSec` otherwise;
-  /// planned template rest only as a pre-settings fallback), then
-  /// the express choice (SPEC §3.1 "caps rest at 60–75s"): clamp
-  /// into the 60–75s band when express is on.
+  /// Effective rest for [exercise] — ruling (SPEC §3.3): the
+  /// per-exercise planned `restSeconds` is authoritative; the
+  /// Settings rest defaults (`restCompoundSec` for compounds,
+  /// `restIsolationSec` otherwise) are a FALLBACK only when the
+  /// planned rest is 0/unset. The express choice (SPEC §3.1 "caps
+  /// rest at 60–75s") then clamps the effective rest into the
+  /// 60–75s band when express is on.
   int _restSecondsFor(
     rust.TodayExerciseEntry entry,
     rust.ExerciseDefinition exercise,
   ) {
+    final planned = entry.planned.restSeconds;
     final settings = _settings;
-    final rest = settings == null
-        ? entry.planned.restSeconds
+    final rest = planned > 0
+        ? planned
+        : settings == null
+        ? planned
         : exercise.isCompound
         ? settings.restCompoundSec
         : settings.restIsolationSec;
@@ -417,7 +422,8 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   }
 
   Future<void> _logCurrentSet() async {
-    if (_logging || _entries.isEmpty) return;
+    // A finished (e.g. resumed) session is view-only.
+    if (_finished || _logging || _entries.isEmpty) return;
     final entry = _entries[_index];
     final exercise = _effectiveExercise(_index);
     final settings = _settings;
@@ -473,6 +479,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   }
 
   Future<void> _logWarmup(int warmupIndex, (double, int) warmup) async {
+    if (_finished) return;
     final entry = _entries[_index];
     final exercise = _effectiveExercise(_index);
     final set = rust.LoggedSet(
@@ -592,6 +599,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   /// type, reps (or seconds) stepper, RIR pills. Persists via
   /// `repository.updateSet`; exercise/warmup/set-number immutable.
   Future<void> _openEditSet(int index, rust.LoggedSet set) async {
+    if (_finished) return;
     final exercise = _effectiveExercise(index);
     final isIsometric = exercise.loadType == rust.LoadType.isometricSeconds;
     final isBodyweight = exercise.loadType == rust.LoadType.bodyweight;
@@ -738,6 +746,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   /// source for display; surviving stored set_numbers are unchanged
   /// (display numbers renumber — see the logged-sets card note).
   Future<void> _confirmDeleteSet(int index, rust.LoggedSet set) async {
+    if (_finished) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -825,8 +834,9 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
 
   Future<void> _openFinishSheet() async {
     // A discard delete in flight (or load/save busy) must not race
-    // into finishing a session that is being deleted.
-    if (_discarding || _loading || _savingFinish) return;
+    // into finishing a session that is being deleted; a finished
+    // session can never be finished again.
+    if (_finished || _discarding || _loading || _savingFinish) return;
     final playerContext = context;
     // Per-exercise best working set, computed from local logged sets.
     final bests = <String, String>{};
@@ -1046,7 +1056,10 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             PopupMenuButton<String>(
               key: const ValueKey('workout-menu'),
               tooltip: 'Finish/Discard',
-              enabled: !_loading && !_savingFinish && !_discarding,
+              // Defense-in-depth (core also rejects re-finishing): a
+              // finished session can never be re-finished from here.
+              enabled:
+                  !_loading && !_savingFinish && !_discarding && !_finished,
               onSelected: (value) {
                 if (value == 'finish') {
                   unawaited(_openFinishSheet());
@@ -1167,8 +1180,8 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                       ],
                       const SizedBox(height: 4),
                       Text(
-                        'Planned rest ${formatRestClock(entry.planned.restSeconds)}',
-                        key: const ValueKey('planned-rest'),
+                        'Rest ${formatRestClock(_restSecondsFor(entry, exercise))}',
+                        key: const ValueKey('effective-rest'),
                         style: const TextStyle(fontSize: 12),
                       ),
                       const SizedBox(height: 8),
@@ -1176,7 +1189,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                         alignment: Alignment.centerLeft,
                         child: OutlinedButton.icon(
                           key: const ValueKey('swap-button'),
-                          onPressed: _openSwapSheet,
+                          onPressed: _finished ? null : _openSwapSheet,
                           icon: const Icon(Icons.swap_horiz),
                           label: const Text('Swap'),
                         ),
@@ -1234,12 +1247,15 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                               'Warm-up: ${formatWeight(rec.warmupSets[i].$1, _unit)} '
                               '× ${rec.warmupSets[i].$2}',
                             ),
-                            trailing: TextButton(
-                              key: ValueKey('log-warmup-$i'),
-                              onPressed: () =>
-                                  unawaited(_logWarmup(i, rec.warmupSets[i])),
-                              child: const Text('Log warmup'),
-                            ),
+                            trailing: _finished
+                                ? null
+                                : TextButton(
+                                    key: ValueKey('log-warmup-$i'),
+                                    onPressed: () => unawaited(
+                                      _logWarmup(i, rec.warmupSets[i]),
+                                    ),
+                                    child: const Text('Log warmup'),
+                                  ),
                           ),
                     ],
                   ),
@@ -1282,35 +1298,43 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                                             '${formatWeight(set.weightLbs, _unit)} '
                                             '× ${set.reps} (RIR ${set.rir})',
                                 ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      key: ValueKey('edit-set-${set.id}'),
-                                      icon: const Icon(Icons.edit),
-                                      tooltip: 'Edit set',
-                                      onPressed: () =>
-                                          unawaited(_openEditSet(_index, set)),
-                                    ),
-                                    IconButton(
-                                      key: ValueKey('delete-set-${set.id}'),
-                                      icon: const Icon(Icons.delete),
-                                      tooltip: 'Delete set',
-                                      onPressed: () => unawaited(
-                                        _confirmDeleteSet(_index, set),
+                                // View-only when finished: no
+                                // edit/delete actions.
+                                trailing: _finished
+                                    ? null
+                                    : Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            key: ValueKey('edit-set-${set.id}'),
+                                            icon: const Icon(Icons.edit),
+                                            tooltip: 'Edit set',
+                                            onPressed: () => unawaited(
+                                              _openEditSet(_index, set),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            key: ValueKey(
+                                              'delete-set-${set.id}',
+                                            ),
+                                            icon: const Icon(Icons.delete),
+                                            tooltip: 'Delete set',
+                                            onPressed: () => unawaited(
+                                              _confirmDeleteSet(_index, set),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                  ],
-                                ),
                               );
                             },
                           ),
-                        const Text(
-                          'Tap edit/delete to fix a set. Numbers '
-                          'renumber here on screen; stored set '
-                          'numbers stay unchanged.',
-                          style: TextStyle(fontSize: 12),
-                        ),
+                        if (!_finished)
+                          const Text(
+                            'Tap edit/delete to fix a set. Numbers '
+                            'renumber here on screen; stored set '
+                            'numbers stay unchanged.',
+                            style: TextStyle(fontSize: 12),
+                          ),
                       ],
                     ),
                   ),
@@ -1341,9 +1365,10 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             },
           ),
         // Thumb-zone logger. Hidden while the rest drawer is open
-        // (Skip/complete/Next closes the drawer and brings it back);
+        // (Skip/complete/Next closes the drawer and brings it back)
+        // and on a finished session (view-only: no LOG controls);
         // this also keeps small screens within the viewport.
-        if (!_showRest)
+        if (!_showRest && !_finished)
           Card(
             margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
             child: Padding(

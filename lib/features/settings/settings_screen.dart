@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/powerbell_dial.dart';
@@ -30,6 +31,26 @@ List<double> sanitizeDialIncrements(Iterable<double> raw) {
   if (deduped.isEmpty) return [...PowerBellDial.defaultIncrements];
   return deduped;
 }
+
+/// Display text for a canonical lbs value in the editors: lbs as-is,
+/// kg via [formatWeightValue] (×0.45359237, rounded nearest 0.5).
+String displayWeightForUnit(double lbs, rust.WeightUnit unit) =>
+    formatWeightValue(lbs, unit);
+
+/// Inverse of [displayWeightForUnit] for an entered numeric value:
+/// kg display values convert back with the exact [kgToLbs] inverse;
+/// lbs values pass through unchanged.
+double displayValueToLbs(double value, rust.WeightUnit unit) =>
+    unit == rust.WeightUnit.kg ? kgToLbs(value) : value;
+
+/// [sanitizeDialIncrements] for editor values entered in [unit]:
+/// converts each kg value back to lbs first, then sanitizes in lbs.
+List<double> sanitizeDialIncrementsForUnit(
+  Iterable<double> rawDisplayValues,
+  rust.WeightUnit unit,
+) => sanitizeDialIncrements(
+  rawDisplayValues.map((value) => displayValueToLbs(value, unit)),
+);
 
 /// Equipment & Program Settings (SPEC §6 screen 5): unit, bodyweight,
 /// split, express default, optional-calf toggle, deload frequency +
@@ -83,8 +104,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         _unit = settings.unit;
-        _bodyweightController.text = formatDialWeight(
+        _bodyweightController.text = displayWeightForUnit(
           settings.bodyweightLbs,
+          settings.unit,
         );
         _split = settings.splitMode;
         _expressDefault = settings.expressModeDefault;
@@ -106,6 +128,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// [values] are canonical lbs; each field displays them converted
+  /// to the current [_unit] (kg: ×0.45359237 rounded nearest 0.5).
   void _setDialValues(List<double> values) {
     for (final controller in _dialControllers) {
       controller.dispose();
@@ -113,8 +137,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _dialControllers
       ..clear()
       ..addAll(
-        values.map((v) => TextEditingController(text: formatDialWeight(v))),
+        values.map(
+          (v) => TextEditingController(text: displayWeightForUnit(v, _unit)),
+        ),
       );
+  }
+
+  /// Re-express the bodyweight + dial editor texts in a new unit
+  /// without changing the underlying canonical lbs values (parsed in
+  /// the old unit, re-displayed in the new one).
+  void _convertEditorUnits(rust.WeightUnit from, rust.WeightUnit to) {
+    void convert(TextEditingController controller) {
+      final parsed = double.tryParse(controller.text.trim());
+      if (parsed == null || !parsed.isFinite) return;
+      controller.text = displayWeightForUnit(
+        displayValueToLbs(parsed, from),
+        to,
+      );
+    }
+
+    convert(_bodyweightController);
+    for (final controller in _dialControllers) {
+      convert(controller);
+    }
   }
 
   double? get _bodyweightValue =>
@@ -132,15 +177,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _save() async {
-    final bodyweight = _bodyweightValue;
-    if (bodyweight == null || !bodyweight.isFinite || bodyweight <= 0) {
+    final bodyweightDisplay = _bodyweightValue;
+    if (bodyweightDisplay == null ||
+        !bodyweightDisplay.isFinite ||
+        bodyweightDisplay <= 0) {
       _snack('Bodyweight must be greater than 0.');
       return;
     }
-    final dialValues = sanitizeDialIncrements(
-      _dialControllers.map(
-        (c) => double.tryParse(c.text.trim()) ?? double.nan,
-      ),
+    // Editors show the selected unit; storage is always lbs, so in
+    // kg mode convert the entered display values back (exact inverse).
+    final bodyweight = displayValueToLbs(bodyweightDisplay, _unit);
+    final dialValues = sanitizeDialIncrementsForUnit(
+      _dialControllers.map((c) => double.tryParse(c.text.trim()) ?? double.nan),
+      _unit,
     );
     final settings = rust.UserSettings(
       unit: _unit,
@@ -213,8 +262,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ],
                   selected: {_unit},
-                  onSelectionChanged: (selection) =>
-                      setState(() => _unit = selection.first),
+                  onSelectionChanged: (selection) {
+                    final next = selection.first;
+                    if (next == _unit) return;
+                    setState(() {
+                      _convertEditorUnits(_unit, next);
+                      _unit = next;
+                    });
+                  },
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -223,9 +278,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Bodyweight (lbs)',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText:
+                        'Bodyweight (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
+                    border: const OutlineInputBorder(),
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -316,6 +372,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
                 _sectionTitle(context, 'Rest timers (seconds)'),
+                const Text(
+                  'Fallback rest (compound/isolation) — exercises '
+                  'with a prescribed rest use it',
+                  style: TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
@@ -324,7 +386,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         controller: _restCompoundController,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: 'Compound',
+                          labelText: 'Fallback compound',
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -336,7 +398,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         controller: _restIsolationController,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: 'Isolation',
+                          labelText: 'Fallback isolation',
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -357,7 +419,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onChanged: (value) => setState(() => _sound = value),
                 ),
                 const SizedBox(height: 16),
-                _sectionTitle(context, 'PowerBell dial increments (lbs)'),
+                _sectionTitle(
+                  context,
+                  'PowerBell dial increments (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
+                ),
                 for (var i = 0; i < _dialControllers.length; i++)
                   Padding(
                     key: ValueKey('dial-row-$i'),
@@ -372,7 +437,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText: 'Notch ${i + 1} (lbs)',
+                              labelText:
+                                  'Notch ${i + 1} (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
                               border: const OutlineInputBorder(),
                             ),
                           ),
