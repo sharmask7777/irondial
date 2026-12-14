@@ -1,0 +1,14 @@
+#!/bin/sh
+# IronDial pre-push hook (Task 13): fast gates only — rustfmt, clippy
+# -D warnings, flutter analyze, scoped dart format check, cargo test,
+# flutter test. Coverage gates and e2e run in CI (tool/check_all.sh
+# --full / Task 15 workflows), not here, to keep pushes fast.
+#
+# Install once per clone:
+#   git config core.hooksPath .githooks
+#
+# Bypass in a genuine emergency with `git push --no-verify` (say why
+# in the PR/commit body). STDIN (refspecs) is intentionally unused:
+# the gates always run on the whole tree.
+ROOT="$(git rev-parse --show-toplevel)" || exit 1
+exec "$ROOT/tool/check_all.sh" "$@"
