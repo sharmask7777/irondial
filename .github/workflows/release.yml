@@ -1,0 +1,215 @@
+# IronDial release workflow: build unsigned/debug-signed artifacts and, on
+# push to main only, publish them as a GitHub Release.
+#
+# Signing honesty (do not "fix" by inventing secrets — see the release
+# notes body on the `release` job and README "Releases"):
+#   - Android: `flutter build apk --release` uses the release buildType in
+#     android/app/build.gradle.kts, which signs with the *debug* keys
+#     (signingConfigs.getByName("debug")); no upload keystore is configured.
+#     Installable for testing/sideloading, not Play-Store production signing.
+#   - iOS: built with `--no-codesign` (unsigned). GitHub runners have no
+#     Apple signing certificates/provisioning profiles, so the IPA is
+#     sideload-only after re-signing with your own certificate; it cannot be
+#     installed on stock iOS or submitted to TestFlight/the App Store as-is.
+#
+# Triggers:
+#   - push to main        -> prep + both builds + GitHub Release (tagged
+#                            v<version_name>+<run_number>, e.g. v0.1.0+42)
+#   - workflow_dispatch   -> prep + both builds ONLY (manual test runs).
+#                            The release job's `if:` (event_name == 'push')
+#                            skips it, so dispatch runs never create (or
+#                            collide with) a release tag. A skipped job is
+#                            green, not a failure.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Releases must not race each other: queue rather than cancel in-progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.50.3"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prep:
+    name: Prep (version/tag)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      build_number: ${{ steps.version.outputs.build_number }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse pubspec version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_LINE="$(grep -E '^version:' pubspec.yaml || true)"
+          if [ -z "$VERSION_LINE" ]; then
+            echo "::error::no 'version:' line found in pubspec.yaml" >&2
+            exit 1
+          fi
+          if ! echo "$VERSION_LINE" | grep -Eq '^version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+[[:space:]]*$'; then
+            echo "::error::pubspec version must match X.Y.Z+N, got: $VERSION_LINE" >&2
+            exit 1
+          fi
+          VERSION_NAME="$(echo "$VERSION_LINE" | sed -E 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+[[:space:]]*$/\1/')"
+          if [ -z "$VERSION_NAME" ]; then
+            echo "::error::failed to parse version_name from: $VERSION_LINE" >&2
+            exit 1
+          fi
+          BUILD_NUMBER="${{ github.run_number }}"
+          TAG="v${VERSION_NAME}+${BUILD_NUMBER}"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME build_number=$BUILD_NUMBER tag=$TAG"
+
+  build-android:
+    name: Android release APK
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: flutter pub get
+        run: flutter pub get
+      - name: Accept Android licenses (AGP may fetch the NDK)
+        run: yes | flutter doctor --android-licenses || true
+      - name: flutter build apk --release
+        run: >-
+          flutter build apk --release
+          --build-name=${{ needs.prep.outputs.version_name }}
+          --build-number=${{ needs.prep.outputs.build_number }}
+      - name: Verify libiron_bridge.so (arm64) in APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -f "$APK"
+          unzip -l "$APK" | grep -E "libiron_bridge\.so"
+          unzip -l "$APK" | grep -E "lib/arm64-v8a/libiron_bridge\.so"
+      - name: Rename APK to release name
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp build/app/outputs/flutter-apk/app-release.apk "irondial-${{ needs.prep.outputs.tag }}.apk"
+          ls -lh "irondial-${{ needs.prep.outputs.tag }}.apk"
+      - name: Upload Android release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: irondial-android-release
+          path: irondial-${{ needs.prep.outputs.tag }}.apk
+          if-no-files-found: error
+
+  build-ios:
+    name: iOS release IPA (unsigned)
+    needs: prep
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: flutter pub get
+        run: flutter pub get
+      - name: flutter build ios --release --no-codesign (unsigned)
+        run: >-
+          flutter build ios --release --no-codesign
+          --build-name=${{ needs.prep.outputs.version_name }}
+          --build-number=${{ needs.prep.outputs.build_number }}
+      - name: Package unsigned IPA and verify contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          APP_PATH="$(find build/ios/iphoneos -maxdepth 1 -name 'Runner.app' -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::Runner.app not found under build/ios/iphoneos/" >&2
+            ls -la build/ios/iphoneos/ >&2 || true
+            exit 1
+          fi
+          echo "app: $APP_PATH"
+          rm -rf Payload "irondial-${{ needs.prep.outputs.tag }}.ipa"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r "irondial-${{ needs.prep.outputs.tag }}.ipa" Payload
+          unzip -l "irondial-${{ needs.prep.outputs.tag }}.ipa" | grep -F "Payload/Runner.app/"
+          ls -lh "irondial-${{ needs.prep.outputs.tag }}.ipa"
+      - name: Upload iOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: irondial-ios-release
+          path: irondial-${{ needs.prep.outputs.tag }}.ipa
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [prep, build-android, build-ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # Push-to-main only: manual workflow_dispatch runs build artifacts for
+    # validation but must never create a release/tag. Skipped != failed.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: irondial-android-release
+          path: release-assets/android
+      - name: Download iOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: irondial-ios-release
+          path: release-assets/ios
+      - name: Create GitHub Release with APK + IPA
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prep.outputs.tag }}
+          name: IronDial ${{ needs.prep.outputs.tag }}
+          body: |
+            IronDial ${{ needs.prep.outputs.tag }} (version ${{ needs.prep.outputs.version_name }}+${{ needs.prep.outputs.build_number }}).
+
+            Built from commit ${{ github.sha }} by the Release workflow on push to `main`.
+
+            **Signing — please read before installing/distributing:**
+            - **Android APK is debug-signed.** The release buildType in `android/app/build.gradle.kts` uses the debug signing config (no upload keystore is configured), so this APK is for testing/sideloading only — it is not Play-Store production signed.
+            - **iOS IPA is unsigned.** It was built with `flutter build ios --release --no-codesign` because GitHub runners have no Apple signing certificates. Re-sign it with your own developer certificate/provisioning profile (or use Xcode/your own signing setup) before installing on a device, sideloading, or submitting to TestFlight/the App Store.
+          files: |
+            release-assets/android/irondial-${{ needs.prep.outputs.tag }}.apk
+            release-assets/ios/irondial-${{ needs.prep.outputs.tag }}.ipa
+          fail_on_unmatched_files: true
