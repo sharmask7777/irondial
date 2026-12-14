@@ -4,11 +4,12 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import 'frb_generated.dart';
-
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+part 'api.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `history_sets_for`, `load_all_session_details`, `lock_db`, `next_template`, `todays_recommendation_impl`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `source`
+// These functions are ignored because they are not marked as `pub`: `history_sets_for`, `invalid_input`, `load_all_session_details`, `lock_db`, `lock_poisoned`, `next_template`, `todays_recommendation_impl`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// Open (creating + seeding if needed) the database at `path` and
 /// return the owning handle. This is the Dart entry point.
@@ -18,51 +19,38 @@ Future<AppState> initDb({required String path}) =>
 Future<UserSettings> getSettings({required AppState state}) =>
     RustLib.instance.api.crateApiGetSettings(state: state);
 
-Future<void> saveSettings({
-  required AppState state,
-  required UserSettings settings,
-}) =>
+Future<void> saveSettings(
+        {required AppState state, required UserSettings settings}) =>
     RustLib.instance.api.crateApiSaveSettings(state: state, settings: settings);
 
 Future<List<ExerciseDefinition>> listExercises({required AppState state}) =>
     RustLib.instance.api.crateApiListExercises(state: state);
 
-Future<ExerciseDefinition> getExercise({
-  required AppState state,
-  required String exerciseId,
-}) => RustLib.instance.api.crateApiGetExercise(
-  state: state,
-  exerciseId: exerciseId,
-);
+Future<ExerciseDefinition> getExercise(
+        {required AppState state, required String exerciseId}) =>
+    RustLib.instance.api
+        .crateApiGetExercise(state: state, exerciseId: exerciseId);
 
 Future<List<WorkoutTemplate>> listTemplates({required AppState state}) =>
     RustLib.instance.api.crateApiListTemplates(state: state);
 
-Future<WorkoutTemplate> getTemplate({
-  required AppState state,
-  required String templateId,
-}) => RustLib.instance.api.crateApiGetTemplate(
-  state: state,
-  templateId: templateId,
-);
+Future<WorkoutTemplate> getTemplate(
+        {required AppState state, required String templateId}) =>
+    RustLib.instance.api
+        .crateApiGetTemplate(state: state, templateId: templateId);
 
 /// Next-workout helper data for the dashboard. `express` is the
 /// caller's express toggle (default it from
 /// `settings.express_mode_default`); see module docs for the
 /// next-template, optional-exercise, deload, history, and warm-up
 /// rules.
-Future<TodayWorkout> todaysRecommendation({
-  required AppState state,
-  required bool express,
-}) => RustLib.instance.api.crateApiTodaysRecommendation(
-  state: state,
-  express: express,
-);
+Future<TodayWorkout> todaysRecommendation(
+        {required AppState state, required bool express}) =>
+    RustLib.instance.api
+        .crateApiTodaysRecommendation(state: state, express: express);
 
-Future<void> createSession({
-  required AppState state,
-  required WorkoutSession session,
-}) =>
+Future<void> createSession(
+        {required AppState state, required WorkoutSession session}) =>
     RustLib.instance.api.crateApiCreateSession(state: state, session: session);
 
 Future<void> logSet({required AppState state, required LoggedSet set_}) =>
@@ -71,30 +59,26 @@ Future<void> logSet({required AppState state, required LoggedSet set_}) =>
 /// Finish a session, computing `total_volume_lbs` in the bridge via
 /// core `session_tonnage` over the full catalog (warm-ups excluded
 /// internally). Returns the finished session row.
-Future<WorkoutSession> finishSession({
-  required AppState state,
-  required String sessionId,
-  required DateTime endedAt,
-  int? perceivedFatigue,
-  String? notes,
-}) => RustLib.instance.api.crateApiFinishSession(
-  state: state,
-  sessionId: sessionId,
-  endedAt: endedAt,
-  perceivedFatigue: perceivedFatigue,
-  notes: notes,
-);
+Future<WorkoutSession> finishSession(
+        {required AppState state,
+        required String sessionId,
+        required DateTime endedAt,
+        int? perceivedFatigue,
+        String? notes}) =>
+    RustLib.instance.api.crateApiFinishSession(
+        state: state,
+        sessionId: sessionId,
+        endedAt: endedAt,
+        perceivedFatigue: perceivedFatigue,
+        notes: notes);
 
 Future<List<WorkoutSession>> listSessions({required AppState state}) =>
     RustLib.instance.api.crateApiListSessions(state: state);
 
-Future<SessionDetail> loadSession({
-  required AppState state,
-  required String sessionId,
-}) => RustLib.instance.api.crateApiLoadSession(
-  state: state,
-  sessionId: sessionId,
-);
+Future<SessionDetail> loadSession(
+        {required AppState state, required String sessionId}) =>
+    RustLib.instance.api
+        .crateApiLoadSession(state: state, sessionId: sessionId);
 
 /// Muscle recovery zones (always one entry per `MuscleGroup`),
 /// computed with the full catalog at `now = Utc::now()`.
@@ -110,13 +94,10 @@ Future<Map<MuscleGroup, double>> weeklyMuscleSets({required AppState state}) =>
 /// history. Passes the full catalog to core and pre-filters sets to
 /// the exercise; core skips warmup/isometric sets. `None` when no
 /// qualifying working set exists.
-Future<double?> best1RmForExercise({
-  required AppState state,
-  required String exerciseId,
-}) => RustLib.instance.api.crateApiBest1RmForExercise(
-  state: state,
-  exerciseId: exerciseId,
-);
+Future<double?> best1RmForExercise(
+        {required AppState state, required String exerciseId}) =>
+    RustLib.instance.api
+        .crateApiBest1RmForExercise(state: state, exerciseId: exerciseId);
 
 /// Deload auto-trigger flag (week multiple or two stalled high-fatigue
 /// sessions), delegating to core `should_suggest_deload`.
@@ -146,27 +127,23 @@ Future<String> exportCsv({required AppState state}) =>
 /// Exercises the user may swap in for `exercise_id`: same
 /// `swap_group_id` in the catalog, excluding the exercise itself.
 /// Errors if the source exercise is not in the catalog.
-Future<List<ExerciseDefinition>> swapCandidates({
-  required AppState state,
-  required String exerciseId,
-}) => RustLib.instance.api.crateApiSwapCandidates(
-  state: state,
-  exerciseId: exerciseId,
-);
+Future<List<ExerciseDefinition>> swapCandidates(
+        {required AppState state, required String exerciseId}) =>
+    RustLib.instance.api
+        .crateApiSwapCandidates(state: state, exerciseId: exerciseId);
 
 /// Ramp-up sets for a would-be first exercise: core
 /// `warmup_sets_for` when `exercise_order == 1`, empty otherwise.
 /// Uses the settings' dial increments. This is the standalone form
 /// of the gating [`todays_recommendation`] applies per entry.
-Future<List<(double, int)>> warmupSetsForFirstExercise({
-  required AppState state,
-  required int exerciseOrder,
-  required double targetWeightLbs,
-}) => RustLib.instance.api.crateApiWarmupSetsForFirstExercise(
-  state: state,
-  exerciseOrder: exerciseOrder,
-  targetWeightLbs: targetWeightLbs,
-);
+Future<List<(double, int)>> warmupSetsForFirstExercise(
+        {required AppState state,
+        required int exerciseOrder,
+        required double targetWeightLbs}) =>
+    RustLib.instance.api.crateApiWarmupSetsForFirstExercise(
+        state: state,
+        exerciseOrder: exerciseOrder,
+        targetWeightLbs: targetWeightLbs);
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AppState>>
 abstract class AppState implements RustOpaqueInterface {
@@ -182,12 +159,40 @@ abstract class AppState implements RustOpaqueInterface {
       RustLib.instance.api.crateApiAppStateOpenInMemory();
 }
 
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeError>>
-abstract class BridgeError implements RustOpaqueInterface {}
+enum BenchAngle {
+  none,
+  flat0,
+  incline30,
+  incline45,
+  upright85,
+  ;
+}
 
-enum BenchAngle { none, flat0, incline30, incline45, upright85 }
+@freezed
+sealed class BridgeError with _$BridgeError implements FrbException {
+  const BridgeError._();
 
-enum DipBarHeight { none, low79Cm, mid86Cm, high93Cm }
+  const factory BridgeError.db({
+    required String message,
+  }) = BridgeError_Db;
+  const factory BridgeError.portability({
+    required String message,
+  }) = BridgeError_Portability;
+  const factory BridgeError.lockPoisoned({
+    required String message,
+  }) = BridgeError_LockPoisoned;
+  const factory BridgeError.invalidInput({
+    required String message,
+  }) = BridgeError_InvalidInput;
+}
+
+enum DipBarHeight {
+  none,
+  low79Cm,
+  mid86Cm,
+  high93Cm,
+  ;
+}
 
 class ExerciseDefinition {
   final String id;
@@ -260,9 +265,18 @@ class ExerciseDefinition {
           svgPoseKey == other.svgPoseKey;
 }
 
-enum KneeLoad { none }
+enum KneeLoad {
+  none,
+  ;
+}
 
-enum LoadType { dumbbellPerHand, singleDumbbell, bodyweight, isometricSeconds }
+enum LoadType {
+  dumbbellPerHand,
+  singleDumbbell,
+  bodyweight,
+  isometricSeconds,
+  ;
+}
 
 class LoggedSet {
   final String id;
@@ -338,6 +352,7 @@ enum MuscleGroup {
   forearms,
   core,
   calves,
+  ;
 }
 
 class NextTargetRecommendation {
@@ -426,13 +441,21 @@ class PlannedExercise {
           isOptional == other.isOptional;
 }
 
-enum RecoveryZone { fatigued, recovering, ready }
+enum RecoveryZone {
+  fatigued,
+  recovering,
+  ready,
+  ;
+}
 
 class SessionDetail {
   final WorkoutSession session;
   final List<LoggedSet> sets;
 
-  const SessionDetail({required this.session, required this.sets});
+  const SessionDetail({
+    required this.session,
+    required this.sets,
+  });
 
   @override
   int get hashCode => session.hashCode ^ sets.hashCode;
@@ -446,7 +469,11 @@ class SessionDetail {
           sets == other.sets;
 }
 
-enum SplitMode { fourDay, threeDay }
+enum SplitMode {
+  fourDay,
+  threeDay,
+  ;
+}
 
 /// One planned exercise of today's workout with its core exercise
 /// definition and progression recommendation (warm-ups already gated:
@@ -585,7 +612,11 @@ class UserSettings {
           dialIncrementsLbs == other.dialIncrementsLbs;
 }
 
-enum WeightUnit { lbs, kg }
+enum WeightUnit {
+  lbs,
+  kg,
+  ;
+}
 
 class WorkoutSession {
   final String id;

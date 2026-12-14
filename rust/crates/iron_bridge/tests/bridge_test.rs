@@ -425,7 +425,21 @@ fn test_bridge_swap_candidates_same_group_only() {
         "horiz_push group minus the source exercise"
     );
     assert!(candidates.iter().all(|e| e.swap_group_id == "horiz_push"));
-    assert!(swap_candidates(&state, "no-such-exercise".to_string()).is_err());
+
+    // Failing op: the error must carry an inspectable `message`
+    // (populated from the underlying Display) — this is the field
+    // generated Dart reads on BridgeError.
+    let err = swap_candidates(&state, "no-such-exercise".to_string()).unwrap_err();
+    match &err {
+        iron_bridge::api::BridgeError::Db { message, .. } => {
+            assert!(
+                message.contains("no-such-exercise"),
+                "Db message should name the missing exercise, got: {message}"
+            );
+            assert_eq!(err.to_string(), *message, "Display is the message");
+        }
+        other => panic!("expected BridgeError::Db, got {other:?}"),
+    }
 }
 
 #[test]

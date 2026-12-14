@@ -21,8 +21,9 @@
 //! mirrors they would cross to Dart as opaque handles). Core domain
 //! types (`UserSettings`, `ExerciseDefinition`, …) are otherwise
 //! passed through unchanged so Dart mirrors the Rust models in
-//! SPEC §5.1; `BridgeError` remains a typed Rust error and reaches
-//! Dart as an opaque exception type (see task-7-report.md).
+//! SPEC §5.1; `BridgeError` variants are struct-style with an
+//! inspectable `message: String` field, so generated Dart exception
+//! subclasses expose the failure text (see the enum's docs).
 //!
 //! # Bridge-owned decisions (documented for Dart callers)
 //!
@@ -284,16 +285,62 @@ pub struct _SessionDetailMirror {
 /// poisoned mutex would otherwise cause; `InvalidInput` covers
 /// bridge-level validation (e.g. a template exercise missing from the
 /// catalog).
+///
+/// Every variant is struct-style and carries a `message: String`
+/// field populated from the underlying error's `Display` (with the
+/// variant's context prefix) at construction time. `message` is what
+/// generated Dart reads on the exception — without it `BridgeError`
+/// crossed to Dart as a field-less opaque handle. `Display` for the
+/// enum is exactly `message`.
+///
+/// The typed inner errors (`IronDbError` / `PortabilityError`) are
+/// deliberately **not** stored as payloads: they embed
+/// `rusqlite::Error` and other types FRB cannot translate, and
+/// carrying them makes codegen classify the whole enum as opaque in
+/// Dart again (verified — the `message` field then disappears from
+/// the generated bindings). Their full `Display` text, including
+/// nested context, is preserved in `message`, and the variant kind
+/// (`Db` vs `Portability` vs …) is retained for Rust matching.
 #[derive(Debug, thiserror::Error)]
 pub enum BridgeError {
-    #[error("database error: {0}")]
-    Db(#[from] IronDbError),
-    #[error("portability error: {0}")]
-    Portability(#[from] PortabilityError),
-    #[error("AppState lock poisoned: {0}")]
-    LockPoisoned(String),
-    #[error("invalid input: {0}")]
-    InvalidInput(String),
+    #[error("{message}")]
+    Db { message: String },
+    #[error("{message}")]
+    Portability { message: String },
+    #[error("{message}")]
+    LockPoisoned { message: String },
+    #[error("{message}")]
+    InvalidInput { message: String },
+}
+
+impl From<IronDbError> for BridgeError {
+    fn from(source: IronDbError) -> Self {
+        Self::Db {
+            message: format!("database error: {source}"),
+        }
+    }
+}
+
+impl From<PortabilityError> for BridgeError {
+    fn from(source: PortabilityError) -> Self {
+        Self::Portability {
+            message: format!("portability error: {source}"),
+        }
+    }
+}
+
+impl BridgeError {
+    fn lock_poisoned(detail: String) -> Self {
+        Self::LockPoisoned {
+            message: format!("AppState lock poisoned: {detail}"),
+        }
+    }
+
+    fn invalid_input(detail: String) -> Self {
+        Self::InvalidInput {
+            message: format!("invalid input: {detail}"),
+        }
+    }
 }
 
 pub type BridgeResult<T> = Result<T, BridgeError>;
@@ -326,7 +373,7 @@ impl AppState {
     fn lock_db(&self) -> BridgeResult<MutexGuard<'_, IronDb>> {
         self.db
             .lock()
-            .map_err(|poisoned| BridgeError::LockPoisoned(poisoned.to_string()))
+            .map_err(|poisoned| BridgeError::lock_poisoned(poisoned.to_string()))
     }
 }
 
@@ -383,7 +430,7 @@ fn next_template(
         .collect();
     templates.sort_by(|a, b| a.day_order.cmp(&b.day_order).then_with(|| a.id.cmp(&b.id)));
     if templates.is_empty() {
-        return Err(BridgeError::InvalidInput(format!(
+        return Err(BridgeError::invalid_input(format!(
             "no templates seeded for split mode {:?}",
             settings.split_mode
         )));
@@ -444,7 +491,7 @@ fn todays_recommendation_impl(db: &IronDb, express: bool) -> BridgeResult<TodayW
             .find(|exercise| exercise.id == planned.exercise_id)
             .cloned()
             .ok_or_else(|| {
-                BridgeError::InvalidInput(format!(
+                BridgeError::invalid_input(format!(
                     "template {} plans exercise {} which is not in the catalog",
                     template.id, planned.exercise_id
                 ))

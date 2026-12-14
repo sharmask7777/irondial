@@ -13,4 +13,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_rust_bridge: ^2.13.0
+  # Exact pin (not SPEC §4.3's ^2.13.0) so the Dart runtime matches the
+  # Rust `=2.13.0` pin for the generated bindings; Task 8 owns the
+  # final constraint decision (see task-7-report.md).
+  flutter_rust_bridge: 2.13.0
+  # Required by FRB 2.13 codegen for the struct-variant BridgeError
+  # exception classes (@freezed sealed classes in generated Dart).
+  freezed_annotation: 2.4.4
+
+dev_dependencies:
+  # Exact version: the 2.13.0 codegen dependency checker mishandles
+  # caret constraints (upstream issue #3241).
+  freezed: 2.5.8
+  build_runner: ^2.4.0

@@ -3,6 +3,16 @@ name = "iron_bridge"
 version = "0.1.0"
 edition = "2021"
 
+# FRB-generated Dart loads the native library by stem name
+# `iron_bridge` (libiron_bridge.{so,dylib,a}); build it as cdylib +
+# staticlib so Flutter/mobile bundling can link it. `rlib` is kept as
+# a third type: with only cdylib+staticlib, cargo builds no rlib and
+# the integration tests in tests/ fail to link (`unresolved module
+# iron_bridge`, E0433 — verified), and Rust consumers could not link
+# the crate at all.
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
 [dependencies]
 iron_core = { path = "../iron_core" }
 chrono = { version = "0.4", features = ["serde"] }
