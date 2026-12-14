@@ -2,6 +2,9 @@
 // material_ui (same widget library, new package); see pubspec.yaml.
 import 'package:material_ui/material_ui.dart';
 
+import '../core/weight_format.dart';
+import '../src/rust/api.dart' as rust;
+
 /// Formats a dial weight without a trailing `.0` (`20`, `22.5`).
 String formatDialWeight(double value) {
   if (value == value.roundToDouble()) return value.toInt().toString();
@@ -17,7 +20,7 @@ class PowerBellDial extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.increments = defaultIncrements,
-    this.unit = 'lbs',
+    this.weightUnit = rust.WeightUnit.lbs,
     this.enabled = true,
     super.key,
   });
@@ -44,9 +47,14 @@ class PowerBellDial extends StatelessWidget {
   /// Currently selected weight. Values outside [increments] snap to
   /// the nearest notch for display of the stepper position.
   final double value;
+
+  /// Canonical lbs values (storage/display conversion to kg happens
+  /// only in labels, via [formatWeight]).
   final List<double> increments;
   final ValueChanged<double>? onChanged;
-  final String unit;
+
+  /// Display unit for the current-weight label and notch chips.
+  final rust.WeightUnit weightUnit;
   final bool enabled;
 
   int get _index {
@@ -80,7 +88,7 @@ class PowerBellDial extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Dial ${formatDialWeight(increments[index])} $unit',
+            'Dial ${formatWeight(increments[index], weightUnit)}',
             key: const ValueKey('dial-current'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
@@ -111,7 +119,9 @@ class PowerBellDial extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 2),
                         child: ChoiceChip(
                           key: ValueKey('dial-notch-${increments[i]}'),
-                          label: Text(formatDialWeight(increments[i])),
+                          label: Text(
+                            formatWeightValue(increments[i], weightUnit),
+                          ),
                           selected: selected,
                           onSelected: enabled ? (_) => _emit(i) : null,
                         ),

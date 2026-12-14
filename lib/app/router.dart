@@ -4,16 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/analytics/analytics_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/history/history_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/workout_player/workout_player_screen.dart';
 
 /// App navigation (SPEC §6): four bottom-nav tabs —
 /// Today (`/`), Analytics (`/analytics`), History (`/history`) and
 /// Settings (`/settings`) — plus the full-screen Active Workout
 /// Player (`/workout/:sessionId`) pushed outside the shell so it has
-/// no bottom bar. Task 9 replaced the Today/workout placeholders
-/// with real features; Analytics/History/Settings placeholders
-/// below remain for Task 10.
+/// no bottom bar. All screens are real features (Tasks 9–10).
 final routerProvider = Provider<GoRouter>((ref) => createAppRouter());
 
 /// Builds a fresh [GoRouter] (a new instance per ProviderScope, so
@@ -42,7 +43,7 @@ GoRouter createAppRouter() {
             routes: [
               GoRoute(
                 path: '/analytics',
-                builder: (context, state) => const AnalyticsPlaceholderScreen(),
+                builder: (context, state) => const AnalyticsScreen(),
               ),
             ],
           ),
@@ -50,7 +51,7 @@ GoRouter createAppRouter() {
             routes: [
               GoRoute(
                 path: '/history',
-                builder: (context, state) => const HistoryPlaceholderScreen(),
+                builder: (context, state) => const HistoryScreen(),
               ),
             ],
           ),
@@ -58,7 +59,7 @@ GoRouter createAppRouter() {
             routes: [
               GoRoute(
                 path: '/settings',
-                builder: (context, state) => const SettingsPlaceholderScreen(),
+                builder: (context, state) => const SettingsScreen(),
               ),
             ],
           ),
@@ -115,45 +116,6 @@ class _AppShell extends StatelessWidget {
         },
         destinations: _destinations,
       ),
-    );
-  }
-}
-
-/// Placeholder for Visual Analytics (SPEC §6 screen 3; Task 10).
-class AnalyticsPlaceholderScreen extends StatelessWidget {
-  const AnalyticsPlaceholderScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Analytics')),
-      body: const Center(child: Text('Analytics placeholder')),
-    );
-  }
-}
-
-/// Placeholder for History & Portability (SPEC §6 screen 4; Task 10).
-class HistoryPlaceholderScreen extends StatelessWidget {
-  const HistoryPlaceholderScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('History')),
-      body: const Center(child: Text('History placeholder')),
-    );
-  }
-}
-
-/// Placeholder for Equipment & Program Settings (SPEC §6 screen 5; Task 10).
-class SettingsPlaceholderScreen extends StatelessWidget {
-  const SettingsPlaceholderScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: const Center(child: Text('Settings placeholder')),
     );
   }
 }

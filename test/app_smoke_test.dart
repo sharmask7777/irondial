@@ -32,18 +32,18 @@ void main() {
     expect(find.text('Start Workout'), findsOneWidget);
 
     // Scroll the dashboard to the bottom nav tab bar is always
-    // visible; switching tabs shows the Task 10 placeholders.
+    // visible; switching tabs shows the real Task 10 screens.
     await tester.tap(find.text('Analytics'));
     await tester.pumpAndSettle();
-    expect(find.text('Analytics placeholder'), findsOneWidget);
+    expect(find.text('Weekly muscle volume'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    expect(find.text('History placeholder'), findsOneWidget);
+    expect(find.text('Export JSON'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Settings placeholder'), findsOneWidget);
+    expect(find.text('Weight unit'), findsOneWidget);
 
     await tester.tap(find.text('Today'));
     await tester.pumpAndSettle();

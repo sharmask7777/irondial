@@ -275,6 +275,19 @@ final recoveryMapProvider =
       return ref.watch(ironDialRepositoryProvider).recoveryMap();
     });
 
+/// One-shot manual deload override set from the Settings
+/// "Start Deload Week" button: the next workout started from the
+/// dashboard is created with `isDeload: true` (and passed to the
+/// player as `?deload=true`), then this resets to false.
+///
+/// Limitation (documented): the bridge's `todaysRecommendation`
+/// takes only `express` and computes its own deload flag internally
+/// (`should_suggest_deload`), so the *recommendation entries* for
+/// that workout are not recomputed as deload — only the session row
+/// and player chip are. A forced-deload bridge parameter is the
+/// proper follow-up.
+final manualDeloadProvider = StateProvider<bool>((ref) => false);
+
 /// Rolling 7-day weighted sets per muscle (Task 9/10).
 final weeklyMuscleSetsProvider = FutureProvider<Map<rust.MuscleGroup, double>>((
   ref,

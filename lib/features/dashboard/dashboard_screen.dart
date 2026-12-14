@@ -111,13 +111,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   ) async {
     final repository = ref.read(ironDialRepositoryProvider);
     final sessions = ref.read(sessionsProvider).valueOrNull ?? const [];
+    // Manual deload override from Settings ("Start Deload Week"):
+    // `createSession` accepts `isDeload` on the session row, so the
+    // queued override is recorded there and passed to the player.
+    // The bridge recommendation entries still come from its own
+    // internal deload schedule (see manualDeloadProvider docs).
+    final effectiveDeload =
+        today.isDeloadSuggested || ref.read(manualDeloadProvider);
     final sessionId = 'session-${now.microsecondsSinceEpoch}';
     final session = rust.WorkoutSession(
       id: sessionId,
       templateId: today.template.id,
       startedAt: now.toUtc(),
       weekNumber: rawMesocycleWeek(sessions, now),
-      isDeload: today.isDeloadSuggested,
+      isDeload: effectiveDeload,
       isExpress: express,
       totalVolumeLbs: 0,
     );
@@ -130,12 +137,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       );
       return;
     }
+    // One-shot: consumed by this session start.
+    ref.read(manualDeloadProvider.notifier).state = false;
     if (!mounted) return;
     await context.push(
       '/workout/$sessionId'
       '?templateId=${Uri.encodeComponent(today.template.id)}'
       '&express=$express'
-      '&deload=${today.isDeloadSuggested}',
+      '&deload=$effectiveDeload',
     );
     if (!mounted) return;
     // The workout may have been finished or discarded: refresh every

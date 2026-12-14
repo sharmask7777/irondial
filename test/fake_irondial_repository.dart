@@ -271,14 +271,35 @@ class FakeIronDialRepository implements IronDialRepository {
   /// groups) so tests can prove the Dart defensive filter.
   List<rust.ExerciseDefinition>? swapCandidatesOverride;
 
+  // -- Task 10 capture/config state ----------------------------------
+
+  /// Every settings object passed to [saveSettings], in call order.
+  final List<rust.UserSettings> savedSettingsHistory = [];
+
+  /// When non-null, [weeklyMuscleSets] returns this verbatim (groups
+  /// absent from the map read as 0.0 in the UI).
+  Map<rust.MuscleGroup, double>? weeklyMuscleSetsOverride;
+
+  /// Per-exercise bridge best-1RM values for [best1RmForExercise].
+  final Map<String, double> best1RmByExercise = {};
+
+  int exportBackupCalls = 0;
+  int exportCsvCalls = 0;
+  int importBackupCalls = 0;
+  String? lastImportJson;
+
+  /// When set, [importBackup] throws this (after counting the call).
+  Object? importErrorToThrow;
+
   /// Test helper: rebuild settings with one flag flipped.
   void updateSettings({
     bool? includeOptionalCalves,
     bool? expressModeDefault,
     double? bodyweightLbs,
+    rust.WeightUnit? unit,
   }) {
     settings = rust.UserSettings(
-      unit: settings.unit,
+      unit: unit ?? settings.unit,
       bodyweightLbs: bodyweightLbs ?? settings.bodyweightLbs,
       splitMode: settings.splitMode,
       expressModeDefault: expressModeDefault ?? settings.expressModeDefault,
@@ -470,6 +491,7 @@ class FakeIronDialRepository implements IronDialRepository {
 
   @override
   Future<void> saveSettings(rust.UserSettings newSettings) async {
+    savedSettingsHistory.add(newSettings);
     settings = newSettings;
   }
 
@@ -660,13 +682,16 @@ class FakeIronDialRepository implements IronDialRepository {
   };
 
   @override
-  Future<Map<rust.MuscleGroup, double>> weeklyMuscleSets() async => {
-    for (final group in rust.MuscleGroup.values)
-      group: group == rust.MuscleGroup.chestMid ? 4.0 : 0.0,
-  };
+  Future<Map<rust.MuscleGroup, double>> weeklyMuscleSets() async =>
+      weeklyMuscleSetsOverride ??
+      {
+        for (final group in rust.MuscleGroup.values)
+          group: group == rust.MuscleGroup.chestMid ? 4.0 : 0.0,
+      };
 
   @override
-  Future<double?> best1RmForExercise(String exerciseId) async => null;
+  Future<double?> best1RmForExercise(String exerciseId) async =>
+      best1RmByExercise[exerciseId];
 
   @override
   Future<bool> shouldSuggestDeload() async => deloadSuggested;
@@ -693,11 +718,22 @@ class FakeIronDialRepository implements IronDialRepository {
   }
 
   @override
-  Future<String> exportBackup() async => '{}';
+  Future<String> exportBackup() async {
+    exportBackupCalls++;
+    return '{"format":"irondial-test-backup"}';
+  }
 
   @override
-  Future<void> importBackup(String json) async {}
+  Future<void> importBackup(String json) async {
+    importBackupCalls++;
+    lastImportJson = json;
+    final error = importErrorToThrow;
+    if (error != null) throw error;
+  }
 
   @override
-  Future<String> exportCsv() async => '';
+  Future<String> exportCsv() async {
+    exportCsvCalls++;
+    return 'id,weight_lbs,reps\n1,20,8\n';
+  }
 }

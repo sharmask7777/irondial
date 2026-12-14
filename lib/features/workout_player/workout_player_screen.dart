@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/equipment_badges.dart';
@@ -102,6 +103,15 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         : fromSettings;
   }
 
+  /// Display unit from settings (canonical storage stays lbs).
+  rust.WeightUnit get _unit => _settings?.unit ?? rust.WeightUnit.lbs;
+
+  /// Tonnage display: unchanged `N lbs` in lbs mode; kg-mode converts
+  /// with the shared 0.5-rounding formatter.
+  String _formatTonnage(double lbs) => _unit == rust.WeightUnit.kg
+      ? formatWeight(lbs, _unit)
+      : '${lbs.toStringAsFixed(0)} lbs';
+
   double _snap(double weight) {
     final increments = _increments;
     var best = increments.first;
@@ -135,11 +145,12 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   /// completed sessions (excluding the current session), take the
   /// most recent such session whose sets match by `exerciseId` **or**
   /// `swappedFromId`, and render that session's matching sets in
-  /// logged order: `Last: <first set weight> lb × <reps joined ", ">`
+  /// logged order: `Last: <first set weight> × <reps joined ", ">`
   /// (weight 0 → seconds form `Last: 20s, 30s`). Best-effort: any
   /// repository failure yields an empty cache (no Last line).
   Future<Map<String, String>> _loadLastLines(
     IronDialRepository repository,
+    rust.WeightUnit unit,
   ) async {
     try {
       final sessions =
@@ -182,7 +193,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
           final first = matching.first;
           result[key] = first.weightLbs == 0
               ? 'Last: ${matching.map((s) => '${s.reps}s').join(', ')}'
-              : 'Last: ${formatDialWeight(first.weightLbs)} lb '
+              : 'Last: ${formatWeight(first.weightLbs, unit)} '
                     '× ${matching.map((s) => '${s.reps}').join(', ')}';
           break;
         }
@@ -261,7 +272,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
 
       // Ghost "Last:" cache (once, from completed history). The
       // resumed sets/detail were already fetched first, above.
-      final lastLines = await _loadLastLines(repository);
+      final lastLines = await _loadLastLines(repository, settings.unit);
       final swapOverrides = <int, rust.ExerciseDefinition>{};
       final swappedFrom = <int, String>{};
       for (final set in resumed) {
@@ -383,7 +394,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       final weight =
           _weightByIndex[nextIndex] ??
           _entries[nextIndex].recommendation.suggestedWeightLbs;
-      parts.add('Dial ${formatDialWeight(_snap(weight))} lb');
+      parts.add('Dial ${formatWeight(_snap(weight), _unit)}');
     }
     return 'Next Up: ${parts.join(' · ')}';
   }
@@ -597,7 +608,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                       ),
                       Expanded(
                         child: Text(
-                          '${formatDialWeight(weight)} lb',
+                          formatWeight(weight, _unit),
                           key: const ValueKey('edit-weight-value'),
                           textAlign: TextAlign.center,
                         ),
@@ -614,6 +625,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                   PowerBellDial(
                     value: _snap(weight),
                     increments: _increments,
+                    weightUnit: _unit,
                     onChanged: (value) => setDialogState(() => weight = value),
                   ),
                 Row(
@@ -714,7 +726,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Delete set?'),
         content: Text(
-          'Delete ${formatDialWeight(set.weightLbs)} lb × ${set.reps}?',
+          'Delete ${formatWeight(set.weightLbs, _unit)} × ${set.reps}?',
         ),
         actions: [
           TextButton(
@@ -815,7 +827,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         bests[exercise.name] =
             exercise.loadType == rust.LoadType.isometricSeconds
             ? 'best hold ${best.reps}s'
-            : 'best ${formatDialWeight(best.weightLbs)} lb '
+            : 'best ${formatWeight(best.weightLbs, _unit)} '
                   '× ${best.reps}';
       }
     }
@@ -901,10 +913,8 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                   const SizedBox(height: 8),
                   Text(
                     resultTonnage == null
-                        ? 'Estimated tonnage: '
-                              '${localTonnage.toStringAsFixed(0)} lbs'
-                        : 'Total tonnage: '
-                              '${resultTonnage!.toStringAsFixed(0)} lbs',
+                        ? 'Estimated tonnage: ${_formatTonnage(localTonnage)}'
+                        : 'Total tonnage: ${_formatTonnage(resultTonnage!)}',
                     key: const ValueKey('finish-tonnage'),
                   ),
                   const SizedBox(height: 8),
@@ -1128,7 +1138,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                             Chip(
                               key: const ValueKey('dial-chip'),
                               label: Text(
-                                'Dial ${formatDialWeight(_weightByIndex[_index] ?? 0)} lb',
+                                'Dial ${formatWeight(_weightByIndex[_index] ?? 0, _unit)}',
                               ),
                             ),
                           Chip(label: Text(exercise.tempo)),
@@ -1174,7 +1184,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                             ? 'Suggested: ${rec.suggestedReps}s '
                                   '× ${rec.suggestedSets} sets'
                             : 'Suggested: '
-                                  '${formatDialWeight(rec.suggestedWeightLbs)} lb '
+                                  '${formatWeight(rec.suggestedWeightLbs, _unit)} '
                                   '× ${rec.suggestedReps} reps '
                                   '× ${rec.suggestedSets} sets',
                       ),
@@ -1198,7 +1208,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                         for (var i = 0; i < rec.warmupSets.length; i++)
                           ListTile(
                             title: Text(
-                              'Warm-up: ${formatDialWeight(rec.warmupSets[i].$1)} lb '
+                              'Warm-up: ${formatWeight(rec.warmupSets[i].$1, _unit)} '
                               '× ${rec.warmupSets[i].$2}',
                             ),
                             trailing: TextButton(
@@ -1238,12 +1248,15 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                               return ListTile(
                                 dense: true,
                                 title: Text(
-                                  set.isWarmup
+                                  set.weightLbs == 0
+                                      ? '${set.isWarmup ? 'Warm-up: ' : 'Set $workingNo: '}'
+                                            '${set.reps}s (RIR ${set.rir})'
+                                      : set.isWarmup
                                       ? 'Warm-up: '
-                                            '${formatDialWeight(set.weightLbs)} lb '
+                                            '${formatWeight(set.weightLbs, _unit)} '
                                             '× ${set.reps}'
                                       : 'Set $workingNo: '
-                                            '${formatDialWeight(set.weightLbs)} lb '
+                                            '${formatWeight(set.weightLbs, _unit)} '
                                             '× ${set.reps} (RIR ${set.rir})',
                                 ),
                                 trailing: Row(
@@ -1322,14 +1335,15 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                           _weightByIndex[_index] ??
                           _snap(rec.suggestedWeightLbs),
                       increments: _increments,
+                      weightUnit: _unit,
                       onChanged: (value) =>
                           setState(() => _weightByIndex[_index] = value),
                     )
                   else if (isBodyweight) ...[
                     Text(
-                      'Bodyweight $bodyweightLbs lb + added '
-                      '${formatDialWeight(added)} lb = '
-                      '${formatDialWeight(totalLoad)} lb',
+                      'Bodyweight ${formatWeight(bodyweightLbs, _unit)} + added '
+                      '${formatWeight(added, _unit)} = '
+                      '${formatWeight(totalLoad, _unit)}',
                     ),
                     Row(
                       children: [
@@ -1358,7 +1372,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                         color: const Color(0xFFEF4444),
                         child: Text(
                           'Warning: total load exceeds the '
-                          '$dipBarMaxLoadLbs lbs dip-bar max.',
+                          '${formatWeight(dipBarMaxLoadLbs, _unit)} dip-bar max.',
                         ),
                       ),
                   ] else if (isIsometric)

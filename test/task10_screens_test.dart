@@ -1,0 +1,465 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:irondial/main.dart';
+import 'package:irondial/providers/repository.dart';
+import 'package:irondial/src/rust/api.dart' as rust;
+
+import 'fake_irondial_repository.dart';
+
+Widget _testApp(FakeIronDialRepository fake) {
+  return ProviderScope(
+    overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    child: const IronDialApp(),
+  );
+}
+
+Future<void> _pumpFrames(WidgetTester tester, [int times = 16]) async {
+  for (var i = 0; i < times; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Scroll the visible ListView upward until [finder] exists, then
+/// make sure it is on screen (for tap targets below the fold).
+Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 24; i++) {
+    if (finder.evaluate().isNotEmpty) {
+      await tester.ensureVisible(finder.first);
+      await tester.pump(const Duration(milliseconds: 50));
+      return;
+    }
+    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+rust.LoggedSet _set({
+  required String id,
+  required String sessionId,
+  required String exerciseId,
+  required double weightLbs,
+  required int reps,
+  int setNumber = 1,
+  int exerciseOrder = 1,
+  bool isWarmup = false,
+}) => rust.LoggedSet(
+  id: id,
+  sessionId: sessionId,
+  exerciseId: exerciseId,
+  exerciseOrder: exerciseOrder,
+  setNumber: setNumber,
+  weightLbs: weightLbs,
+  reps: reps,
+  rir: 1,
+  isWarmup: isWarmup,
+  completedAt: DateTime.utc(2026, 1, 1),
+);
+
+rust.WorkoutSession _session({
+  required String id,
+  required DateTime startedAt,
+  DateTime? endedAt,
+  double totalVolumeLbs = 0,
+  int? perceivedFatigue,
+  bool isDeload = false,
+  bool isExpress = false,
+}) => rust.WorkoutSession(
+  id: id,
+  templateId: 'push_a',
+  startedAt: startedAt,
+  endedAt: endedAt,
+  weekNumber: 1,
+  isDeload: isDeload,
+  isExpress: isExpress,
+  totalVolumeLbs: totalVolumeLbs,
+  perceivedFatigue: perceivedFatigue,
+);
+
+class _FakeFilePicker extends FilePicker {
+  _FakeFilePicker(this.result);
+
+  final FilePickerResult? result;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async => result;
+}
+
+FilePickerResult _jsonResult(String content) => FilePickerResult([
+  PlatformFile(
+    name: 'backup.json',
+    size: content.length,
+    bytes: Uint8List.fromList(utf8.encode(content)),
+  ),
+]);
+
+void main() {
+  testWidgets('settings toggles persist via saveSettings', (tester) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('kg'));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('bodyweight-field')),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('bodyweight-field')),
+      '175',
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await _scrollUntilFound(tester, find.text('3-Day'));
+    await tester.tap(find.text('3-Day'));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('haptics-toggle')),
+    );
+    await tester.tap(find.byKey(const ValueKey('haptics-toggle')));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('settings-save')),
+    );
+    await tester.tap(find.byKey(const ValueKey('settings-save')));
+    await tester.pumpAndSettle();
+
+    expect(fake.savedSettingsHistory.length, 1);
+    final saved = fake.savedSettingsHistory.single;
+    expect(saved.unit, rust.WeightUnit.kg);
+    expect(saved.bodyweightLbs, 175);
+    expect(saved.splitMode, rust.SplitMode.threeDay);
+    expect(saved.hapticsEnabled, isFalse);
+    expect(find.textContaining('Settings saved'), findsOneWidget);
+  });
+
+  testWidgets('dial editor reset restores the 15 Cube Club defaults', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    // Mutate: delete the first notch, then reset.
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('dial-delete-0')),
+    );
+    await tester.tap(find.byKey(const ValueKey('dial-delete-0')));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('dial-reset')),
+    );
+    await tester.tap(find.byKey(const ValueKey('dial-reset')));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('settings-save')),
+    );
+    await tester.tap(find.byKey(const ValueKey('settings-save')));
+    await tester.pumpAndSettle();
+
+    final saved = fake.savedSettingsHistory.single;
+    expect(saved.dialIncrementsLbs.length, 15);
+    expect(saved.dialIncrementsLbs.first, 5.0);
+    expect(saved.dialIncrementsLbs.last, 52.5);
+  });
+
+  testWidgets('import cancel at confirm dialog never calls importBackup', (
+    tester,
+  ) async {
+    FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('import-json')));
+    await tester.pumpAndSettle();
+    expect(find.text('Replace all IronDial data?'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('import-cancel')));
+    await tester.pumpAndSettle();
+
+    expect(fake.importBackupCalls, 0);
+    expect(fake.lastImportJson, isNull);
+  });
+
+  testWidgets('import confirm calls importBackup once with file content', (
+    tester,
+  ) async {
+    FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('import-json')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('import-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(fake.importBackupCalls, 1);
+    expect(fake.lastImportJson, '{"x":1}');
+    expect(find.textContaining('Import complete'), findsOneWidget);
+  });
+
+  testWidgets('analytics bars show Under/Optimal/High from fake data', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 3600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fake = FakeIronDialRepository();
+    fake.weeklyMuscleSetsOverride = {
+      rust.MuscleGroup.chestUpper: 14, // Optimal (12-16)
+      rust.MuscleGroup.chestMid: 20, // High (>16)
+      rust.MuscleGroup.biceps: 4, // Under (<8)
+    };
+    fake.best1RmByExercise['flat_db_press'] = 27.5;
+
+    final now = DateTime.now();
+    final weekAgo = now.subtract(const Duration(days: 7));
+    fake.sessions.addAll([
+      _session(
+        id: 'hist-a1',
+        startedAt: weekAgo,
+        endedAt: weekAgo.add(const Duration(hours: 1)),
+      ),
+      _session(
+        id: 'hist-a2',
+        startedAt: now,
+        endedAt: now.add(const Duration(minutes: 30)),
+      ),
+    ]);
+    fake.loggedSets.addAll([
+      _set(
+        id: 'a1s1',
+        sessionId: 'hist-a1',
+        exerciseId: 'flat_db_press',
+        weightLbs: 20,
+        reps: 8,
+      ),
+      _set(
+        id: 'a2s1',
+        sessionId: 'hist-a2',
+        exerciseId: 'flat_db_press',
+        weightLbs: 22.5,
+        reps: 8,
+      ),
+      _set(
+        id: 'a2s2',
+        sessionId: 'hist-a2',
+        exerciseId: 'flat_db_press',
+        weightLbs: 22.5,
+        reps: 10,
+        setNumber: 2,
+      ),
+    ]);
+
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Analytics'));
+    await _pumpFrames(tester, 30);
+
+    expect(find.text('Optimal'), findsWidgets);
+    expect(find.text('High'), findsWidgets);
+    expect(find.text('Under'), findsWidgets);
+    expect(find.textContaining('14.0 / 12-16'), findsOneWidget);
+    expect(find.textContaining('Bridge best 1RM: 27.5 lb'), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
+
+    // Heatmap: today's seeded session shades today; tapping shows it.
+    final todayKey =
+        'heatmap-day-${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('heatmap-month-label')),
+    );
+    await tester.tap(find.byKey(ValueKey(todayKey)));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.textContaining('Push A'), findsWidgets);
+  });
+
+  testWidgets('history expansion shows sets with PR tag', (tester) async {
+    final fake = FakeIronDialRepository();
+    final oldStart = DateTime.utc(2026, 1, 1, 10);
+    final newStart = DateTime.utc(2026, 1, 8, 10);
+    fake.sessions.addAll([
+      _session(
+        id: 'old1',
+        startedAt: oldStart,
+        endedAt: oldStart.add(const Duration(hours: 1)),
+        totalVolumeLbs: 300,
+      ),
+      _session(
+        id: 'new1',
+        startedAt: newStart,
+        endedAt: newStart.add(const Duration(hours: 1)),
+        totalVolumeLbs: 320,
+        perceivedFatigue: 4,
+      ),
+    ]);
+    fake.loggedSets.addAll([
+      _set(
+        id: 'old-s1',
+        sessionId: 'old1',
+        exerciseId: 'flat_db_press',
+        weightLbs: 15,
+        reps: 10,
+      ),
+      _set(
+        id: 'new-w',
+        sessionId: 'new1',
+        exerciseId: 'flat_db_press',
+        weightLbs: 10,
+        reps: 10,
+        isWarmup: true,
+      ),
+      _set(
+        id: 'new-s1',
+        sessionId: 'new1',
+        exerciseId: 'flat_db_press',
+        weightLbs: 20,
+        reps: 8,
+      ),
+    ]);
+
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    // Newest first: the Jan 8 Push A card leads.
+    expect(
+      find.byKey(const ValueKey('session-title-new1')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('session-title-new1')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('20 lb × 8'), findsOneWidget);
+    expect(find.textContaining('Warm-up: 10 lb × 10'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pr-new-s1')), findsOneWidget);
+    expect(find.text('PR'), findsOneWidget);
+  });
+
+  testWidgets('failed import shows BridgeError message', (tester) async {
+    FilePicker.platform = _FakeFilePicker(_jsonResult('not-a-backup'));
+    final fake = FakeIronDialRepository()
+      ..importErrorToThrow = rust.BridgeError.db(
+        message: 'bad backup: schema v99',
+      );
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('import-json')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('import-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(fake.importBackupCalls, 1);
+    expect(find.textContaining('bad backup: schema v99'), findsOneWidget);
+  });
+
+  testWidgets('Start Deload Week marks next started session deload once', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('start-deload-button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('start-deload-button')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(container.read(manualDeloadProvider), isTrue);
+
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    // Consumed one-shot; the created session + player are deload.
+    expect(container.read(manualDeloadProvider), isFalse);
+    expect(fake.sessions.any((s) => s.isDeload), isTrue);
+    expect(find.text('DELOAD'), findsOneWidget);
+  });
+
+  testWidgets('kg setting converts player dial + chips display', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository()
+      ..updateSettings(unit: rust.WeightUnit.kg);
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    // Suggested 20 lb displays as 9 kg everywhere in the player
+    // (dial-current label + setup dial chip both read 'Dial 9 kg').
+    final dialCurrent = tester.widget<Text>(
+      find.byKey(const ValueKey('dial-current')),
+    );
+    expect(dialCurrent.data, 'Dial 9 kg');
+    expect(find.text('Dial 9 kg'), findsWidgets);
+  });
+}
