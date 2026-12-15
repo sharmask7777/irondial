@@ -21,6 +21,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:irondial/main.dart' as app;
+import 'package:irondial/widgets/exercise_skeleton.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
@@ -183,6 +184,62 @@ void main() {
       'first exercise',
     );
     debugPrint('integration_test: player loaded first exercise');
+
+    // How-to sheet (exercise tutoring): open via the player button,
+    // assert the guide sections + skeleton diagram for the pilot
+    // flat_db_press exercise (real bridge data), then close and
+    // continue the existing flow unchanged.
+    debugPrint('integration_test: opening How to sheet');
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('howto-button')),
+      'howto button',
+    );
+    await _waitFor(
+      tester,
+      find.byKey(const ValueKey('howto-sheet')),
+      'how-to sheet',
+    );
+    expect(find.byKey(const ValueKey('howto-diagram')), findsOneWidget);
+    expect(find.byType(ExerciseSkeleton), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Flat Dumbbell Bench Press animation'),
+      findsWidgets,
+    );
+    expect(find.text('Flat Dumbbell Bench Press'), findsWidgets);
+    expect(find.text('Setup'), findsWidgets);
+    expect(find.text('Do'), findsWidgets);
+    expect(find.text('Breathe'), findsWidgets);
+    expect(find.text('Common mistakes'), findsWidgets);
+    expect(find.text('Knee-safe cue'), findsWidgets);
+    // First seeded form cue of flat_db_press (real bridge data).
+    expect(find.text('Feet flat and relaxed; zero leg drive.'), findsWidgets);
+    debugPrint('integration_test: how-to sheet sections visible');
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('howto-close')),
+      'how-to close button',
+    );
+    // Modal exit animation: poll until the sheet leaves the tree
+    // (LOG SET is in the tree under the sheet, so waiting for it
+    // would not prove the sheet closed).
+    final sheetFinder = find.byKey(const ValueKey('howto-sheet'));
+    final closeDeadline = DateTime.now().add(const Duration(seconds: 30));
+    while (sheetFinder.evaluate().isNotEmpty &&
+        DateTime.now().isBefore(closeDeadline)) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+    expect(sheetFinder, findsNothing);
+    await _waitFor(
+      tester,
+      find.byKey(const ValueKey('log-set-button')),
+      'logger after how-to close',
+    );
+    debugPrint('integration_test: back in player after how-to close');
+
     expect(
       find.byKey(const ValueKey('dial-chip')),
       findsOneWidget,
