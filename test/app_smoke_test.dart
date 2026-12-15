@@ -41,6 +41,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Export JSON'), findsOneWidget);
 
+    await tester.tap(find.text('Tracker'));
+    await tester.pumpAndSettle();
+    expect(find.text('training + check-ins'), findsOneWidget);
+
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Weight unit'), findsOneWidget);

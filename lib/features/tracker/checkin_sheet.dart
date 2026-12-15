@@ -131,6 +131,10 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
     ref.invalidate(recentCheckinsProvider);
     ref.invalidate(streakProvider);
     ref.invalidate(bodyweightTrendProvider);
+    if (bodyweightLbs != null) {
+      // logBodyweight mirrors the latest weight into settings.
+      ref.invalidate(settingsProvider);
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
   }

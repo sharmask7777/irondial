@@ -285,6 +285,10 @@ class FakeIronDialRepository implements IronDialRepository {
   /// card error/retry tests).
   Object? computeReadinessErrorToThrow;
 
+  /// Every [computeReadiness] call count (Task 7 settings-save
+  /// invalidation tests: saving settings must re-fetch readiness).
+  int computeReadinessCalls = 0;
+
   /// Every session id passed to [deleteSession] (call recording for
   /// discard-guard tests; recorded even when the delete then fails).
   final List<String> deletedSessionIds = [];
@@ -1066,6 +1070,7 @@ class FakeIronDialRepository implements IronDialRepository {
     String date,
     DateTime asOf,
   ) async {
+    computeReadinessCalls++;
     final error = computeReadinessErrorToThrow;
     if (error != null) throw error;
     final checkin = await getCheckin(date);

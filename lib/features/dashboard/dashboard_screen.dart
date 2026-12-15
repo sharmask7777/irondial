@@ -70,26 +70,6 @@ int mesocycleDisplayWeek(int rawWeek, int deloadFrequencyWeeks) {
 DateTime _dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
 
-/// Consecutive completed-session days ending today (or yesterday,
-/// so a streak is not lost before today's workout is logged).
-int streakDays(List<rust.WorkoutSession> sessions, DateTime now) {
-  final days = {
-    for (final session in sessions)
-      if (session.endedAt != null) _dateOnly(session.endedAt!.toLocal()),
-  };
-  var cursor = _dateOnly(now);
-  if (!days.contains(cursor)) {
-    cursor = cursor.subtract(const Duration(days: 1));
-    if (!days.contains(cursor)) return 0;
-  }
-  var streak = 0;
-  while (days.contains(cursor)) {
-    streak++;
-    cursor = cursor.subtract(const Duration(days: 1));
-  }
-  return streak;
-}
-
 /// Today dashboard (SPEC §6 screen 1): hero split card, muscle
 /// heatmap, weekly consistency strip, warm-up checklist.
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -239,6 +219,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final weeklySets =
         ref.watch(weeklyMuscleSetsProvider).valueOrNull ??
         const <rust.MuscleGroup, double>{};
+    // Forgiving tracker streak (training + check-ins, gap days
+    // bridged) replaces the old strict session-only streak.
+    final streak = ref.watch(streakProvider).valueOrNull ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('IronDial')),
@@ -365,7 +348,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         const SizedBox(height: 8),
                         _WeeklyStrip(sessions: sessions, now: now),
                         const SizedBox(height: 8),
-                        Text('Streak: ${streakDays(sessions, now)} day(s)'),
+                        Text('Streak: $streak day(s)'),
                         Text('Week $week of $frequency'),
                       ],
                     ),

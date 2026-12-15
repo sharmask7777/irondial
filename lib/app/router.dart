@@ -8,13 +8,15 @@ import '../features/analytics/analytics_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/tracker/tracker_screen.dart';
 import '../features/workout_player/workout_player_screen.dart';
 
-/// App navigation (SPEC §6): four bottom-nav tabs —
-/// Today (`/`), Analytics (`/analytics`), History (`/history`) and
-/// Settings (`/settings`) — plus the full-screen Active Workout
-/// Player (`/workout/:sessionId`) pushed outside the shell so it has
-/// no bottom bar. All screens are real features (Tasks 9–10).
+/// App navigation (SPEC §6): five bottom-nav tabs —
+/// Today (`/`), Analytics (`/analytics`), History (`/history`),
+/// Settings (`/settings`) and Tracker (`/tracker`) — plus the
+/// full-screen Active Workout Player (`/workout/:sessionId`) pushed
+/// outside the shell so it has no bottom bar. All screens are real
+/// features (Tasks 9–10, tracker Task 7).
 final routerProvider = Provider<GoRouter>((ref) => createAppRouter());
 
 /// Builds a fresh [GoRouter] (a new instance per ProviderScope, so
@@ -63,6 +65,14 @@ GoRouter createAppRouter() {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/tracker',
+                builder: (context, state) => const TrackerScreen(),
+              ),
+            ],
+          ),
         ],
       ),
       GoRoute(
@@ -94,7 +104,7 @@ GoRouter createAppRouter() {
   );
 }
 
-/// Scaffold owning the bottom navigation bar for the four tabs.
+/// Scaffold owning the bottom navigation bar for the five tabs.
 class _AppShell extends StatelessWidget {
   const _AppShell({required this.navigationShell});
 
@@ -105,6 +115,7 @@ class _AppShell extends StatelessWidget {
     NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Analytics'),
     NavigationDestination(icon: Icon(Icons.history), label: 'History'),
     NavigationDestination(icon: Icon(Icons.settings), label: 'Settings'),
+    NavigationDestination(icon: Icon(Icons.favorite_border), label: 'Tracker'),
   ];
 
   @override

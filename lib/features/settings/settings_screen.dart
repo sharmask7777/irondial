@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/tracker_dates.dart';
 import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
@@ -73,9 +74,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _expressDefault = false;
   bool _includeCalves = false;
   int _deloadFrequency = 6;
-  // Loaded sleep target, preserved across saves until the Task 7
-  // stepper binds it (saving must never reset it to a default).
+  // Sleep target (minutes), edited via the stepper below
+  // (360-600 in 30-minute steps, spec §Data Model).
   int _sleepTargetMinutes = 450;
+  // Bodyweight editor text as loaded/converted, so a save can tell
+  // whether the user actually edited the field (only then does the
+  // save also log today's bodyweight entry, spec §UI Settings).
+  String _loadedBodyweightText = '';
   final TextEditingController _restCompoundController = TextEditingController();
   final TextEditingController _restIsolationController =
       TextEditingController();
@@ -110,11 +115,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           settings.bodyweightLbs,
           settings.unit,
         );
+        _loadedBodyweightText = _bodyweightController.text;
         _split = settings.splitMode;
         _expressDefault = settings.expressModeDefault;
         _includeCalves = settings.includeOptionalCalves;
         _deloadFrequency = settings.deloadFrequencyWeeks.clamp(4, 8);
-        _sleepTargetMinutes = settings.sleepTargetMinutes;
+        _sleepTargetMinutes = settings.sleepTargetMinutes.clamp(360, 600);
         _restCompoundController.text = '${settings.restCompoundSec}';
         _restIsolationController.text = '${settings.restIsolationSec}';
         _haptics = settings.hapticsEnabled;
@@ -160,6 +166,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     convert(_bodyweightController);
+    // The converted display (possibly kg-rounded) is the new loaded
+    // baseline: a pure unit toggle must not count as an edit.
+    _loadedBodyweightText = _bodyweightController.text.trim();
     for (final controller in _dialControllers) {
       convert(controller);
     }
@@ -208,20 +217,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       dialIncrementsLbs: Float64List.fromList(dialValues),
       sleepTargetMinutes: _sleepTargetMinutes,
     );
+    // Editing the bodyweight scalar logs today's entry as well
+    // (spec §UI Settings): the core mirrors it into settings, and
+    // the value saved above is the same lbs number, so order is
+    // save-then-log. A unit toggle alone (text re-baselined in
+    // [_convertEditorUnits]) is not an edit and logs nothing.
+    final bodyweightEdited =
+        _bodyweightController.text.trim() != _loadedBodyweightText;
     try {
       await ref.read(ironDialRepositoryProvider).saveSettings(settings);
     } catch (error) {
       _snack('Could not save settings: $error');
       return;
     }
+    String? logError;
+    if (bodyweightEdited) {
+      final today = localDateString(DateTime.now());
+      try {
+        await ref
+            .read(ironDialRepositoryProvider)
+            .logBodyweight(today, bodyweight, today);
+        _loadedBodyweightText = _bodyweightController.text.trim();
+      } catch (error) {
+        logError = '$error';
+      }
+    }
     // T9 lesson: saving settings must not leave dashboard data
-    // stale — invalidate every dashboard/recovery/provider.
+    // stale — invalidate every dashboard/recovery/provider. The
+    // sleep target feeds readiness scoring, so the tracker
+    // providers refresh too (ready today + every historic date,
+    // recent check-ins and the streak).
     ref.invalidate(settingsProvider);
     ref.invalidate(todaysRecommendationProvider);
     ref.invalidate(todaysRecommendationExpressProvider);
     ref.invalidate(recoveryMapProvider);
     ref.invalidate(weeklyMuscleSetsProvider);
-    _snack('Settings saved.');
+    ref.invalidate(readinessTodayProvider);
+    ref.invalidate(readinessForDateProvider);
+    ref.invalidate(recentCheckinsProvider);
+    ref.invalidate(streakProvider);
+    if (bodyweightEdited && logError == null) {
+      ref.invalidate(bodyweightTrendProvider);
+    }
+    _snack(
+      logError == null
+          ? 'Settings saved.'
+          : 'Settings saved, but could not log bodyweight: $logError',
+    );
   }
 
   void _snack(String message) {
@@ -294,6 +336,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       style: TextStyle(color: Color(0xFFEF4444), fontSize: 12),
                     ),
                   ),
+                const SizedBox(height: 16),
+                _sectionTitle(context, 'Sleep'),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Sleep target')),
+                    IconButton(
+                      key: const ValueKey('sleep-target-minus'),
+                      icon: const Icon(Icons.remove),
+                      tooltip: 'Less sleep target',
+                      onPressed: _sleepTargetMinutes <= 360
+                          ? null
+                          : () => setState(
+                              () => _sleepTargetMinutes =
+                                  (_sleepTargetMinutes - 30).clamp(360, 600),
+                            ),
+                    ),
+                    Text(
+                      '${_sleepTargetMinutes ~/ 60}h '
+                      '${_sleepTargetMinutes % 60}m',
+                      key: const ValueKey('sleep-target-value'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    IconButton(
+                      key: const ValueKey('sleep-target-plus'),
+                      icon: const Icon(Icons.add),
+                      tooltip: 'More sleep target',
+                      onPressed: _sleepTargetMinutes >= 600
+                          ? null
+                          : () => setState(
+                              () => _sleepTargetMinutes =
+                                  (_sleepTargetMinutes + 30).clamp(360, 600),
+                            ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 _sectionTitle(context, 'Split'),
                 SegmentedButton<rust.SplitMode>(
