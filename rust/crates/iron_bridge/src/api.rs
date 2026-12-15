@@ -923,6 +923,12 @@ pub fn compute_readiness(
 /// local end dates) as of `today`. Pure core scoring — no DB access,
 /// so `state` is unused and kept for the uniform FRB signature; the
 /// result type is the shared [`BridgeResult`] and never errors.
+///
+/// # Errors
+///
+/// Never errors in practice: pure scoring has no failure path (an
+/// unparseable `today` scores 0). The [`BridgeResult`] wrapper exists
+/// only for the uniform FRB entry-point signature.
 // FRB entry point: generated glue passes owned values, so
 // taking references would break the generated bindings.
 #[allow(clippy::needless_pass_by_value)]

@@ -240,6 +240,12 @@ Future<ReadinessReport> computeReadiness({
 /// local end dates) as of `today`. Pure core scoring — no DB access,
 /// so `state` is unused and kept for the uniform FRB signature; the
 /// result type is the shared [`BridgeResult`] and never errors.
+///
+/// # Errors
+///
+/// Never errors in practice: pure scoring has no failure path (an
+/// unparseable `today` scores 0). The [`BridgeResult`] wrapper exists
+/// only for the uniform FRB entry-point signature.
 Future<int> trackerStreak({
   required AppState state,
   required List<String> activeDates,
