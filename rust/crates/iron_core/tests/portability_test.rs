@@ -1,5 +1,8 @@
 use chrono::{DateTime, Utc};
-use iron_core::models::{LoggedSet, SplitMode, UserSettings, WeightUnit, WorkoutSession};
+use iron_core::models::{
+    BodyweightLog, DayCheckin, LoggedSet, Measurement, MeasurementSite, SplitMode, UserSettings,
+    WeightUnit, WorkoutSession,
+};
 use iron_core::portability::{export_backup, export_csv, import_backup};
 use iron_core::{IronDb, SessionDetail};
 use serde_json::{json, Value};
@@ -125,17 +128,117 @@ fn normalized_export(db: &IronDb) -> Value {
     value
 }
 
+fn sample_checkin(date: &str) -> DayCheckin {
+    DayCheckin {
+        date: date.to_string(),
+        sleep_minutes: 420,
+        sleep_quality: 4,
+        soreness: 1,
+        joint_pain: 0,
+        morning_fatigue: 2,
+        notes: Some("slept okay".to_string()),
+        created_at: ts("2026-12-15T06:30:00Z"),
+    }
+}
+
+fn sample_measurement(date: &str, site: MeasurementSite, value_cm: f64) -> Measurement {
+    Measurement {
+        date: date.to_string(),
+        site,
+        value_cm,
+        created_at: ts("2026-12-15T06:35:00Z"),
+    }
+}
+
+/// Populate tracker rows (inserted out of date order so export ordering
+/// is observable). Logging bodyweight mirrors the latest-by-date value
+/// (179.0 on 2026-12-12) into settings.
+fn populate_tracker(db: &IronDb) {
+    db.upsert_checkin(&sample_checkin("2026-12-12"), "2026-12-15")
+        .unwrap();
+    db.upsert_checkin(&sample_checkin("2026-12-10"), "2026-12-15")
+        .unwrap();
+    db.log_bodyweight("2026-12-12", 179.0, "2026-12-15")
+        .unwrap();
+    db.log_bodyweight("2026-12-10", 180.0, "2026-12-15")
+        .unwrap();
+    db.upsert_measurement(&sample_measurement(
+        "2026-12-12",
+        MeasurementSite::Waist,
+        80.0,
+    ))
+    .unwrap();
+    db.upsert_measurement(&sample_measurement(
+        "2026-12-10",
+        MeasurementSite::Chest,
+        100.0,
+    ))
+    .unwrap();
+    db.upsert_measurement(&sample_measurement(
+        "2026-12-12",
+        MeasurementSite::Chest,
+        101.5,
+    ))
+    .unwrap();
+}
+
+fn seed_stale_tracker(db: &IronDb) {
+    db.upsert_checkin(&sample_checkin("2026-01-05"), "2026-12-15")
+        .unwrap();
+    db.log_bodyweight("2026-01-05", 200.0, "2026-12-15")
+        .unwrap();
+    db.upsert_measurement(&sample_measurement(
+        "2026-01-05",
+        MeasurementSite::Calf,
+        35.0,
+    ))
+    .unwrap();
+}
+
+fn tracker_lists(db: &IronDb) -> (Vec<DayCheckin>, Vec<BodyweightLog>, Vec<Measurement>) {
+    (
+        db.list_checkins("2020-01-01", "2030-12-31").unwrap(),
+        db.list_bodyweight().unwrap(),
+        db.list_measurements().unwrap(),
+    )
+}
+
+/// Build a v1-shaped fixture by hand from a v2 export: `schema_version` 1,
+/// no tracker sections, and the original 11-field settings object
+/// (no `sleep_target_minutes`).
+fn v1_fixture_from(exported: &str) -> Value {
+    let mut value: Value = serde_json::from_str(exported).unwrap();
+    value["schema_version"] = json!(1);
+    let object = value.as_object_mut().unwrap();
+    for section in ["bodyweight_logs", "checkins", "measurements"] {
+        let _ = object.remove(section);
+    }
+    value["settings"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sleep_target_minutes")
+        .unwrap();
+    value
+}
+
 struct Snapshot {
     settings: UserSettings,
     detail: SessionDetail,
     backup: Value,
+    checkins: Vec<DayCheckin>,
+    bodyweight: Vec<BodyweightLog>,
+    measurements: Vec<Measurement>,
 }
 
 fn snapshot(db: &IronDb, detail: SessionDetail) -> Snapshot {
+    let (checkins, bodyweight, measurements) = tracker_lists(db);
     Snapshot {
         settings: db.get_settings().unwrap(),
         detail,
         backup: normalized_export(db),
+        checkins,
+        bodyweight,
+        measurements,
     }
 }
 
@@ -155,6 +258,10 @@ fn assert_unchanged(db: &IronDb, snap: &Snapshot) {
         snap.backup,
         "backup content changed after rejected import"
     );
+    let (checkins, bodyweight, measurements) = tracker_lists(db);
+    assert_eq!(checkins, snap.checkins, "check-ins changed");
+    assert_eq!(bodyweight, snap.bodyweight, "bodyweight logs changed");
+    assert_eq!(measurements, snap.measurements, "measurements changed");
 }
 
 #[test]
@@ -177,15 +284,22 @@ fn test_json_backup_restore_lossless() {
     assert_eq!(
         keys,
         vec![
+            "bodyweight_logs",
+            "checkins",
             "exercises",
             "exported_at",
+            "measurements",
             "schema_version",
             "sessions",
             "settings",
             "templates"
         ]
     );
-    assert_eq!(value["schema_version"], json!(1));
+    assert_eq!(value["schema_version"], json!(2));
+    // No tracker rows were populated: the v2 sections are present but empty.
+    assert_eq!(value["bodyweight_logs"], json!([]));
+    assert_eq!(value["checkins"], json!([]));
+    assert_eq!(value["measurements"], json!([]));
     assert!(value["exported_at"].is_string());
     let entry = &value["sessions"][0];
     assert!(
@@ -398,4 +512,343 @@ fn test_csv_export_headers_and_rows() {
     let empty = IronDb::open_in_memory().unwrap();
     let csv = export_csv(&empty).unwrap();
     assert_eq!(csv.lines().count(), 1);
+}
+
+#[test]
+fn test_v2_roundtrip_lossless_incl_tracker() {
+    let src = IronDb::open_in_memory().unwrap();
+    let expected_detail = populate(&src, &custom_settings());
+    populate_tracker(&src);
+    let expected_settings = src.get_settings().unwrap();
+    let expected_tracker = tracker_lists(&src);
+    let exported = export_backup(&src).unwrap();
+
+    let value: Value = serde_json::from_str(&exported).unwrap();
+    assert_eq!(value["schema_version"], json!(2));
+    // Deterministic ordering: by date, measurements by (date, site).
+    let checkin_dates: Vec<&str> = value["checkins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["date"].as_str().unwrap())
+        .collect();
+    assert_eq!(checkin_dates, vec!["2026-12-10", "2026-12-12"]);
+    let bodyweight_dates: Vec<&str> = value["bodyweight_logs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["date"].as_str().unwrap())
+        .collect();
+    assert_eq!(bodyweight_dates, vec!["2026-12-10", "2026-12-12"]);
+    let measurement_keys: Vec<(&str, &str)> = value["measurements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| (row["date"].as_str().unwrap(), row["site"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        measurement_keys,
+        vec![
+            ("2026-12-10", "chest"),
+            ("2026-12-12", "chest"),
+            ("2026-12-12", "waist")
+        ]
+    );
+
+    // Destination holds stale tracker rows: REPLACE must clear them.
+    let dst = IronDb::open_in_memory().unwrap();
+    seed_stale_tracker(&dst);
+    import_backup(&dst, &exported).unwrap();
+
+    assert_eq!(dst.get_settings().unwrap(), expected_settings);
+    assert_eq!(
+        dst.load_session(&expected_detail.session.id).unwrap(),
+        expected_detail
+    );
+    assert_eq!(tracker_lists(&dst), expected_tracker);
+    // Whole-backup equality modulo the export timestamp (this also pins
+    // that bodyweight `created_at` values survive the import unchanged).
+    let mut src_value: Value = serde_json::from_str(&exported).unwrap();
+    src_value.as_object_mut().unwrap().remove("exported_at");
+    assert_eq!(normalized_export(&dst), src_value);
+}
+
+#[test]
+fn test_v1_fixture_imports_tracker_empty_and_reexports_v2() {
+    let src = IronDb::open_in_memory().unwrap();
+    let settings = custom_settings();
+    let expected_detail = populate(&src, &settings);
+    populate_tracker(&src);
+    let fixture = v1_fixture_from(&export_backup(&src).unwrap());
+    // Sanity: the fixture really is v1-shaped.
+    assert_eq!(fixture["schema_version"], json!(1));
+    assert!(fixture.as_object().unwrap().get("checkins").is_none());
+    assert!(fixture["settings"].get("sleep_target_minutes").is_none());
+
+    // Settings as exported (bodyweight already mirrored by the tracker
+    // logging above), with the sleep target back at its v1 default.
+    let mut expected_settings = src.get_settings().unwrap();
+    expected_settings.sleep_target_minutes = 450;
+
+    let dst = IronDb::open_in_memory().unwrap();
+    seed_stale_tracker(&dst);
+    import_backup(&dst, &fixture.to_string()).unwrap();
+
+    // Missing tracker sections -> empty (REPLACE clears the stale rows);
+    // missing sleep target -> serde default 450; sessions/settings equal.
+    let (checkins, bodyweight, measurements) = tracker_lists(&dst);
+    assert!(checkins.is_empty(), "v1 import must leave check-ins empty");
+    assert!(
+        bodyweight.is_empty(),
+        "v1 import must leave bodyweight empty"
+    );
+    assert!(
+        measurements.is_empty(),
+        "v1 import must leave measurements empty"
+    );
+    assert_eq!(dst.get_settings().unwrap(), expected_settings);
+    assert_eq!(
+        dst.load_session(&expected_detail.session.id).unwrap(),
+        expected_detail
+    );
+
+    // Re-export is v2 with (empty) tracker sections and round-trips.
+    let reexported = export_backup(&dst).unwrap();
+    let value: Value = serde_json::from_str(&reexported).unwrap();
+    assert_eq!(value["schema_version"], json!(2));
+    assert_eq!(value["checkins"], json!([]));
+    assert_eq!(value["bodyweight_logs"], json!([]));
+    assert_eq!(value["measurements"], json!([]));
+    assert_eq!(value["settings"]["sleep_target_minutes"], json!(450));
+
+    let third = IronDb::open_in_memory().unwrap();
+    import_backup(&third, &reexported).unwrap();
+    assert_eq!(third.get_settings().unwrap(), expected_settings);
+    assert_eq!(
+        third.load_session(&expected_detail.session.id).unwrap(),
+        expected_detail
+    );
+    let (checkins, bodyweight, measurements) = tracker_lists(&third);
+    assert!(checkins.is_empty() && bodyweight.is_empty() && measurements.is_empty());
+}
+
+#[test]
+fn test_v1_with_tracker_sections_present_validates_and_imports() {
+    // Chosen rule for v1 files carrying tracker sections (real v1 files
+    // never have them): presence is treated uniformly — sections are
+    // validated and imported regardless of version; only their
+    // *requirement* is version-gated.
+    let src = IronDb::open_in_memory().unwrap();
+    let expected_detail = populate(&src, &custom_settings());
+    populate_tracker(&src);
+    let expected_tracker = tracker_lists(&src);
+    let mut expected_settings = src.get_settings().unwrap();
+
+    let mut fixture: Value = serde_json::from_str(&export_backup(&src).unwrap()).unwrap();
+    fixture["schema_version"] = json!(1);
+    fixture["settings"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sleep_target_minutes")
+        .unwrap();
+    expected_settings.sleep_target_minutes = 450;
+
+    let dst = IronDb::open_in_memory().unwrap();
+    import_backup(&dst, &fixture.to_string()).unwrap();
+    assert_eq!(tracker_lists(&dst), expected_tracker);
+    assert_eq!(dst.get_settings().unwrap(), expected_settings);
+    assert_eq!(
+        dst.load_session(&expected_detail.session.id).unwrap(),
+        expected_detail
+    );
+
+    // ...and validated: an out-of-range row under v1 is rejected too.
+    let mut tampered = fixture;
+    tampered["checkins"][0]["sleep_quality"] = json!(6);
+    let dst2 = IronDb::open_in_memory().unwrap();
+    assert!(import_backup(&dst2, &tampered.to_string()).is_err());
+}
+
+#[test]
+fn test_v1_settings_missing_sleep_target_defaults_450() {
+    let src = IronDb::open_in_memory().unwrap();
+    populate(&src, &custom_settings());
+    let fixture = v1_fixture_from(&export_backup(&src).unwrap());
+
+    let dst = IronDb::open_in_memory().unwrap();
+    import_backup(&dst, &fixture.to_string()).unwrap();
+    assert_eq!(dst.get_settings().unwrap().sleep_target_minutes, 450);
+}
+
+#[test]
+fn test_v2_missing_tracker_section_rejected_and_db_unchanged() {
+    let db = IronDb::open_in_memory().unwrap();
+    let detail = populate(&db, &custom_settings());
+    populate_tracker(&db);
+    let snap = snapshot(&db, detail);
+    let exported = export_backup(&db).unwrap();
+
+    for section in ["bodyweight_logs", "checkins", "measurements"] {
+        let mut tampered: Value = serde_json::from_str(&exported).unwrap();
+        tampered.as_object_mut().unwrap().remove(section).unwrap();
+        let err = import_backup(&db, &tampered.to_string()).unwrap_err();
+        assert!(
+            err.to_string().contains(section),
+            "error must name the missing section {section}: {err}"
+        );
+        assert_unchanged(&db, &snap);
+    }
+}
+
+#[test]
+fn test_v2_missing_settings_sleep_target_rejected_and_db_unchanged() {
+    let db = IronDb::open_in_memory().unwrap();
+    let detail = populate(&db, &custom_settings());
+    populate_tracker(&db);
+    let snap = snapshot(&db, detail);
+    let exported = export_backup(&db).unwrap();
+
+    let mut tampered: Value = serde_json::from_str(&exported).unwrap();
+    tampered["settings"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sleep_target_minutes")
+        .unwrap();
+    let err = import_backup(&db, &tampered.to_string()).unwrap_err();
+    assert!(
+        err.to_string().contains("sleep_target_minutes"),
+        "error must name the missing field: {err}"
+    );
+    assert_unchanged(&db, &snap);
+}
+
+#[test]
+fn test_sleep_target_out_of_range_rejected_and_db_unchanged() {
+    let db = IronDb::open_in_memory().unwrap();
+    let detail = populate(&db, &custom_settings());
+    populate_tracker(&db);
+    let snap = snapshot(&db, detail);
+    let exported = export_backup(&db).unwrap();
+
+    // Chosen bound: 1..=1440 minutes (spec sets none; 0 is meaningless
+    // and >1440 cannot be a same-day sleep target).
+    for bad in [0, 1441] {
+        let mut tampered: Value = serde_json::from_str(&exported).unwrap();
+        tampered["settings"]["sleep_target_minutes"] = json!(bad);
+        let err = import_backup(&db, &tampered.to_string()).unwrap_err();
+        assert!(
+            err.to_string().contains("sleep_target_minutes"),
+            "sleep_target_minutes={bad} must be named: {err}"
+        );
+        assert_unchanged(&db, &snap);
+    }
+
+    // Boundary values import fine.
+    for good in [1_u16, 1440_u16] {
+        let mut tampered: Value = serde_json::from_str(&exported).unwrap();
+        tampered["settings"]["sleep_target_minutes"] = json!(good);
+        let dst = IronDb::open_in_memory().unwrap();
+        import_backup(&dst, &tampered.to_string()).unwrap();
+        assert_eq!(dst.get_settings().unwrap().sleep_target_minutes, good);
+    }
+}
+
+#[test]
+fn test_invalid_tracker_rows_rejected_and_db_unchanged() {
+    let db = IronDb::open_in_memory().unwrap();
+    let detail = populate(&db, &custom_settings());
+    populate_tracker(&db);
+    let snap = snapshot(&db, detail);
+    let exported = export_backup(&db).unwrap();
+    let base: Value = serde_json::from_str(&exported).unwrap();
+
+    let mut cases: Vec<(String, String)> = Vec::new();
+    let mut tamper = |name: &str, mutate: &dyn Fn(&mut Value)| {
+        let mut value = base.clone();
+        mutate(&mut value);
+        cases.push((name.to_string(), value.to_string()));
+    };
+    tamper("sleep_quality 6", &|v| {
+        v["checkins"][0]["sleep_quality"] = json!(6);
+    });
+    tamper("sleep_quality 0", &|v| {
+        v["checkins"][0]["sleep_quality"] = json!(0);
+    });
+    tamper("soreness 4", &|v| {
+        v["checkins"][0]["soreness"] = json!(4);
+    });
+    tamper("joint_pain 4", &|v| {
+        v["checkins"][0]["joint_pain"] = json!(4);
+    });
+    tamper("morning_fatigue 6", &|v| {
+        v["checkins"][0]["morning_fatigue"] = json!(6);
+    });
+    tamper("check-in unreal date", &|v| {
+        v["checkins"][0]["date"] = json!("2026-02-30");
+    });
+    tamper("check-in loose date format", &|v| {
+        v["checkins"][0]["date"] = json!("2026-1-5");
+    });
+    tamper("check-in negative sleep_minutes", &|v| {
+        v["checkins"][0]["sleep_minutes"] = json!(-1);
+    });
+    tamper("bodyweight unreal date", &|v| {
+        v["bodyweight_logs"][0]["date"] = json!("2026-13-01");
+    });
+    tamper("bodyweight zero weight", &|v| {
+        v["bodyweight_logs"][0]["weight_lbs"] = json!(0.0);
+    });
+    tamper("bodyweight negative weight", &|v| {
+        v["bodyweight_logs"][0]["weight_lbs"] = json!(-1.0);
+    });
+    tamper("measurement zero value", &|v| {
+        v["measurements"][0]["value_cm"] = json!(0.0);
+    });
+    tamper("measurement negative value", &|v| {
+        v["measurements"][0]["value_cm"] = json!(-5.0);
+    });
+    tamper("measurement bad date format", &|v| {
+        v["measurements"][0]["date"] = json!("12/10/2026");
+    });
+    tamper("measurement unknown site", &|v| {
+        v["measurements"][0]["site"] = json!("neck");
+    });
+    tamper("duplicate check-in date", &|v| {
+        let dup = v["checkins"][0].clone();
+        v["checkins"].as_array_mut().unwrap().push(dup);
+    });
+    tamper("duplicate bodyweight date", &|v| {
+        let dup = v["bodyweight_logs"][0].clone();
+        v["bodyweight_logs"].as_array_mut().unwrap().push(dup);
+    });
+    tamper("duplicate measurement (date, site)", &|v| {
+        let dup = v["measurements"][0].clone();
+        v["measurements"].as_array_mut().unwrap().push(dup);
+    });
+
+    // Non-finite weights cannot ride in a Value; overflow them textually
+    // (the fixture values are unique substrings of the pretty export).
+    for (needle, name) in [
+        ("\"weight_lbs\": 180.0", "bodyweight non-finite weight"),
+        ("\"value_cm\": 100.0", "measurement non-finite value"),
+    ] {
+        let tampered = exported.replace(
+            needle,
+            &needle.replace(needle.rsplit_once(": ").unwrap().1, "1e999"),
+        );
+        assert_ne!(tampered, exported, "fixture must contain {needle}");
+        cases.push((name.to_string(), tampered));
+    }
+
+    for (name, tampered) in &cases {
+        let err = import_backup(&db, tampered).unwrap_err();
+        // Textually overflowed numbers (1e999) may be rejected by the JSON
+        // parser itself rather than the backup validator; either way the
+        // import fails as an invalid backup.
+        assert!(
+            err.to_string().contains("invalid backup") || name.contains("non-finite"),
+            "{name}: {err}"
+        );
+        assert_unchanged(&db, &snap);
+    }
 }
