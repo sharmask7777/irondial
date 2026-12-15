@@ -63,16 +63,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BenchAngle dco_decode_bench_angle(dynamic raw);
 
   @protected
+  BodyweightLog dco_decode_bodyweight_log(dynamic raw);
+
+  @protected
+  BodyweightTrendPoint dco_decode_bodyweight_trend_point(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
   DateTime dco_decode_box_autoadd_Chrono_Utc(dynamic raw);
 
   @protected
+  DayCheckin dco_decode_box_autoadd_day_checkin(dynamic raw);
+
+  @protected
   double dco_decode_box_autoadd_f_64(dynamic raw);
 
   @protected
   LoggedSet dco_decode_box_autoadd_logged_set(dynamic raw);
+
+  @protected
+  Measurement dco_decode_box_autoadd_measurement(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_8(dynamic raw);
@@ -85,6 +97,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeError dco_decode_bridge_error(dynamic raw);
+
+  @protected
+  DayCheckin dco_decode_day_checkin(dynamic raw);
 
   @protected
   DipBarHeight dco_decode_dip_bar_height(dynamic raw);
@@ -108,10 +123,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<BodyweightTrendPoint> dco_decode_list_bodyweight_trend_point(
+    dynamic raw,
+  );
+
+  @protected
+  List<DayCheckin> dco_decode_list_day_checkin(dynamic raw);
+
+  @protected
   List<ExerciseDefinition> dco_decode_list_exercise_definition(dynamic raw);
 
   @protected
   List<LoggedSet> dco_decode_list_logged_set(dynamic raw);
+
+  @protected
+  List<Measurement> dco_decode_list_measurement(dynamic raw);
 
   @protected
   List<MuscleGroup> dco_decode_list_muscle_group(dynamic raw);
@@ -124,6 +150,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<ReadinessContributor> dco_decode_list_readiness_contributor(dynamic raw);
 
   @protected
   List<(double, int)> dco_decode_list_record_f_64_u_16(dynamic raw);
@@ -153,6 +182,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LoggedSet dco_decode_logged_set(dynamic raw);
 
   @protected
+  Measurement dco_decode_measurement(dynamic raw);
+
+  @protected
+  MeasurementSite dco_decode_measurement_site(dynamic raw);
+
+  @protected
   MuscleGroup dco_decode_muscle_group(dynamic raw);
 
   @protected
@@ -165,6 +200,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateTime? dco_decode_opt_box_autoadd_Chrono_Utc(dynamic raw);
 
   @protected
+  DayCheckin? dco_decode_opt_box_autoadd_day_checkin(dynamic raw);
+
+  @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
 
   @protected
@@ -172,6 +210,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlannedExercise dco_decode_planned_exercise(dynamic raw);
+
+  @protected
+  ReadinessBand dco_decode_readiness_band(dynamic raw);
+
+  @protected
+  ReadinessContributor dco_decode_readiness_contributor(dynamic raw);
+
+  @protected
+  ReadinessReport dco_decode_readiness_report(dynamic raw);
 
   @protected
   (double, int) dco_decode_record_f_64_u_16(dynamic raw);
@@ -264,16 +311,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BenchAngle sse_decode_bench_angle(SseDeserializer deserializer);
 
   @protected
+  BodyweightLog sse_decode_bodyweight_log(SseDeserializer deserializer);
+
+  @protected
+  BodyweightTrendPoint sse_decode_bodyweight_trend_point(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
   DateTime sse_decode_box_autoadd_Chrono_Utc(SseDeserializer deserializer);
 
   @protected
+  DayCheckin sse_decode_box_autoadd_day_checkin(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
   LoggedSet sse_decode_box_autoadd_logged_set(SseDeserializer deserializer);
+
+  @protected
+  Measurement sse_decode_box_autoadd_measurement(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
@@ -290,6 +351,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeError sse_decode_bridge_error(SseDeserializer deserializer);
+
+  @protected
+  DayCheckin sse_decode_day_checkin(SseDeserializer deserializer);
 
   @protected
   DipBarHeight sse_decode_dip_bar_height(SseDeserializer deserializer);
@@ -315,12 +379,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<BodyweightTrendPoint> sse_decode_list_bodyweight_trend_point(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DayCheckin> sse_decode_list_day_checkin(SseDeserializer deserializer);
+
+  @protected
   List<ExerciseDefinition> sse_decode_list_exercise_definition(
     SseDeserializer deserializer,
   );
 
   @protected
   List<LoggedSet> sse_decode_list_logged_set(SseDeserializer deserializer);
+
+  @protected
+  List<Measurement> sse_decode_list_measurement(SseDeserializer deserializer);
 
   @protected
   List<MuscleGroup> sse_decode_list_muscle_group(SseDeserializer deserializer);
@@ -335,6 +410,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<ReadinessContributor> sse_decode_list_readiness_contributor(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<(double, int)> sse_decode_list_record_f_64_u_16(
@@ -374,6 +454,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LoggedSet sse_decode_logged_set(SseDeserializer deserializer);
 
   @protected
+  Measurement sse_decode_measurement(SseDeserializer deserializer);
+
+  @protected
+  MeasurementSite sse_decode_measurement_site(SseDeserializer deserializer);
+
+  @protected
   MuscleGroup sse_decode_muscle_group(SseDeserializer deserializer);
 
   @protected
@@ -388,6 +474,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateTime? sse_decode_opt_box_autoadd_Chrono_Utc(SseDeserializer deserializer);
 
   @protected
+  DayCheckin? sse_decode_opt_box_autoadd_day_checkin(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
@@ -395,6 +486,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlannedExercise sse_decode_planned_exercise(SseDeserializer deserializer);
+
+  @protected
+  ReadinessBand sse_decode_readiness_band(SseDeserializer deserializer);
+
+  @protected
+  ReadinessContributor sse_decode_readiness_contributor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReadinessReport sse_decode_readiness_report(SseDeserializer deserializer);
 
   @protected
   (double, int) sse_decode_record_f_64_u_16(SseDeserializer deserializer);
@@ -496,6 +598,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bench_angle(BenchAngle self, SseSerializer serializer);
 
   @protected
+  void sse_encode_bodyweight_log(BodyweightLog self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_bodyweight_trend_point(
+    BodyweightTrendPoint self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -505,11 +616,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_day_checkin(
+    DayCheckin self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_logged_set(
     LoggedSet self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_measurement(
+    Measurement self,
     SseSerializer serializer,
   );
 
@@ -530,6 +653,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bridge_error(BridgeError self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_day_checkin(DayCheckin self, SseSerializer serializer);
 
   @protected
   void sse_encode_dip_bar_height(DipBarHeight self, SseSerializer serializer);
@@ -556,6 +682,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_bodyweight_trend_point(
+    List<BodyweightTrendPoint> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_day_checkin(
+    List<DayCheckin> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_exercise_definition(
     List<ExerciseDefinition> self,
     SseSerializer serializer,
@@ -564,6 +702,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_logged_set(
     List<LoggedSet> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_measurement(
+    List<Measurement> self,
     SseSerializer serializer,
   );
 
@@ -588,6 +732,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_readiness_contributor(
+    List<ReadinessContributor> self,
     SseSerializer serializer,
   );
 
@@ -634,6 +784,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_logged_set(LoggedSet self, SseSerializer serializer);
 
   @protected
+  void sse_encode_measurement(Measurement self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_measurement_site(
+    MeasurementSite self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_muscle_group(MuscleGroup self, SseSerializer serializer);
 
   @protected
@@ -652,6 +811,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_day_checkin(
+    DayCheckin? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
   @protected
@@ -660,6 +825,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_planned_exercise(
     PlannedExercise self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_readiness_band(ReadinessBand self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_readiness_contributor(
+    ReadinessContributor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_readiness_report(
+    ReadinessReport self,
     SseSerializer serializer,
   );
 

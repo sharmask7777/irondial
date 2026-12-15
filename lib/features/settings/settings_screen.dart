@@ -73,6 +73,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _expressDefault = false;
   bool _includeCalves = false;
   int _deloadFrequency = 6;
+  // Loaded sleep target, preserved across saves until the Task 7
+  // stepper binds it (saving must never reset it to a default).
+  int _sleepTargetMinutes = 450;
   final TextEditingController _restCompoundController = TextEditingController();
   final TextEditingController _restIsolationController =
       TextEditingController();
@@ -111,6 +114,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _expressDefault = settings.expressModeDefault;
         _includeCalves = settings.includeOptionalCalves;
         _deloadFrequency = settings.deloadFrequencyWeeks.clamp(4, 8);
+        _sleepTargetMinutes = settings.sleepTargetMinutes;
         _restCompoundController.text = '${settings.restCompoundSec}';
         _restIsolationController.text = '${settings.restIsolationSec}';
         _haptics = settings.hapticsEnabled;
@@ -202,6 +206,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       restCompoundSec: _parseRest(_restCompoundController, 105),
       restIsolationSec: _parseRest(_restIsolationController, 60),
       dialIncrementsLbs: Float64List.fromList(dialValues),
+      sleepTargetMinutes: _sleepTargetMinutes,
     );
     try {
       await ref.read(ironDialRepositoryProvider).saveSettings(settings);

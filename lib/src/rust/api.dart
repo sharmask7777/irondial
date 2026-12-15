@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'api.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `history_sets_for`, `invalid_input`, `load_all_session_details`, `lock_db`, `lock_poisoned`, `next_template`, `todays_recommendation_impl`
+// These functions are ignored because they are not marked as `pub`: `checkin_for_date`, `history_sets_for`, `invalid_input`, `load_all_session_details`, `lock_db`, `lock_poisoned`, `next_template`, `todays_recommendation_impl`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// Open (creating + seeding if needed) the database at `path` and
@@ -87,9 +87,11 @@ Future<WorkoutTemplate> getTemplate({
 /// caller's express toggle (default it from
 /// `settings.express_mode_default`); `force_deload` is the manual
 /// "Start Deload Week" override, OR'd into the deload flag fed to
-/// the progression engine (see module docs); see also the
-/// next-template, optional-exercise, deload, history, and warm-up
-/// rules.
+/// the progression engine (see module docs); `volume_trim` is the
+/// caller-decided readiness trim (see module docs: applied after
+/// the express set-mapping, ignored when deload is effective);
+/// see also the next-template, optional-exercise, deload, history,
+/// and warm-up rules.
 ///
 /// # Errors
 ///
@@ -99,10 +101,153 @@ Future<TodayWorkout> todaysRecommendation({
   required AppState state,
   required bool express,
   required bool forceDeload,
+  required bool volumeTrim,
 }) => RustLib.instance.api.crateApiTodaysRecommendation(
   state: state,
   express: express,
   forceDeload: forceDeload,
+  volumeTrim: volumeTrim,
+);
+
+/// Insert-or-replace the morning check-in for `checkin.date`.
+/// `today` is the caller's local `YYYY-MM-DD`; future-dated and
+/// out-of-range check-ins are rejected by core.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+Future<void> logCheckin({
+  required AppState state,
+  required DayCheckin checkin,
+  required String today,
+}) => RustLib.instance.api.crateApiLogCheckin(
+  state: state,
+  checkin: checkin,
+  today: today,
+);
+
+/// The stored check-in for local date `date` (`YYYY-MM-DD`), or
+/// `None` when no check-in was logged for it.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+Future<DayCheckin?> getCheckin({
+  required AppState state,
+  required String date,
+}) => RustLib.instance.api.crateApiGetCheckin(state: state, date: date);
+
+/// All check-ins in the inclusive range `from_date..=to_date`
+/// (`YYYY-MM-DD`), oldest first. Feeds the recent list and the
+/// readiness history chart without one call per day.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+Future<List<DayCheckin>> listCheckins({
+  required AppState state,
+  required String fromDate,
+  required String toDate,
+}) => RustLib.instance.api.crateApiListCheckins(
+  state: state,
+  fromDate: fromDate,
+  toDate: toDate,
+);
+
+/// Log (upsert) one day's bodyweight in canonical lbs for local
+/// date `date` (`YYYY-MM-DD`); `today` bounds future dates. Core
+/// mirrors the latest-by-date weight into `UserSettings` in the
+/// same transaction. Returns the stored log.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+Future<BodyweightLog> logBodyweight({
+  required AppState state,
+  required String date,
+  required double weightLbs,
+  required String today,
+}) => RustLib.instance.api.crateApiLogBodyweight(
+  state: state,
+  date: date,
+  weightLbs: weightLbs,
+  today: today,
+);
+
+/// Bodyweight trend series: one [`BodyweightTrendPoint`] per
+/// calendar day from the earliest to the latest stored log (raw
+/// weight that day plus the trailing 7-day average, carried
+/// forward over gaps by core). Empty when nothing is logged.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+Future<List<BodyweightTrendPoint>> listBodyweight({required AppState state}) =>
+    RustLib.instance.api.crateApiListBodyweight(state: state);
+
+/// Insert-or-replace one body measurement, keyed by
+/// `(date, site)` (a same-day correction replaces the value).
+/// `value_cm` is canonical centimetres.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+Future<void> upsertMeasurement({
+  required AppState state,
+  required Measurement measurement,
+}) => RustLib.instance.api.crateApiUpsertMeasurement(
+  state: state,
+  measurement: measurement,
+);
+
+/// All measurements, ordered by date then site.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+Future<List<Measurement>> listMeasurements({required AppState state}) =>
+    RustLib.instance.api.crateApiListMeasurements(state: state);
+
+/// Readiness report for local date `date` (`YYYY-MM-DD`) as of the
+/// caller-supplied instant `as_of` (now for today; end-of-local-day
+/// for historic dates). Uses the stored check-in for `date`
+/// (mismatch-guarded — see `checkin_for_date`), the stored sessions,
+/// and the current settings.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+Future<ReadinessReport> computeReadiness({
+  required AppState state,
+  required String date,
+  required DateTime asOf,
+}) => RustLib.instance.api.crateApiComputeReadiness(
+  state: state,
+  date: date,
+  asOf: asOf,
+);
+
+/// Forgiving tracker streak over Dart-derived active local dates
+/// (`YYYY-MM-DD` strings: check-in dates plus finished sessions'
+/// local end dates) as of `today`. Pure core scoring — no DB access,
+/// so `state` is unused and kept for the uniform FRB signature; the
+/// result type is the shared [`BridgeResult`] and never errors.
+Future<int> trackerStreak({
+  required AppState state,
+  required List<String> activeDates,
+  required String today,
+}) => RustLib.instance.api.crateApiTrackerStreak(
+  state: state,
+  activeDates: activeDates,
+  today: today,
 );
 
 ///
@@ -359,6 +504,54 @@ abstract class AppState implements RustOpaqueInterface {
 
 enum BenchAngle { none, flat0, incline30, incline45, upright85 }
 
+class BodyweightLog {
+  final String date;
+  final double weightLbs;
+  final DateTime createdAt;
+
+  const BodyweightLog({
+    required this.date,
+    required this.weightLbs,
+    required this.createdAt,
+  });
+
+  @override
+  int get hashCode => date.hashCode ^ weightLbs.hashCode ^ createdAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BodyweightLog &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          weightLbs == other.weightLbs &&
+          createdAt == other.createdAt;
+}
+
+class BodyweightTrendPoint {
+  final String date;
+  final double? weightLbs;
+  final double? avg7Lbs;
+
+  const BodyweightTrendPoint({
+    required this.date,
+    this.weightLbs,
+    this.avg7Lbs,
+  });
+
+  @override
+  int get hashCode => date.hashCode ^ weightLbs.hashCode ^ avg7Lbs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BodyweightTrendPoint &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          weightLbs == other.weightLbs &&
+          avg7Lbs == other.avg7Lbs;
+}
+
 @freezed
 sealed class BridgeError with _$BridgeError implements FrbException {
   const BridgeError._();
@@ -370,6 +563,53 @@ sealed class BridgeError with _$BridgeError implements FrbException {
       BridgeError_LockPoisoned;
   const factory BridgeError.invalidInput({required String message}) =
       BridgeError_InvalidInput;
+}
+
+class DayCheckin {
+  final String date;
+  final int sleepMinutes;
+  final int sleepQuality;
+  final int soreness;
+  final int jointPain;
+  final int morningFatigue;
+  final String? notes;
+  final DateTime createdAt;
+
+  const DayCheckin({
+    required this.date,
+    required this.sleepMinutes,
+    required this.sleepQuality,
+    required this.soreness,
+    required this.jointPain,
+    required this.morningFatigue,
+    this.notes,
+    required this.createdAt,
+  });
+
+  @override
+  int get hashCode =>
+      date.hashCode ^
+      sleepMinutes.hashCode ^
+      sleepQuality.hashCode ^
+      soreness.hashCode ^
+      jointPain.hashCode ^
+      morningFatigue.hashCode ^
+      notes.hashCode ^
+      createdAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DayCheckin &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          sleepMinutes == other.sleepMinutes &&
+          sleepQuality == other.sleepQuality &&
+          soreness == other.soreness &&
+          jointPain == other.jointPain &&
+          morningFatigue == other.morningFatigue &&
+          notes == other.notes &&
+          createdAt == other.createdAt;
 }
 
 enum DipBarHeight { none, low79Cm, mid86Cm, high93Cm }
@@ -508,6 +748,36 @@ class LoggedSet {
           completedAt == other.completedAt;
 }
 
+class Measurement {
+  final String date;
+  final MeasurementSite site;
+  final double valueCm;
+  final DateTime createdAt;
+
+  const Measurement({
+    required this.date,
+    required this.site,
+    required this.valueCm,
+    required this.createdAt,
+  });
+
+  @override
+  int get hashCode =>
+      date.hashCode ^ site.hashCode ^ valueCm.hashCode ^ createdAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Measurement &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          site == other.site &&
+          valueCm == other.valueCm &&
+          createdAt == other.createdAt;
+}
+
+enum MeasurementSite { chest, arm, waist, hip, thigh, calf }
+
 enum MuscleGroup {
   chestUpper,
   chestMid,
@@ -609,6 +879,63 @@ class PlannedExercise {
           targetRir == other.targetRir &&
           restSeconds == other.restSeconds &&
           isOptional == other.isOptional;
+}
+
+enum ReadinessBand { train, trimmed, deload }
+
+class ReadinessContributor {
+  final String name;
+  final int penalty;
+  final String detail;
+
+  const ReadinessContributor({
+    required this.name,
+    required this.penalty,
+    required this.detail,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ penalty.hashCode ^ detail.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReadinessContributor &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          penalty == other.penalty &&
+          detail == other.detail;
+}
+
+class ReadinessReport {
+  final int score;
+  final ReadinessBand band;
+  final List<ReadinessContributor> contributors;
+  final bool hasCheckin;
+
+  const ReadinessReport({
+    required this.score,
+    required this.band,
+    required this.contributors,
+    required this.hasCheckin,
+  });
+
+  @override
+  int get hashCode =>
+      score.hashCode ^
+      band.hashCode ^
+      contributors.hashCode ^
+      hasCheckin.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReadinessReport &&
+          runtimeType == other.runtimeType &&
+          score == other.score &&
+          band == other.band &&
+          contributors == other.contributors &&
+          hasCheckin == other.hasCheckin;
 }
 
 enum RecoveryZone { fatigued, recovering, ready }
@@ -723,6 +1050,7 @@ class UserSettings {
   final int restCompoundSec;
   final int restIsolationSec;
   final Float64List dialIncrementsLbs;
+  final int sleepTargetMinutes;
 
   const UserSettings({
     required this.unit,
@@ -736,6 +1064,7 @@ class UserSettings {
     required this.restCompoundSec,
     required this.restIsolationSec,
     required this.dialIncrementsLbs,
+    required this.sleepTargetMinutes,
   });
 
   @override
@@ -750,7 +1079,8 @@ class UserSettings {
       soundEnabled.hashCode ^
       restCompoundSec.hashCode ^
       restIsolationSec.hashCode ^
-      dialIncrementsLbs.hashCode;
+      dialIncrementsLbs.hashCode ^
+      sleepTargetMinutes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -767,7 +1097,8 @@ class UserSettings {
           soundEnabled == other.soundEnabled &&
           restCompoundSec == other.restCompoundSec &&
           restIsolationSec == other.restIsolationSec &&
-          dialIncrementsLbs == other.dialIncrementsLbs;
+          dialIncrementsLbs == other.dialIncrementsLbs &&
+          sleepTargetMinutes == other.sleepTargetMinutes;
 }
 
 enum WeightUnit { lbs, kg }

@@ -48,6 +48,7 @@ class FakeIronDialRepository implements IronDialRepository {
     restCompoundSec: 105,
     restIsolationSec: 60,
     dialIncrementsLbs: Float64List.fromList(_increments),
+    sleepTargetMinutes: 450,
   );
 
   // -- Fake catalog -------------------------------------------------
@@ -311,6 +312,7 @@ class FakeIronDialRepository implements IronDialRepository {
       restCompoundSec: settings.restCompoundSec,
       restIsolationSec: settings.restIsolationSec,
       dialIncrementsLbs: settings.dialIncrementsLbs,
+      sleepTargetMinutes: settings.sleepTargetMinutes,
     );
   }
 

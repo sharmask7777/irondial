@@ -50,6 +50,22 @@
 //!   `TodayWorkout::is_deload_suggested`. (With no per-exercise
 //!   history the core engine's starter branch still wins, per core
 //!   SPEC order.)
+//! - **Volume trim**: when the caller passes `volume_trim = true` and
+//!   deload is *not* effective, each entry's
+//!   `recommendation.suggested_sets` (already express-mapped by the
+//!   core engine) becomes `max(2, floor(suggested_sets × 0.8))` and
+//!   `" Readiness trim −20%."` is appended to its rationale; the badge
+//!   is unchanged. Precedence is deload > trim: an effective deload
+//!   ignores trim entirely (deload math already applied). Trim is a
+//!   caller-decided flag (e.g. from the readiness band) — the bridge
+//!   never reads readiness itself here.
+//! - **Readiness**: [`compute_readiness`] fetches the stored check-in
+//!   for `date`, guarding that its `date` field equals the requested
+//!   date (a mismatched row is treated as no check-in), then calls
+//!   core scoring with the stored sessions and settings. Dates are
+//!   Dart-derived local `YYYY-MM-DD` strings; `as_of` is the
+//!   Dart-passed instant (now for today, end-of-local-day for
+//!   historic dates).
 //! - **History**: for each planned exercise, history is the full logged
 //!   set list (in logged order, as returned by `IronDb::list_sets`:
 //!   exercise order, set number, completion time) of the most recent
@@ -95,9 +111,11 @@ use iron_core::db::{IronDb, IronDbError};
 use flutter_rust_bridge::frb;
 pub use iron_core::db::SessionDetail;
 pub use iron_core::models::{
-    BenchAngle, DipBarHeight, ExerciseDefinition, KneeLoad, LoadType, LoggedSet, MuscleGroup,
-    NextTargetRecommendation, PlannedExercise, RecoveryZone, SplitMode, UserSettings, WeightUnit,
-    WorkoutSession, WorkoutTemplate,
+    BenchAngle, BodyweightLog, BodyweightTrendPoint, DayCheckin, DipBarHeight, ExerciseDefinition,
+    KneeLoad, LoadType, LoggedSet, Measurement, MeasurementSite, MuscleGroup,
+    NextTargetRecommendation, PlannedExercise, ReadinessBand, ReadinessContributor,
+    ReadinessReport, RecoveryZone, SplitMode, UserSettings, WeightUnit, WorkoutSession,
+    WorkoutTemplate,
 };
 use iron_core::portability::{
     export_backup as core_export_backup, export_csv as core_export_csv,
@@ -108,7 +126,11 @@ use iron_core::progression::{
     warmup_sets_for as core_warmup_sets_for,
 };
 use iron_core::recovery::compute_muscle_recovery;
-use std::collections::HashMap;
+use iron_core::tracker::{
+    bodyweight_trend as core_bodyweight_trend, compute_readiness as core_compute_readiness,
+    compute_streak as core_compute_streak,
+};
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Mutex, MutexGuard};
 
 // ---------------------------------------------------------------------
@@ -283,6 +305,72 @@ pub struct _NextTargetRecommendationMirror {
     pub badge: Option<String>,
     pub rationale: String,
     pub warmup_sets: Vec<(f64, u16)>,
+}
+
+#[frb(mirror(MeasurementSite))]
+pub enum _MeasurementSiteMirror {
+    Chest,
+    Arm,
+    Waist,
+    Hip,
+    Thigh,
+    Calf,
+}
+
+#[frb(mirror(ReadinessBand))]
+pub enum _ReadinessBandMirror {
+    Train,
+    Trimmed,
+    Deload,
+}
+
+#[frb(mirror(DayCheckin))]
+pub struct _DayCheckinMirror {
+    pub date: String,
+    pub sleep_minutes: u16,
+    pub sleep_quality: u8,
+    pub soreness: u8,
+    pub joint_pain: u8,
+    pub morning_fatigue: u8,
+    pub notes: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[frb(mirror(BodyweightLog))]
+pub struct _BodyweightLogMirror {
+    pub date: String,
+    pub weight_lbs: f64,
+    pub created_at: DateTime<Utc>,
+}
+
+#[frb(mirror(Measurement))]
+pub struct _MeasurementMirror {
+    pub date: String,
+    pub site: MeasurementSite,
+    pub value_cm: f64,
+    pub created_at: DateTime<Utc>,
+}
+
+#[frb(mirror(ReadinessContributor))]
+pub struct _ReadinessContributorMirror {
+    pub name: String,
+    pub penalty: i32,
+    pub detail: String,
+}
+
+#[frb(mirror(ReadinessReport))]
+pub struct _ReadinessReportMirror {
+    pub score: u8,
+    pub band: ReadinessBand,
+    pub contributors: Vec<ReadinessContributor>,
+    pub has_checkin: bool,
+}
+
+#[frb(mirror(BodyweightTrendPoint))]
+pub struct _BodyweightTrendPointMirror {
+    pub date: String,
+    pub weight_lbs: Option<f64>,
+    pub avg7_lbs: Option<f64>,
 }
 
 #[frb(mirror(SessionDetail))]
@@ -496,6 +584,7 @@ fn todays_recommendation_impl(
     db: &IronDb,
     express: bool,
     force_deload: bool,
+    volume_trim: bool,
 ) -> BridgeResult<TodayWorkout> {
     let settings = db.get_settings()?;
     let catalog = db.list_exercises()?;
@@ -540,6 +629,16 @@ fn todays_recommendation_impl(
         // Warm-ups exist only for the first planned exercise (SPEC §3.2).
         if exercise_order != 1 {
             recommendation.warmup_sets.clear();
+        }
+        // Volume trim (readiness-driven): applied to the core result
+        // (already express-mapped), but only when deload is not
+        // effective — precedence deload > trim, and deload math has
+        // already reduced the sets. Integer form of
+        // max(2, floor(suggested_sets × 0.8)); badge unchanged.
+        if volume_trim && !is_deload_suggested {
+            let trimmed = (u16::from(recommendation.suggested_sets) * 4 / 5).max(2);
+            recommendation.suggested_sets = u8::try_from(trimmed).unwrap_or(u8::MAX);
+            recommendation.rationale.push_str(" Readiness trim −20%.");
         }
         entries.push(TodayExerciseEntry {
             exercise_order,
@@ -640,9 +739,11 @@ pub fn get_template(state: &AppState, template_id: String) -> BridgeResult<Worko
 /// caller's express toggle (default it from
 /// `settings.express_mode_default`); `force_deload` is the manual
 /// "Start Deload Week" override, OR'd into the deload flag fed to
-/// the progression engine (see module docs); see also the
-/// next-template, optional-exercise, deload, history, and warm-up
-/// rules.
+/// the progression engine (see module docs); `volume_trim` is the
+/// caller-decided readiness trim (see module docs: applied after
+/// the express set-mapping, ignored when deload is effective);
+/// see also the next-template, optional-exercise, deload, history,
+/// and warm-up rules.
 ///
 /// # Errors
 ///
@@ -652,9 +753,187 @@ pub fn todays_recommendation(
     state: &AppState,
     express: bool,
     force_deload: bool,
+    volume_trim: bool,
 ) -> BridgeResult<TodayWorkout> {
     let db = state.lock_db()?;
-    todays_recommendation_impl(&db, express, force_deload)
+    todays_recommendation_impl(&db, express, force_deload, volume_trim)
+}
+
+/// Stored check-in for `date`, with the mismatch guard: a check-in
+/// whose own `date` field differs from the requested date is treated
+/// as absent (defensive — the DB lookup is already keyed by date,
+/// but scoring must never credit another day's check-in; Task 1
+/// review minor).
+fn checkin_for_date(db: &IronDb, date: &str) -> BridgeResult<Option<DayCheckin>> {
+    Ok(db.get_checkin(date)?.filter(|checkin| checkin.date == date))
+}
+
+// ---------------------------------------------------------------------
+// Fitness-tracker API (check-ins, bodyweight, measurements,
+// readiness, streak) — SPEC §Bridge API. Validation (ranges, date
+// format, future dates) is enforced in iron_core's DB layer and
+// surfaces as BridgeError::Db.
+// ---------------------------------------------------------------------
+
+/// Insert-or-replace the morning check-in for `checkin.date`.
+/// `today` is the caller's local `YYYY-MM-DD`; future-dated and
+/// out-of-range check-ins are rejected by core.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
+pub fn log_checkin(state: &AppState, checkin: DayCheckin, today: String) -> BridgeResult<()> {
+    Ok(state.lock_db()?.upsert_checkin(&checkin, &today)?)
+}
+
+/// The stored check-in for local date `date` (`YYYY-MM-DD`), or
+/// `None` when no check-in was logged for it.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
+pub fn get_checkin(state: &AppState, date: String) -> BridgeResult<Option<DayCheckin>> {
+    Ok(state.lock_db()?.get_checkin(&date)?)
+}
+
+/// All check-ins in the inclusive range `from_date..=to_date`
+/// (`YYYY-MM-DD`), oldest first. Feeds the recent list and the
+/// readiness history chart without one call per day.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
+pub fn list_checkins(
+    state: &AppState,
+    from_date: String,
+    to_date: String,
+) -> BridgeResult<Vec<DayCheckin>> {
+    Ok(state.lock_db()?.list_checkins(&from_date, &to_date)?)
+}
+
+/// Log (upsert) one day's bodyweight in canonical lbs for local
+/// date `date` (`YYYY-MM-DD`); `today` bounds future dates. Core
+/// mirrors the latest-by-date weight into `UserSettings` in the
+/// same transaction. Returns the stored log.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
+pub fn log_bodyweight(
+    state: &AppState,
+    date: String,
+    weight_lbs: f64,
+    today: String,
+) -> BridgeResult<BodyweightLog> {
+    Ok(state.lock_db()?.log_bodyweight(&date, weight_lbs, &today)?)
+}
+
+/// Bodyweight trend series: one [`BodyweightTrendPoint`] per
+/// calendar day from the earliest to the latest stored log (raw
+/// weight that day plus the trailing 7-day average, carried
+/// forward over gaps by core). Empty when nothing is logged.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+pub fn list_bodyweight(state: &AppState) -> BridgeResult<Vec<BodyweightTrendPoint>> {
+    let db = state.lock_db()?;
+    let logs = db.list_bodyweight()?;
+    match (logs.first(), logs.last()) {
+        (Some(first), Some(last)) => Ok(core_bodyweight_trend(&logs, &first.date, &last.date)),
+        _ => Ok(Vec::new()),
+    }
+}
+
+/// Insert-or-replace one body measurement, keyed by
+/// `(date, site)` (a same-day correction replaces the value).
+/// `value_cm` is canonical centimetres.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
+pub fn upsert_measurement(state: &AppState, measurement: Measurement) -> BridgeResult<()> {
+    Ok(state.lock_db()?.upsert_measurement(&measurement)?)
+}
+
+/// All measurements, ordered by date then site.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+pub fn list_measurements(state: &AppState) -> BridgeResult<Vec<Measurement>> {
+    Ok(state.lock_db()?.list_measurements()?)
+}
+
+/// Readiness report for local date `date` (`YYYY-MM-DD`) as of the
+/// caller-supplied instant `as_of` (now for today; end-of-local-day
+/// for historic dates). Uses the stored check-in for `date`
+/// (mismatch-guarded — see `checkin_for_date`), the stored sessions,
+/// and the current settings.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState`
+/// lock, or the underlying `iron_core` operation failed).
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
+pub fn compute_readiness(
+    state: &AppState,
+    date: String,
+    as_of: DateTime<Utc>,
+) -> BridgeResult<ReadinessReport> {
+    let db = state.lock_db()?;
+    let settings = db.get_settings()?;
+    let sessions = db.list_sessions()?;
+    let checkin = checkin_for_date(&db, &date)?;
+    Ok(core_compute_readiness(
+        checkin.as_ref(),
+        &sessions,
+        &settings,
+        &date,
+        as_of,
+    ))
+}
+
+/// Forgiving tracker streak over Dart-derived active local dates
+/// (`YYYY-MM-DD` strings: check-in dates plus finished sessions'
+/// local end dates) as of `today`. Pure core scoring — no DB access,
+/// so `state` is unused and kept for the uniform FRB signature; the
+/// result type is the shared [`BridgeResult`] and never errors.
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
+pub fn tracker_streak(
+    state: &AppState,
+    active_dates: Vec<String>,
+    today: String,
+) -> BridgeResult<u32> {
+    let _ = state;
+    let active: BTreeSet<String> = active_dates.into_iter().collect();
+    Ok(core_compute_streak(&active, &today))
 }
 
 ///

@@ -130,6 +130,9 @@ class RustIronDialRepository implements IronDialRepository {
     state: _state,
     express: express,
     forceDeload: forceDeload,
+    // Tracker Task 5 exposes volumeTrim on this interface; until
+    // then forward false (pre-tracker behavior) to the bridge.
+    volumeTrim: false,
   );
 
   @override
