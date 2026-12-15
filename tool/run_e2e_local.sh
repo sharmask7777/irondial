@@ -39,7 +39,8 @@
 # simulator is shut down afterwards unless KEEP_SIMULATOR=1.
 #
 # Env overrides: FLUTTER=, ADB=, EMULATOR=, MAESTRO=, ANDROID_SDK=,
-# ANDROID_AVD=, IOS_SIMULATOR_UDID=.
+# ANDROID_AVD=, IOS_SIMULATOR_UDID=, MAESTRO_DRIVER_STARTUP_TIMEOUT=
+# (iOS only; milliseconds, default 600000 — see run_ios).
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -208,6 +209,14 @@ sys.exit(1)
   xcrun simctl bootstatus "$IOS_UDID" -b || exit 1
   echo "== run_e2e_local: installing $APP"
   xcrun simctl install "$IOS_UDID" "$APP" || exit 1
+
+  # Cold GH macos runners (and cold local sims): XCUITest driver
+  # install/startup can exceed Maestro's default 120000 ms (2 min)
+  # readiness poll (run 49372505539 hit IOSDriverTimeoutException
+  # after sim boot). Milliseconds as integer string (Long.parseLong,
+  # compared to currentTimeMillis delta); 600000 = 10 min. Respect a
+  # caller-set value; no retry/masking.
+  export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-600000}"
 
   echo "== run_e2e_local: maestro test $FLOWS (iOS)"
   # shellcheck disable=SC2086
