@@ -289,6 +289,11 @@ class FakeIronDialRepository implements IronDialRepository {
   /// invalidation tests: saving settings must re-fetch readiness).
   int computeReadinessCalls = 0;
 
+  /// Every `(date, asOf)` passed to [computeReadiness], in call
+  /// order (Task 7 fix round 1: distinguish today-now calls from
+  /// historic end-of-day family calls per date).
+  final List<(String, DateTime)> readinessCalls = [];
+
   /// Every session id passed to [deleteSession] (call recording for
   /// discard-guard tests; recorded even when the delete then fails).
   final List<String> deletedSessionIds = [];
@@ -1071,6 +1076,7 @@ class FakeIronDialRepository implements IronDialRepository {
     DateTime asOf,
   ) async {
     computeReadinessCalls++;
+    readinessCalls.add((date, asOf));
     final error = computeReadinessErrorToThrow;
     if (error != null) throw error;
     final checkin = await getCheckin(date);

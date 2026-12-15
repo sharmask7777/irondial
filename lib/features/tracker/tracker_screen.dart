@@ -212,11 +212,15 @@ class _MorningCheckinButton extends ConsumerWidget {
   }
 }
 
-/// 28-day readiness history bars. Each day watches
+/// 28-day readiness history bars. Historic days watch
 /// [readinessForDateProvider] (end-of-day `as_of`, so later sessions
-/// never rewrite a past score); a day counts as data-bearing when it
-/// has a check-in or a finished workout, otherwise it renders as a
-/// grey stub. Tapping a bar opens that day's contributor detail.
+/// never rewrite a past score); today watches
+/// [readinessTodayProvider] (now `as_of`) — the same source as the
+/// dashboard card, refreshed by the same invalidations, instead of
+/// a second end-of-day cache for the same day. A day counts as
+/// data-bearing when it has a check-in or a finished workout,
+/// otherwise it renders as a grey stub. Tapping a bar opens that
+/// day's contributor detail.
 class _ReadinessSection extends ConsumerWidget {
   const _ReadinessSection();
 
@@ -227,8 +231,12 @@ class _ReadinessSection extends ConsumerWidget {
       for (var i = 27; i >= 0; i--)
         localDateString(DateTime(now.year, now.month, now.day - i)),
     ];
+    final todayStr = dates.last;
     final reports = [
-      for (final date in dates) ref.watch(readinessForDateProvider(date)),
+      for (final date in dates)
+        date == todayStr
+            ? ref.watch(readinessTodayProvider)
+            : ref.watch(readinessForDateProvider(date)),
     ];
     final sessions = ref.watch(sessionsProvider).valueOrNull ?? const [];
     final activeDates = activeWorkoutDates(sessions);
@@ -240,7 +248,10 @@ class _ReadinessSection extends ConsumerWidget {
       child = _SectionError(
         message: 'Readiness history unavailable',
         retryKey: const ValueKey('tracker-readiness-retry'),
-        onRetry: () => ref.invalidate(readinessForDateProvider),
+        onRetry: () {
+          ref.invalidate(readinessForDateProvider);
+          ref.invalidate(readinessTodayProvider);
+        },
       );
     } else {
       final values = [for (final r in reports) r.value!];
@@ -385,7 +396,9 @@ void _showReadinessDetail(
             hasData
                 ? '$date · ${report.score} · '
                       '${readinessBandLabel(report.band)}'
-                : '$date · No data',
+                : report.contributors.isEmpty
+                ? '$date · No data'
+                : '$date · No check-in or workout',
             key: const ValueKey('tracker-readiness-detail-title'),
             style: Theme.of(sheetContext).textTheme.titleLarge,
           ),
@@ -711,6 +724,9 @@ class _MeasurementDialog extends ConsumerStatefulWidget {
 class _MeasurementDialogState extends ConsumerState<_MeasurementDialog> {
   late rust.MeasurementSite _site;
   late final TextEditingController _valueController;
+  // Raw initial editor text: an untouched save reuses the stored cm
+  // exactly instead of round-tripping the lossy display conversion.
+  late final String _initialValueText;
   bool _saving = false;
   String? _error;
 
@@ -723,6 +739,7 @@ class _MeasurementDialogState extends ConsumerState<_MeasurementDialog> {
           ? ''
           : _fmtNum(cmToDisplay(widget.existing!.valueCm, widget.unit)),
     );
+    _initialValueText = _valueController.text;
   }
 
   @override
@@ -742,10 +759,15 @@ class _MeasurementDialogState extends ConsumerState<_MeasurementDialog> {
       _saving = true;
       _error = null;
     });
+    final existing = widget.existing;
+    final valueCm =
+        existing != null && _valueController.text.trim() == _initialValueText
+        ? existing.valueCm
+        : displayToCm(parsed, widget.unit);
     final measurement = rust.Measurement(
       date: widget.date,
       site: _site,
-      valueCm: displayToCm(parsed, widget.unit),
+      valueCm: valueCm,
       createdAt: DateTime.now().toUtc(),
     );
     try {
@@ -789,10 +811,14 @@ class _MeasurementDialogState extends ConsumerState<_MeasurementDialog> {
                   child: Text(measurementSiteLabel(site)),
                 ),
             ],
-            onChanged: (value) {
-              if (value == null) return;
-              setState(() => _site = value);
-            },
+            // Locked in edit mode: changing site here would orphan
+            // the original (date, site) entry with a stale copy.
+            onChanged: widget.existing == null
+                ? (value) {
+                    if (value == null) return;
+                    setState(() => _site = value);
+                  }
+                : null,
           ),
           const SizedBox(height: 8),
           TextField(

@@ -267,6 +267,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ref.invalidate(todaysRecommendationExpressProvider);
       ref.invalidate(recoveryMapProvider);
       ref.invalidate(weeklyMuscleSetsProvider);
+      // The whole DB was replaced: tracker surfaces must not serve
+      // pre-import scores/check-ins/trends/measurements either.
+      ref.invalidate(readinessTodayProvider);
+      ref.invalidate(readinessForDateProvider);
+      ref.invalidate(recentCheckinsProvider);
+      ref.invalidate(bodyweightTrendProvider);
+      ref.invalidate(measurementsProvider);
+      ref.invalidate(streakProvider);
       _detailFutures.clear();
       _expandedFutures.clear();
       _snack('Import complete — data replaced.');

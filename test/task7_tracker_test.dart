@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,7 +68,13 @@ rust.DayCheckin _checkin({
 Future<void> _seedCheckin(FakeIronDialRepository fake, rust.DayCheckin c) =>
     fake.logCheckin(c, _today());
 
-void _seedSession(FakeIronDialRepository fake, String id, String dateStr) {
+void _seedSession(
+  FakeIronDialRepository fake,
+  String id,
+  String dateStr, {
+  double totalVolumeLbs = 1000,
+  int? perceivedFatigue,
+}) {
   final ended = _localNoon(dateStr);
   fake.sessions.add(
     rust.WorkoutSession(
@@ -75,7 +85,8 @@ void _seedSession(FakeIronDialRepository fake, String id, String dateStr) {
       weekNumber: 1,
       isDeload: false,
       isExpress: false,
-      totalVolumeLbs: 1000,
+      totalVolumeLbs: totalVolumeLbs,
+      perceivedFatigue: perceivedFatigue,
     ),
   );
 }
@@ -93,6 +104,44 @@ Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+/// Pump a bounded number of frames without [pumpAndSettle]: the
+/// workout player runs a 1s elapsed/rest tick, which never settles.
+Future<void> _pumpFrames(WidgetTester tester, [int times = 12]) async {
+  for (var i = 0; i < times; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+class _FakeFilePicker extends FilePicker {
+  _FakeFilePicker(this.result);
+
+  final FilePickerResult? result;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async => result;
+}
+
+FilePickerResult _jsonResult(String content) => FilePickerResult([
+  PlatformFile(
+    name: 'backup.json',
+    size: content.length,
+    bytes: Uint8List.fromList(utf8.encode(content)),
+  ),
+]);
 
 void main() {
   testWidgets('tracker renders streak, charts and lists from fake', (
@@ -505,6 +554,237 @@ void main() {
           .data,
       '0',
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tracker today bar follows readinessToday after workout', (
+    tester,
+  ) async {
+    _useTallSurface(tester);
+    final fake = FakeIronDialRepository();
+    await _seedCheckin(fake, _checkin(date: _today())); // perfect = 100
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Visit Tracker (bars computed), then prime the historic-family
+    // cache for today so a later family invalidation is observable.
+    await tester.tap(find.text('Tracker'));
+    await tester.pumpAndSettle();
+    final todayStr = _today();
+    final eod = endOfLocalDay(todayStr);
+    int eodTodayCalls() => fake.readinessCalls
+        .where((call) => call.$1 == todayStr && call.$2 == eod)
+        .length;
+    await container.read(readinessForDateProvider(todayStr).future);
+    final eodBaseline = eodTodayCalls();
+    expect(eodBaseline, greaterThan(0));
+
+    // Back to the dashboard and finish a workout with fatigue 5 via
+    // the real player flow (menu -> Finish -> chip -> Save -> Done).
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+    await tester.tap(find.byKey(const ValueKey('workout-menu')));
+    await _pumpFrames(tester, 4);
+    await tester.tap(find.text('Finish'));
+    await _pumpFrames(tester);
+    await tester.tap(find.byKey(const ValueKey('fatigue-5')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('finish-save')));
+    await _pumpFrames(tester);
+    await tester.tap(find.byKey(const ValueKey('finish-done')));
+    await _pumpFrames(tester);
+    await tester.pumpAndSettle();
+
+    // Dashboard returned and refreshed its readiness card:
+    // 100 - recent-fatigue (5-3)*6 = 88.
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('readiness-score'))).data,
+      '88',
+    );
+
+    // (b) The dashboard post-workout block invalidates the historic
+    // family too: re-reading family(today) recomputes at end-of-day.
+    await container.read(readinessForDateProvider(todayStr).future);
+    expect(eodTodayCalls(), eodBaseline + 1);
+
+    // (a) The Tracker today bar now reads readinessTodayProvider
+    // (88), not the stale end-of-day family cache (was 100).
+    await tester.tap(find.text('Tracker'));
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byType(BarChart));
+    await tester.tapAt(Offset(rect.right - 18, rect.bottom - 44));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey('tracker-readiness-detail-title')),
+          )
+          .data,
+      '$todayStr · 88 · Train as planned',
+    );
+    expect(find.textContaining('last session fatigue 5 (−12)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('import success invalidates tracker providers', (tester) async {
+    _useTallSurface(tester);
+    final fake = FakeIronDialRepository();
+    await _seedCheckin(fake, _checkin(date: _today()));
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Prime both readiness caches, then baseline the call count.
+    await container.read(readinessTodayProvider.future);
+    await container.read(readinessForDateProvider(_today()).future);
+    final callsBefore = fake.computeReadinessCalls;
+
+    FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('import-json')));
+    await tester.pumpAndSettle();
+    expect(find.text('Replace all IronDial data?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('import-confirm')));
+    await tester.pumpAndSettle();
+    expect(fake.importBackupCalls, 1);
+
+    // Import replaced the whole DB: readiness providers must have
+    // been invalidated, so re-reading them recomputes. Pre-fix the
+    // import block missed them and these reads hit the cache.
+    await container.read(readinessTodayProvider.future);
+    await container.read(readinessForDateProvider(_today()).future);
+    expect(fake.computeReadinessCalls, greaterThan(callsBefore));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('measurement edit locks site; untouched save is lossless', (
+    tester,
+  ) async {
+    _useTallSurface(tester);
+    final fake = FakeIronDialRepository();
+    // 83.7 cm does not round-trip through inches at 1dp display:
+    // 83.7cm = 32.95in -> displayed "33.0" -> 83.82cm if converted.
+    await fake.upsertMeasurement(
+      rust.Measurement(
+        date: _today(),
+        site: rust.MeasurementSite.waist,
+        valueCm: 83.7,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
+    await tester.pumpWidget(_trackerApp(fake));
+    await tester.pumpAndSettle();
+
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('measurement-waist')),
+    );
+    await tester.tap(find.byKey(const ValueKey('measurement-waist')));
+    await tester.pumpAndSettle();
+
+    // Site locked while editing an existing entry.
+    final dropdown = tester.widget<DropdownButton<rust.MeasurementSite>>(
+      find.byKey(const ValueKey('measurement-site')),
+    );
+    expect(dropdown.value, rust.MeasurementSite.waist);
+    expect(dropdown.onChanged, isNull);
+
+    // Save without touching the value: exact original cm survives.
+    await tester.tap(find.byKey(const ValueKey('measurement-save')));
+    await tester.pumpAndSettle();
+    expect(fake.measurementsByKey.length, 1);
+    expect(fake.measurementsByKey['${_today()}|waist']!.valueCm, 83.7);
+
+    // Add mode keeps the site dropdown enabled.
+    await _scrollUntilFound(
+      tester,
+      find.byKey(const ValueKey('tracker-add-measurement')),
+    );
+    await tester.tap(find.byKey(const ValueKey('tracker-add-measurement')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButton<rust.MeasurementSite>>(
+            find.byKey(const ValueKey('measurement-site')),
+          )
+          .onChanged,
+      isNotNull,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('grey stub with contributors titles "No check-in or workout"', (
+    tester,
+  ) async {
+    _useTallSurface(tester);
+    final fake = FakeIronDialRepository();
+    // No check-ins. For yesterday's (stub) bar: acute volume from
+    // today-2 vs chronic from today-20 gives ratio 40 -> ACWR -15,
+    // so the day has a contributor but was never logged.
+    _seedSession(fake, 's-old', _daysAgo(20), totalVolumeLbs: 1000);
+    _seedSession(fake, 's-recent', _daysAgo(2), totalVolumeLbs: 10000);
+    await tester.pumpWidget(_trackerApp(fake));
+    await tester.pumpAndSettle();
+    expect(find.byType(BarChart), findsOneWidget);
+
+    final rect = tester.getRect(find.byType(BarChart));
+    final detailTitle = find.byKey(
+      const ValueKey('tracker-readiness-detail-title'),
+    );
+    // Stub rods are ~1 unit tall at the axis, so scan taps upward
+    // from the plot base at each candidate x (yesterday's bar is
+    // second from the right, ~one slot left of today's bar, whose
+    // tap point the existing bar test pins at right-18).
+    Future<void> tapStub(List<double> xs, {required bool fromRight}) async {
+      for (final dx in xs) {
+        for (var dy = 24.0; dy <= 64.0; dy += 4) {
+          if (detailTitle.evaluate().isNotEmpty) return;
+          final x = fromRight ? rect.right - dx : rect.left + dx;
+          await tester.tapAt(Offset(x, rect.bottom - dy));
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+      }
+    }
+
+    await tapStub([47.0, 42.0, 52.0, 38.0], fromRight: true);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(detailTitle).data,
+      '${_daysAgo(1)} · No check-in or workout',
+    );
+    expect(find.textContaining('ACWR'), findsOneWidget);
+
+    // Dismiss, then a truly empty day (28 days ago, no contributors
+    // reachable) keeps the plain "No data" title.
+    await tester.tapAt(Offset(rect.left + 40, 60));
+    await tester.pumpAndSettle();
+    expect(detailTitle, findsNothing);
+    // Oldest bar: first slot from the left (inside the 32px axis
+    // titles + half a slot).
+    await tapStub([46.0, 40.0, 52.0, 58.0], fromRight: false);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(detailTitle).data, '${_daysAgo(27)} · No data');
     expect(tester.takeException(), isNull);
   });
 }

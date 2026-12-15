@@ -147,6 +147,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     ref.invalidate(weeklyMuscleSetsProvider);
     ref.invalidate(sessionsProvider);
     ref.invalidate(readinessTodayProvider);
+    ref.invalidate(readinessForDateProvider);
     ref.invalidate(recentCheckinsProvider);
     ref.invalidate(streakProvider);
     ref.invalidate(bodyweightTrendProvider);
