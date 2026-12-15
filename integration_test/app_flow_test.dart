@@ -114,6 +114,62 @@ void main() {
     expect(find.textContaining('Push A'), findsWidgets);
     expect(find.text('Start Workout'), findsOneWidget);
 
+    // Tracker check-in (Task 8): fresh DB -> the readiness card shows
+    // the no-check-in estimate with a Morning check-in CTA. Open the
+    // sheet, step sleep down 3x from its 450m default (7h 30m ->
+    // 6h 0m), save, and assert the card flipped to the scored band.
+    // Score math (real Rust bridge, no sessions yet): sleep-duration
+    // deficit 450-360=90m vs the 450m target -> penalty 6; sleep
+    // quality 3 -> 8; soreness 1 -> 6; joint 0 / morning 3 -> 0.
+    // 100 - 20 = 80 -> "Train as planned" (>= 75).
+    debugPrint('integration_test: opening morning check-in sheet');
+    await _waitFor(
+      tester,
+      find.text('No check-in today'),
+      'no-check-in readiness card',
+    );
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('readiness-checkin')),
+      'readiness check-in CTA',
+    );
+    await _waitFor(
+      tester,
+      find.byKey(const ValueKey('checkin-save')),
+      'check-in sheet',
+    );
+    final sleepValue = find.byKey(const ValueKey('checkin-sleep-value'));
+    expect(tester.widget<Text>(sleepValue).data, '7h 30m');
+    for (var i = 0; i < 3; i++) {
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('checkin-sleep-minus')),
+        'sleep minus stepper',
+      );
+    }
+    expect(tester.widget<Text>(sleepValue).data, '6h 0m');
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('checkin-save')),
+      'check-in Save button',
+    );
+    await _waitFor(
+      tester,
+      find.text('Train as planned'),
+      'readiness card after check-in save',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('readiness-score'))).data,
+      '80',
+    );
+    expect(find.text('No check-in today'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('readiness-checkin')),
+      findsNothing,
+      reason: 'the no-check-in CTA is replaced by the scored card',
+    );
+    debugPrint('integration_test: readiness card shows 80 · Train as planned');
+
     await _tapVisible(
       tester,
       find.byKey(const ValueKey('start-workout')),
