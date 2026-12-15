@@ -1,0 +1,67 @@
+# IronDial Maestro flow 05: Start Workout -> "How to" opens the
+# how-to sheet for the first Push A exercise (Flat Dumbbell Bench
+# Press) -> skeleton demo + Setup / Common mistakes / Knee-safe cue
+# visible -> Close -> back in the player.
+#
+# Self-contained: `launchApp` with `clearState: true` wipes app data
+# (fresh seeded DB, same normalization as 01-04, so the first Push A
+# exercise is Flat Dumbbell Bench Press — a pilot exercise with an
+# animated skeleton) and does not depend on 01-04 having run; it is
+# re-runnable on a dirty install.
+#
+# Settled-layout wait before tapping Start Workout: same mechanism
+# as 02/03 — asserting the readiness card's "Morning check-in"
+# button (deterministic on a cleared DB) polls until the expanding
+# card has settled the dashboard layout, so tap coordinates are
+# taken post-shift. `scrollUntilVisible` then no-ops when Start
+# Workout is already on screen.
+#
+# Sheet scrolling: the sheet is 92% of the screen height and
+# scrollable. The skeleton demo (Semantics label
+# "<exercise name> animation"), tempo line, Setup and Do sit near
+# the top; Common mistakes and the Knee-safe cue (heading
+# "Knee-safe cue" + first seeded form cue, "Feet flat and relaxed;
+# zero leg drive." for this exercise) sit further down. Each is
+# reached with scrollUntilVisible (no-op when already on screen)
+# before its assertVisible, so the assertions hold on smaller
+# screens too.
+#
+# Selectors: visible text (Flutter semantics). ValueKeys do not
+# surface on Android. The player button reads "How to"; the sheet's
+# bottom FilledButton reads "Close" (the top-right icon button's
+# tooltip is also "Close" and closes the same way). After the
+# knee-safe scroll the bottom Close sits just below the fold, so it
+# is reached with scrollUntilVisible before the tap (a bare tapOn
+# "Close" failed locally with "Element not found" — the off-screen
+# bottom button is not in the visible hierarchy). Closing returns
+# to the player, asserted via LOG SET.
+appId: com.irondial.irondial
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Morning check-in"
+- scrollUntilVisible:
+    element: "Start Workout"
+    direction: DOWN
+- tapOn: "Start Workout"
+- assertVisible: ".*LOG SET.*"
+- tapOn: "How to"
+- assertVisible: ".*Flat Dumbbell Bench Press animation.*"
+- scrollUntilVisible:
+    element: "Setup"
+    direction: DOWN
+- assertVisible: "Setup"
+- scrollUntilVisible:
+    element: "Common mistakes"
+    direction: DOWN
+- assertVisible: "Common mistakes"
+- scrollUntilVisible:
+    element: "Knee-safe cue"
+    direction: DOWN
+- assertVisible: "Knee-safe cue"
+- assertVisible: ".*zero leg drive.*"
+- scrollUntilVisible:
+    element: "Close"
+    direction: DOWN
+- tapOn: "Close"
+- assertVisible: ".*LOG SET.*"

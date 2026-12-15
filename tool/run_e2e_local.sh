@@ -14,10 +14,10 @@
 #      exit — set KEEP_EMULATOR=1 to keep it)
 #   3. adb install -r the debug APK
 #   4. adb shell pm clear com.irondial.irondial  (fresh seeded DB:
-#      deterministic Push A hero for flows 01-04; data is disposable
-#      test state on an emulator)
-#   5. maestro test with flows in explicit 01,02,03,04 order (or the
-#      flows named on the command line). Explicit order matters:
+#      deterministic Push A hero for flows 01-05; data is disposable
+#      test state on an emulator; flows 01-05 all clearState)
+#   5. maestro test with flows in explicit 01,02,03,04,05 order (or
+#      the flows named on the command line). Explicit order matters:
 #      `maestro test .maestro/` runs directory flows in REVERSE
 #      order (verified with Maestro 2.12.1: 03 finished Push A,
 #      rotating the dashboard hero, before 01 asserted it).
@@ -78,12 +78,13 @@ ANDROID_AVD="${ANDROID_AVD:-Medium_Phone_API_37.0}"
 [ -z "$MAESTRO_BIN" ] || [ ! -x "$MAESTRO_BIN" ] && {
   echo "run_e2e_local: cannot find maestro (install: https://maestro.mobile.dev)" >&2; exit 2; }
 
-# Default: explicit 01 -> 02 -> 03 -> 04 order (see header: a
+# Default: explicit 01 -> 02 -> 03 -> 04 -> 05 order (see header: a
 # directory argument runs flows in reverse order under Maestro
 # 2.12.1, which breaks 01's fresh-seed Push A assertion after 03
-# finishes it). Flow 04 is self-contained (own check-in save) and its
-# band assertion holds whether or not 03 ran before it.
-FLOWS="${@:-.maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml}"
+# finishes it). Flows 04 (own check-in save) and 05 (own how-to open
+# + close) are self-contained via clearState and their assertions
+# hold whether or not 03 ran before them.
+FLOWS="${@:-.maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml .maestro/05_howto.yaml}"
 STARTED_PID=""
 cleanup() {
   if [ -n "$STARTED_PID" ] && [ "${KEEP_EMULATOR:-0}" != "1" ]; then

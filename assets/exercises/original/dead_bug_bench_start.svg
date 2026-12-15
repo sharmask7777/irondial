@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: dead bug start position (supine on flat bench,
+       arms pointing up, hips and knees bent 90 degrees). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- bench -->
+    <rect x="55" y="255" width="490" height="14" fill="#ffffff" stroke-width="8"/>
+    <path d="M95 269 V335 M505 269 V335" stroke-width="8"/>
+    <!-- far arm (up) -->
+    <path d="M205 232 L228 152 L234 102" stroke-width="9"/>
+    <!-- far leg (tabletop) -->
+    <path d="M315 240 L322 168 L392 164" stroke-width="9"/>
+    <!-- torso along bench -->
+    <path d="M150 242 L322 244"/>
+    <!-- head resting on bench -->
+    <circle cx="122" cy="236" r="21"/>
+    <!-- near leg (tabletop: thigh up, shin forward) -->
+    <path d="M325 244 L332 168 L405 162"/>
+    <!-- near arm (up toward ceiling) -->
+    <path d="M185 234 L205 150 L212 92"/>
+  </g>
+</svg>

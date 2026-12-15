@@ -15,6 +15,7 @@ import '../../src/rust/api.dart' as rust;
 import '../../widgets/equipment_badges.dart';
 import '../../widgets/powerbell_dial.dart';
 import '../../widgets/rest_timer_drawer.dart';
+import 'howto_sheet.dart';
 
 /// Dip-bar (Decathlon TS100) max total load, lbs (SPEC §2).
 const dipBarMaxLoadLbs = 286.6;
@@ -576,6 +577,16 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                             leading: BenchBadge(angle: candidate.benchAngle),
                             title: Text(candidate.name),
                             subtitle: Text(candidate.swapGroupId),
+                            // Info opens the candidate's how-to sheet
+                            // stacked over this sheet; it never selects
+                            // the swap (only tapping the row does).
+                            trailing: IconButton(
+                              key: ValueKey('howto-swap-${candidate.id}'),
+                              tooltip: 'How to',
+                              icon: const Icon(Icons.help_outline),
+                              onPressed: () =>
+                                  unawaited(showHowToSheet(context, candidate)),
+                            ),
                             onTap: () {
                               Navigator.of(context).pop();
                               _applySwap(candidate);
@@ -1214,11 +1225,24 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                       const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('swap-button'),
-                          onPressed: _finished ? null : _openSwapSheet,
-                          icon: const Icon(Icons.swap_horiz),
-                          label: const Text('Swap'),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              key: const ValueKey('howto-button'),
+                              onPressed: () =>
+                                  unawaited(showHowToSheet(context, exercise)),
+                              icon: const Icon(Icons.school_outlined),
+                              label: const Text('How to'),
+                            ),
+                            OutlinedButton.icon(
+                              key: const ValueKey('swap-button'),
+                              onPressed: _finished ? null : _openSwapSheet,
+                              icon: const Icon(Icons.swap_horiz),
+                              label: const Text('Swap'),
+                            ),
+                          ],
                         ),
                       ),
                     ],
