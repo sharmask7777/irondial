@@ -35,18 +35,10 @@ const expectedIds = <String>{
   'dead_bug_bench',
 };
 
-String joinedText(String id) {
-  final guide = kExerciseGuides[id]!;
-  return <String>[
-    ...guide.setup,
-    ...guide.steps,
-    guide.breathe,
-    ...guide.mistakes,
-    guide.eccentricVerb,
-    guide.concentricVerb,
-    ?guide.diagramVariantNote,
-  ].join(' ').toLowerCase();
-}
+/// Setup lines only, so smoke checks prove the seeded bench/dip
+/// settings are named in Setup — not merely somewhere in the guide.
+String setupText(String id) =>
+    kExerciseGuides[id]!.setup.join(' ').toLowerCase();
 
 void main() {
   group('kExerciseGuides coverage', () {
@@ -96,19 +88,42 @@ void main() {
     });
 
     test('setup smoke checks name the seeded bench/dip settings', () {
-      expect(joinedText('flat_db_press'), contains('flat'));
-      final chest = joinedText('chest_dips');
+      // Asserted against setup lines only (setupText), so a setting
+      // mentioned only in steps/mistakes cannot pass these checks.
+      expect(setupText('flat_db_press'), contains('flat'));
+      final chest = setupText('chest_dips');
       expect(chest.contains('93') || chest.contains('high'), isTrue);
-      expect(joinedText('cs_db_row_neutral'), contains('30'));
-      expect(joinedText('incline_db_curl'), contains('45'));
-      expect(joinedText('seated_db_ohp'), contains('85'));
-      expect(joinedText('inv_row_overhand'), contains('86'));
-      expect(joinedText('incline_bar_pushup'), contains('79'));
-      expect(joinedText('bench_dips_supported'), contains('79'));
-      expect(joinedText('dip_bar_lsit_hold'), contains('93'));
-      expect(joinedText('flat_db_pullover'), contains('single'));
-      expect(joinedText('seated_oh_tri_ext'), contains('single'));
-      expect(joinedText('floor_press_db'), contains('floor'));
+      expect(setupText('cs_db_row_neutral'), contains('30'));
+      expect(setupText('incline_db_curl'), contains('45'));
+      expect(setupText('seated_db_ohp'), contains('85'));
+      expect(setupText('inv_row_overhand'), contains('86'));
+      expect(setupText('incline_bar_pushup'), contains('79'));
+      expect(setupText('bench_dips_supported'), contains('79'));
+      expect(setupText('dip_bar_lsit_hold'), contains('93'));
+      expect(setupText('flat_db_pullover'), contains('single'));
+      expect(setupText('seated_oh_tri_ext'), contains('single'));
+      expect(setupText('floor_press_db'), contains('floor'));
+    });
+
+    test('calf raise guide matches its 2-2-1-0 bottom-pause tempo', () {
+      final guide = kExerciseGuides['seated_db_calf_raise']!;
+      final steps = guide.steps.join(' ').toLowerCase();
+      // Tempo order: lower (2s) -> bottom pause (2s) -> raise (1s).
+      expect(steps, contains('below bench level'));
+      expect(steps.indexOf('lower'), lessThan(steps.indexOf('pause')));
+      expect(
+        steps.indexOf('pause'),
+        lessThan(steps.indexOf('raise your heels')),
+      );
+      expect(steps, isNot(contains('squeeze at the top')));
+      expect(
+        decodeTempo(
+          '2-2-1-0',
+          eccentricVerb: guide.eccentricVerb,
+          concentricVerb: guide.concentricVerb,
+        ),
+        'Lower heels 2s · pause 2s · Raise heels 1s · pause 0s — steady',
+      );
     });
 
     test('exercise-aware verbs match the spec examples', () {
@@ -192,6 +207,22 @@ void main() {
         ),
         'Lower behind your head 3s · pause 1s · '
         'Pull over your chest 1s · pause 0s — steady',
+      );
+    });
+
+    test('whitespace-padded verbs are trimmed before interpolation', () {
+      expect(
+        decodeTempo(
+          '3-1-1-0',
+          eccentricVerb: '  Lower  ',
+          concentricVerb: '\tPress ',
+        ),
+        'Lower 3s · pause 1s · Press 1s · pause 0s — steady',
+      );
+      // Empty-after-trim verbs fall back to Lower/Lift.
+      expect(
+        decodeTempo('3-1-1-0', eccentricVerb: '   ', concentricVerb: ''),
+        'Lower 3s · pause 1s · Lift 1s · pause 0s — steady',
       );
     });
 

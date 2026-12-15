@@ -81,7 +81,8 @@ TempoSegments? parseTempo(String tempo) {
 ///
 /// `'Isometric'` (case-insensitive) decodes to `'Hold the position'`;
 /// malformed/empty/negative input decodes to `'Steady tempo'`.
-/// Empty verbs fall back to Lower/Lift (spec generic fallback).
+/// Verbs are trimmed before interpolation; empty-after-trim verbs
+/// fall back to Lower/Lift (spec generic fallback).
 String decodeTempo(
   String tempo, {
   required String eccentricVerb,
@@ -90,8 +91,10 @@ String decodeTempo(
   if (isIsometricTempo(tempo)) return 'Hold the position';
   final segments = parseTempo(tempo);
   if (segments == null) return 'Steady tempo';
-  final eccentric = eccentricVerb.trim().isEmpty ? 'Lower' : eccentricVerb;
-  final concentric = concentricVerb.trim().isEmpty ? 'Lift' : concentricVerb;
+  final eccentricTrimmed = eccentricVerb.trim();
+  final concentricTrimmed = concentricVerb.trim();
+  final eccentric = eccentricTrimmed.isEmpty ? 'Lower' : eccentricTrimmed;
+  final concentric = concentricTrimmed.isEmpty ? 'Lift' : concentricTrimmed;
   return '$eccentric ${segments.e}s · pause ${segments.b}s · '
       '$concentric ${segments.c}s · pause ${segments.t}s — steady';
 }
@@ -588,17 +591,16 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
       'Keep your knees at a fixed angle and your torso upright.',
     ],
     steps: [
+      'Lower your heels slowly below bench level into a calf stretch.',
+      'Pause for 2 seconds in the stretched bottom position.',
       'Raise your heels by pressing through the balls of your feet.',
-      'Pause and squeeze at the top for the full pause.',
-      'Lower your heels slowly back toward the floor.',
       'Keep your knee angle unchanged for every rep.',
     ],
-    breathe:
-        'Inhale as you lower your heels, exhale as you raise them and squeeze.',
+    breathe: 'Inhale as you lower your heels, exhale as you raise them.',
     mistakes: [
       '✗ Resting the dumbbells on your kneecaps — place them on your mid-thighs instead.',
       '✗ Changing your knee angle to lift the weight — keep knees fixed and press only through your feet.',
-      '✗ Bouncing at the bottom — pause at the top and lower under control.',
+      '✗ Bouncing at the bottom or pausing at the top instead of the stretch — lower below bench level and pause 2 seconds in the stretched bottom position before raising.',
     ],
     diagramVariantNote: 'One-leg calf raise in diagram; IronDial is two-leg seated with dumbbells on your thighs.',
     eccentricVerb: 'Lower heels',
