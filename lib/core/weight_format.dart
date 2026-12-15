@@ -46,6 +46,21 @@ String formatWeight(double lbs, rust.WeightUnit unit) =>
     '${formatWeightValue(lbs, unit)} '
     '${unit == rust.WeightUnit.kg ? 'kg' : 'lb'}';
 
+/// Measurement value in the display unit for [unit]: canonical cm
+/// stays cm in kg mode and converts to inches (`cm / 2.54`, exact)
+/// in lbs mode (spec §UI Tracker tab).
+double cmToDisplay(double cm, rust.WeightUnit unit) => switch (unit) {
+  rust.WeightUnit.kg => cm,
+  rust.WeightUnit.lbs => cm / 2.54,
+};
+
+/// Inverse of [cmToDisplay]: a user-entered display value back to
+/// canonical cm (`inch * 2.54` in lbs mode).
+double displayToCm(double display, rust.WeightUnit unit) => switch (unit) {
+  rust.WeightUnit.kg => display,
+  rust.WeightUnit.lbs => display * 2.54,
+};
+
 /// Epley estimated 1RM in lbs: `weight * (1 + reps / 30)`, with
 /// `reps == 1` returning the weight itself (SPEC §5.3).
 ///
