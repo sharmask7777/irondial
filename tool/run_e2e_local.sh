@@ -35,8 +35,11 @@
 #
 # iOS path (--ios): flutter build ios --simulator --debug, boot the
 # first available iPhone simulator (or $IOS_SIMULATOR_UDID),
-# `xcrun simctl install` the Runner.app, maestro test. The
-# simulator is shut down afterwards unless KEEP_SIMULATOR=1.
+# `xcrun simctl uninstall` + install the Runner.app (uninstall first
+# wipes app data — plain `simctl install` over an existing install
+# keeps the seeded DB dirty, unlike CI's fresh simulator and the
+# Android path's `pm clear` above), maestro test. The simulator is
+# shut down afterwards unless KEEP_SIMULATOR=1.
 #
 # Env overrides: FLUTTER=, ADB=, EMULATOR=, MAESTRO=, ANDROID_SDK=,
 # ANDROID_AVD=, IOS_SIMULATOR_UDID=, MAESTRO_DRIVER_STARTUP_TIMEOUT=
@@ -209,6 +212,11 @@ sys.exit(1)
   echo "== run_e2e_local: booting simulator $IOS_UDID"
   xcrun simctl boot "$IOS_UDID" 2>/dev/null || true
   xcrun simctl bootstatus "$IOS_UDID" -b || exit 1
+  # Uninstall first so app data is wiped (fresh seeded DB, parity
+  # with Android `pm clear` and CI's fresh simulator); a plain
+  # install over an existing app preserves its container/data.
+  echo "== run_e2e_local: uninstalling com.irondial.irondial (fresh data)"
+  xcrun simctl uninstall "$IOS_UDID" com.irondial.irondial || true
   echo "== run_e2e_local: installing $APP"
   xcrun simctl install "$IOS_UDID" "$APP" || exit 1
 
