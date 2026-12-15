@@ -8,6 +8,7 @@ import 'package:irondial/core/exercise_guides.dart';
 import 'package:irondial/features/workout_player/howto_sheet.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
 import 'package:irondial/widgets/exercise_diagram.dart';
+import 'package:irondial/widgets/exercise_skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 
 rust.ExerciseDefinition _ex({
@@ -451,26 +452,29 @@ void main() {
       expect(find.byKey(const ValueKey('howto-sheet')), findsNothing);
     });
 
-    testWidgets('sheet shows variant caption when guide has one', (
+    testWidgets('pilot sheet: skeleton replaces diagram, no variant note', (
       tester,
     ) async {
+      // floor_press_db is a skeleton pilot (Task 4): the skeleton is
+      // authored floor-supported, so the diagram variant note (about
+      // the old shared bench-press diagram) is suppressed.
       final floor = _ex(
         id: 'floor_press_db',
         name: 'Floor Press DB',
         formCues: const ['Shoulder-friendly floor press.'],
       );
       await openSheet(tester, floor);
-      expect(find.textContaining('Diagram may show a variant'), findsWidgets);
-      expect(find.textContaining('follow the steps'), findsWidgets);
-      // Guide variant note text carried through.
-      expect(find.textContaining('floor-supported'), findsWidgets);
+      expect(find.byType(ExerciseSkeleton), findsOneWidget);
+      expect(find.byType(ExerciseDiagram), findsNothing);
+      expect(find.textContaining('Diagram may show a variant'), findsNothing);
     });
 
-    testWidgets('sheet for leg raise shows placeholder + variant note', (
+    testWidgets('sheet for leg raise shows skeleton, not placeholder', (
       tester,
     ) async {
       await openSheet(tester, _legRaise);
-      expect(find.textContaining('Follow the steps'), findsWidgets);
+      expect(find.byType(ExerciseSkeleton), findsOneWidget);
+      expect(find.textContaining('Follow the steps'), findsNothing);
       expect(find.text('Common mistakes'), findsWidgets);
     });
 

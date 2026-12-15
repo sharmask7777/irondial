@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/exercise_guides.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/exercise_diagram.dart';
+import '../../widgets/exercise_skeleton.dart';
+import 'skeleton_poses.dart';
 
-/// Opens the "How to" bottom sheet for [exercise]: animated (or
-/// still/placeholder) diagram, decoded tempo line, Setup / Do /
+/// Opens the "How to" bottom sheet for [exercise]: animated skeleton
+/// for pilot exercises, otherwise the animated (or still/placeholder)
+/// diagram, decoded tempo line, Setup / Do /
 /// Breathe / Common mistakes sections from the exercise guide, the
 /// variant caption when the diagram does not exactly match
 /// IronDial's setup, and the knee-safe cue (first seeded form cue)
@@ -34,6 +37,9 @@ class _HowToSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final guide =
         kExerciseGuides[exercise.svgPoseKey] ?? kExerciseGuides[exercise.id];
+    // Fallback chain: animated skeleton (pilot 10) > diagram.
+    final skeletonPose =
+        kSkeletonPoses[exercise.svgPoseKey] ?? kSkeletonPoses[exercise.id];
     final theme = Theme.of(context);
     return FractionallySizedBox(
       heightFactor: 0.92,
@@ -63,11 +69,22 @@ class _HowToSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              ExerciseDiagram(
-                key: const ValueKey('howto-diagram'),
-                exercise: exercise,
-              ),
-              if (guide?.diagramVariantNote != null) ...[
+              if (skeletonPose != null)
+                ExerciseSkeleton(
+                  key: const ValueKey('howto-diagram'),
+                  exercise: exercise,
+                  pose: skeletonPose,
+                )
+              else
+                ExerciseDiagram(
+                  key: const ValueKey('howto-diagram'),
+                  exercise: exercise,
+                ),
+              // The variant note describes the *diagram's* mismatch;
+              // a skeleton is authored to IronDial's setup, so the
+              // note is suppressed when one replaces the diagram.
+              if (skeletonPose == null &&
+                  guide?.diagramVariantNote != null) ...[
                 const SizedBox(height: 8),
                 Text(
                   'Diagram may show a variant — follow the steps '
