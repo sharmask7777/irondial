@@ -264,7 +264,8 @@ fn trailing_mean(by_date: &BTreeMap<NaiveDate, f64>, end: NaiveDate) -> Option<f
 /// One trend point per calendar day in `[from_date, to_date]`: the
 /// raw log that day (if any) and the mean of logs in the trailing
 /// 7 days including that day. The average is `None` until the first
-/// log, then carried forward unchanged over later gaps. Duplicate
+/// log, then the last displayed average carries forward unchanged
+/// over later gaps. Duplicate
 /// log dates resolve to the last entry; logs after `to_date` are
 /// ignored. An invalid or reversed range yields no points.
 #[must_use]
@@ -286,19 +287,37 @@ pub fn bodyweight_trend(
         }
     }
 
+    // The average displayed on the day before the range seeds the
+    // carry: the fresh trailing mean that day, or — when its window
+    // had already emptied — the value carried forward from the last
+    // day with a non-empty window (last log date + 6 days).
+    let mut carry = from.checked_sub_signed(Duration::days(1)).and_then(|prev| {
+        trailing_mean(&by_date, prev).or_else(|| {
+            by_date
+                .range(..=prev)
+                .next_back()
+                .and_then(|(&last_log, _)| {
+                    let last_nonempty = last_log
+                        .checked_add_signed(Duration::days(6))
+                        .unwrap_or(last_log);
+                    trailing_mean(&by_date, last_nonempty)
+                })
+        })
+    });
+
     let mut points = Vec::new();
     let mut current = from;
     loop {
-        let avg7 = trailing_mean(&by_date, current).or_else(|| {
-            by_date
-                .range(..=current)
-                .next_back()
-                .and_then(|(&last_date, _)| trailing_mean(&by_date, last_date))
-        });
+        // Sequential carry: a non-empty window shows its fresh mean;
+        // an empty window reuses the previous day's displayed average
+        // unchanged (never a recomputation at an earlier date).
+        if let Some(fresh) = trailing_mean(&by_date, current) {
+            carry = Some(fresh);
+        }
         points.push(BodyweightTrendPoint {
             date: current.format("%Y-%m-%d").to_string(),
             weight_lbs: by_date.get(&current).copied(),
-            avg7_lbs: avg7,
+            avg7_lbs: carry,
         });
         if current == to {
             break;

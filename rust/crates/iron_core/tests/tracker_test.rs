@@ -1028,6 +1028,50 @@ fn trend_handles_unsorted_logs_and_ignores_logs_after_range() {
 }
 
 #[test]
+fn trend_carries_last_displayed_avg_not_recomputed_at_last_log() {
+    // Dec 1=180, Dec 3=190. As Dec 1 ages out of the window the fresh
+    // average rises to 190 (Dec 8/9); once the window empties (Dec 10)
+    // the last *displayed* average (190) carries forward unchanged —
+    // it must not jump back to the mean at the last log date (185).
+    let logs = vec![log("2026-12-01", 180.0), log("2026-12-03", 190.0)];
+    let points = bodyweight_trend(&logs, "2026-12-01", "2026-12-15");
+    assert_eq!(point(&points, "2026-12-03").avg7_lbs, Some(185.0));
+    assert_eq!(point(&points, "2026-12-07").avg7_lbs, Some(185.0));
+    assert_eq!(point(&points, "2026-12-08").avg7_lbs, Some(190.0));
+    assert_eq!(point(&points, "2026-12-09").avg7_lbs, Some(190.0));
+    assert_eq!(point(&points, "2026-12-10").avg7_lbs, Some(190.0));
+    assert_eq!(point(&points, "2026-12-10").weight_lbs, None);
+    assert_eq!(point(&points, "2026-12-15").avg7_lbs, Some(190.0));
+}
+
+#[test]
+fn trend_pre_range_gap_carries_last_displayed_avg_into_range() {
+    // Logs before the range: Nov 20=180, Nov 22=190. By Nov 27 the
+    // Nov 20 log has aged out, so the displayed average is 190; the
+    // window empties Nov 29 and that 190 (not the 185 mean at the
+    // last log date, Nov 22) carries into and through the range.
+    let logs = vec![log("2026-11-20", 180.0), log("2026-11-22", 190.0)];
+    let points = bodyweight_trend(&logs, "2026-11-28", "2026-12-02");
+    assert_eq!(point(&points, "2026-11-28").avg7_lbs, Some(190.0));
+    assert_eq!(point(&points, "2026-11-29").avg7_lbs, Some(190.0));
+    assert_eq!(point(&points, "2026-11-29").weight_lbs, None);
+    assert_eq!(point(&points, "2026-12-02").avg7_lbs, Some(190.0));
+}
+
+#[test]
+fn trend_pre_range_long_gap_carries_last_displayed_avg() {
+    // Last log Nov 3; its window empties Nov 10, after which the
+    // displayed average (190, the Nov 3 log alone once Nov 1 aged
+    // out) carries forward indefinitely — including into a range
+    // that starts long afterwards.
+    let logs = vec![log("2026-11-01", 180.0), log("2026-11-03", 190.0)];
+    let points = bodyweight_trend(&logs, "2026-11-20", "2026-11-22");
+    assert_eq!(point(&points, "2026-11-20").avg7_lbs, Some(190.0));
+    assert_eq!(point(&points, "2026-11-20").weight_lbs, None);
+    assert_eq!(point(&points, "2026-11-22").avg7_lbs, Some(190.0));
+}
+
+#[test]
 fn trend_invalid_or_reversed_range_is_empty() {
     let logs = vec![log("2026-12-13", 180.0)];
     assert_eq!(bodyweight_trend(&logs, "2026-12-15", "2026-12-13").len(), 0);
