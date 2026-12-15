@@ -219,6 +219,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('import-json')));
     await tester.pumpAndSettle();
     expect(find.text('Replace all IronDial data?'), findsOneWidget);
+    // Copy must name every tracker table REPLACE wipes.
+    expect(
+      find.textContaining(
+        'will REPLACE all current workouts, settings, check-ins, '
+        'bodyweight logs and measurements',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey('import-cancel')));
     await tester.pumpAndSettle();

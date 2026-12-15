@@ -85,6 +85,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// override instead of writing settings.
   bool? _expressOverride;
 
+  /// Whether [_expressOverride] was set by the readiness Apply-trim
+  /// button (rather than the manual Express toggle). An Apply-set
+  /// override is dropped when the one-shot apply is cleared/consumed
+  /// (check-in save, settings save, history import, workout start);
+  /// a manual toggle is never touched by apply clearing.
+  bool _expressFromApply = false;
+
   Future<void> _startWorkout(
     rust.TodayWorkout today,
     bool express,
@@ -198,11 +205,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(settingsProvider);
     final settings = settingsAsync.valueOrNull;
-    final express = _expressOverride ?? settings?.expressModeDefault ?? false;
     // A queued manual deload forces deload progression in the fetch
     // (consumed + cleared in _startWorkout once the session exists).
     final forceDeload = ref.watch(manualDeloadProvider);
     final readinessApply = ref.watch(readinessApplyProvider);
+    // Drop an Apply-set express override when the one-shot apply is
+    // cleared/consumed (check-in/settings/import/start): the band it
+    // answered may no longer hold. Manual toggle choices are exempt
+    // (they reset [_expressFromApply]).
+    ref.listen<ReadinessApply?>(readinessApplyProvider, (previous, next) {
+      if (next == null && previous != null && _expressFromApply) {
+        setState(() {
+          _expressOverride = null;
+          _expressFromApply = false;
+        });
+      }
+    });
+    // Same rule derived in build, so a clear that lands while this
+    // branch is offstage still drops the stale override on return.
+    final express =
+        (_expressFromApply && readinessApply == null
+            ? null
+            : _expressOverride) ??
+        settings?.expressModeDefault ??
+        false;
     final fetchForceDeload =
         forceDeload || readinessApply == ReadinessApply.deload;
     final volumeTrim = readinessApply == ReadinessApply.trim;
@@ -260,7 +286,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   onApplyTrim: () {
                     ref.read(readinessApplyProvider.notifier).state =
                         ReadinessApply.trim;
-                    setState(() => _expressOverride = true);
+                    setState(() {
+                      _expressOverride = true;
+                      _expressFromApply = true;
+                    });
                   },
                   onApplyDeload: () {
                     ref.read(readinessApplyProvider.notifier).state =
@@ -323,8 +352,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             key: ValueKey('express-label'),
                           ),
                           value: express,
-                          onChanged: (value) =>
-                              setState(() => _expressOverride = value),
+                          onChanged: (value) => setState(() {
+                            _expressOverride = value;
+                            // Manual choice supersedes Apply.
+                            _expressFromApply = false;
+                          }),
                         ),
                         FilledButton(
                           key: const ValueKey('start-workout'),

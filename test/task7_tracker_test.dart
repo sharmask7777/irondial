@@ -453,6 +453,10 @@ void main() {
       '6h 30m',
     );
 
+    // Queue a one-shot apply: the save must clear it as stale.
+    container.read(readinessApplyProvider.notifier).state =
+        ReadinessApply.deload;
+
     await _scrollUntilFound(
       tester,
       find.byKey(const ValueKey('settings-save')),
@@ -460,6 +464,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-save')));
     await tester.pumpAndSettle();
 
+    expect(container.read(readinessApplyProvider), isNull);
     expect(fake.savedSettingsHistory.single.sleepTargetMinutes, 390);
     expect(fake.settings.sleepTargetMinutes, 390);
     // Bodyweight field untouched: nothing logged.
@@ -657,6 +662,9 @@ void main() {
     await container.read(readinessForDateProvider(_today()).future);
     final callsBefore = fake.computeReadinessCalls;
 
+    // Queue a one-shot apply: a successful import must clear it.
+    container.read(readinessApplyProvider.notifier).state = ReadinessApply.trim;
+
     FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
@@ -666,6 +674,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('import-confirm')));
     await tester.pumpAndSettle();
     expect(fake.importBackupCalls, 1);
+    expect(container.read(readinessApplyProvider), isNull);
 
     // Import replaced the whole DB: readiness providers must have
     // been invalidated, so re-reading them recomputes. Pre-fix the

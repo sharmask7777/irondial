@@ -227,6 +227,101 @@ void main() {
     expect(fake.recordedForceDeloads.last, isTrue); // player re-fetch
   });
 
+  testWidgets('Apply trim then edited good check-in clears apply + '
+      'express; start is plain', (tester) async {
+    _useTallSurface(tester);
+    final fake = FakeIronDialRepository();
+    await _seed(
+      fake,
+      _checkin(
+        sleepMinutes: 300,
+        sleepQuality: 3,
+        soreness: 2,
+        jointPain: 1,
+        morningFatigue: 4,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('readiness-apply')));
+    await tester.pumpAndSettle();
+    expect(container.read(readinessApplyProvider), ReadinessApply.trim);
+    expect(
+      tester
+          .widget<SwitchListTile>(find.byKey(const ValueKey('express-toggle')))
+          .value,
+      isTrue,
+    );
+    expect(fake.recordedVolumeTrims.last, isTrue);
+    expect(fake.recordedExpresses.last, isTrue);
+
+    // Edit today's check-in to a good day via the Tracker tab:
+    // sleep 300 -> 450, quality 3 -> 5, soreness 2 -> 0,
+    // joint 1 -> 0, morning fatigue 4 -> 3 (score 100, Train).
+    await tester.tap(find.text('Tracker'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tracker-checkin')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('checkin-save')), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byKey(const ValueKey('checkin-sleep-plus')));
+      await tester.pump();
+    }
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const ValueKey('checkin-quality-plus')));
+      await tester.pump();
+    }
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const ValueKey('checkin-soreness-minus')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const ValueKey('checkin-joint-minus')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('checkin-morning-minus')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('checkin-save')));
+    await tester.pumpAndSettle();
+
+    // Check-in save cleared the stale one-shot apply.
+    expect(container.read(readinessApplyProvider), isNull);
+
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+    expect(find.text('Train as planned'), findsOneWidget);
+    expect(find.byKey(const ValueKey('readiness-apply')), findsNothing);
+    // The Apply-set express override was dropped with the apply.
+    expect(
+      tester
+          .widget<SwitchListTile>(find.byKey(const ValueKey('express-toggle')))
+          .value,
+      isFalse,
+    );
+    // Note: no new dashboard fetch is recorded here — the plain
+    // (false, false, false) family key is served from cache. The
+    // player re-fetch after Start (asserted below) is the recorded
+    // plain fetch.
+
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    expect(fake.sessions.single.isExpress, isFalse);
+    expect(fake.sessions.single.isDeload, isFalse);
+    // Player re-fetch (no ?trim/?express from Apply) is plain too.
+    expect(fake.recordedVolumeTrims.last, isFalse);
+    expect(fake.recordedExpresses.last, isFalse);
+    expect(container.read(readinessApplyProvider), isNull);
+  });
+
   testWidgets('check-in sheet save persists fields + bodyweight mirror', (
     tester,
   ) async {

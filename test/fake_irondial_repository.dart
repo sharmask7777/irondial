@@ -277,6 +277,10 @@ class FakeIronDialRepository implements IronDialRepository {
   /// call order (deload-wiring assertions for Task 6).
   final List<bool> recordedForceDeloads = [];
 
+  /// Every `express` flag passed to [todaysRecommendation], in call
+  /// order (stale-apply express-override assertions).
+  final List<bool> recordedExpresses = [];
+
   /// When set, [logCheckin] throws this (Task 6 sheet error-path
   /// tests, e.g. a typed `BridgeError`).
   Object? logCheckinErrorToThrow;
@@ -629,6 +633,7 @@ class FakeIronDialRepository implements IronDialRepository {
   }) async {
     recordedVolumeTrims.add(volumeTrim);
     recordedForceDeloads.add(forceDeload);
+    recordedExpresses.add(express);
     // History step (mirrors the bridge): once a session has been
     // finished, today advances to the next template in the 4-day
     // cycle. With no finished history, [todayTemplateId] wins.

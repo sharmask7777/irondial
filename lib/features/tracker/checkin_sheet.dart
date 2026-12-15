@@ -125,7 +125,11 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
       return;
     }
     // Refresh every tracker surface (today + historic readiness for
-    // backfilled edits) before popping.
+    // backfilled edits) before popping. The one-shot readiness apply
+    // is stale now: the saved check-in may have moved the band
+    // (e.g. Trimmed -> Train), so it must not leak into the next
+    // workout start.
+    ref.read(readinessApplyProvider.notifier).state = null;
     ref.invalidate(readinessTodayProvider);
     ref.invalidate(readinessForDateProvider);
     ref.invalidate(recentCheckinsProvider);

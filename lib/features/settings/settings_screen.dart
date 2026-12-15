@@ -246,7 +246,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // stale — invalidate every dashboard/recovery/provider. The
     // sleep target feeds readiness scoring, so the tracker
     // providers refresh too (ready today + every historic date,
-    // recent check-ins and the streak).
+    // recent check-ins and the streak). For the same reason a queued
+    // one-shot readiness apply is stale after a settings save.
+    ref.read(readinessApplyProvider.notifier).state = null;
     ref.invalidate(settingsProvider);
     ref.invalidate(todaysRecommendationProvider);
     ref.invalidate(todaysRecommendationExpressProvider);
