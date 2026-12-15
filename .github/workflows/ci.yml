@@ -305,6 +305,13 @@ jobs:
 
   e2e-ios:
     name: Maestro e2e (iOS simulator)
+    # OPTIONAL (non-blocking) until GitHub macOS runner capacity
+    # stabilises: macos-latest jobs were cancelled pre-start (0 steps)
+    # in runs 49571271433 / 49582917643, redding PR CI despite green
+    # code; the job passes when allocated (49477453503, 49591195208).
+    # Re-enable as a strict gate when
+    # https://github.com/sharmask7777/irondial/issues/7 criteria are met.
+    continue-on-error: true
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
