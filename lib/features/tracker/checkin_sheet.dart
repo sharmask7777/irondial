@@ -305,6 +305,9 @@ class _StepperRow extends StatelessWidget {
             height: 48,
             child: IconButton(
               key: minusKey,
+              // Tooltip doubles as the semantics label (Maestro/E2E and
+              // screen readers match icon buttons by it).
+              tooltip: 'Less ${label.toLowerCase()}',
               icon: const Icon(Icons.remove),
               onPressed: onMinus,
             ),
@@ -323,6 +326,7 @@ class _StepperRow extends StatelessWidget {
             height: 48,
             child: IconButton(
               key: plusKey,
+              tooltip: 'More ${label.toLowerCase()}',
               icon: const Icon(Icons.add),
               onPressed: onPlus,
             ),
