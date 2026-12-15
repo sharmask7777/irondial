@@ -158,7 +158,10 @@ The Android path builds the debug APK, boots AVD
 `google_apis_playstore` arm64 under `~/Library/Android/sdk`; an
 emulator started by the script is killed on exit, `KEEP_EMULATOR=1`
 keeps it), installs, `pm clear`s the app (fresh seeded DB), and
-runs Maestro. `cmdline-tools`/`avdmanager` is not installed on the
+runs Maestro. For `--ios` runs, make sure no Android emulator is
+attached: with both an emulator and a simulator connected, Maestro
+may target the emulator (verified locally — the "iOS" run executed
+on `emulator-5554`). `cmdline-tools`/`avdmanager` is not installed on the
 reference machine, so the script does not create AVDs — the header
 of `tool/run_e2e_local.sh` documents the one-time creation commands
 (Android Studio, or Google's commandlinetools zip). The iOS path
