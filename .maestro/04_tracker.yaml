@@ -1,33 +1,29 @@
 # IronDial Maestro flow 04: Tracker tab + morning check-in save ->
 # dashboard readiness card shows the scored band.
 #
-# Self-contained: launches the app itself and does not depend on
-# 01/02/03 having run. Precondition: cleared app data / fresh install
-# (same as 01-03; `tool/run_e2e_local.sh` runs `pm clear` before the
-# suite and CI installs fresh). On a dirty install where today already
-# has a check-in from a previous 04 run, the sheet reopens with the
-# stored values and the two sleep steps below would land lower —
-# re-run only against a cleared DB (the local script clears once per
-# invocation, before the whole suite).
+# Self-contained: `launchApp` with `clearState: true` wipes app data
+# (fresh seeded DB on every run, same normalization as 01-03), so
+# this flow does not depend on 01/02/03 having run AND is re-runnable
+# on a dirty install — previously a check-in from an earlier 04 run
+# made the sheet reopen with stored values and the sleep steps below
+# landed lower.
 #
-# Expected band ("Train as planned", score >= 75) is robust to suite
-# position. Penalties from the sheet defaults (sleep 450m, quality 3,
+# Expected band ("Train as planned", score >= 75) on the cleared DB.
+# Penalties from the sheet defaults (sleep 450m, quality 3,
 # soreness 1, joint pain 0, morning fatigue 3; sleep target default
 # 450m): quality 8 + soreness 6. The two "Less sleep duration" taps
-# step sleep 450m -> 390m (deficit 60m -> duration penalty 4).
-# Standalone on a fresh DB: 100 - 8 - 6 - 4 = 82 -> Train. After 03
-# ran earlier in the same suite, its fatigue-4 session finished
-# within 24h adds a recent-fatigue penalty of 6: 76 -> still Train.
-# (Three taps would flip the after-03 ordering to Trimmed at 74 —
-# do not add a third tap.) The exact score differs by ordering, so
-# this flow asserts the band text, not the number.
+# step sleep 450m -> 390m (deficit 60m -> duration penalty 4):
+# 100 - 8 - 6 - 4 = 82 -> Train. (Do not add a third tap — the
+# two-tap setup is tuned for this margin.) This flow asserts the
+# band text, not the number.
 #
 # Selectors: visible text (Flutter semantics). ValueKeys do not
 # surface on Android; the stepper minus buttons match by their
 # tooltip semantics labels ("Less sleep duration").
 appId: com.irondial.irondial
 ---
-- launchApp
+- launchApp:
+    clearState: true
 - tapOn: ".*Tracker.*"
 - assertVisible: ".*training \\+ check-ins.*"
 - assertVisible: ".*Readiness.*"

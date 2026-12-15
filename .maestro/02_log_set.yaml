@@ -1,18 +1,37 @@
 # IronDial Maestro flow 02: start workout, bump reps, LOG SET,
 # rest drawer ("Next Up") appears, Skip returns to the logger.
 #
-# Precondition: fresh install / cleared app data (same as 01; the
-# first Push A exercise is a PowerBell dial exercise). This flow is
-# self-contained: it launches the app itself and does not depend on
-# 01 having run. On a dirty install the hero template may differ —
-# `tool/run_e2e_local.sh` clears app data before the suite.
+# Self-contained: `launchApp` with `clearState: true` wipes app data
+# (fresh seeded DB, same as 01; the first Push A exercise is a
+# PowerBell dial exercise) and does not depend on 01 having run.
+#
+# Settled-layout wait before tapping Start Workout: the dashboard
+# readiness card sits ABOVE the hero and renders small ("Loading
+# readiness…") until its async fetch lands, then expands ~84pt and
+# pushes Start Workout down. Maestro's iOS tap can aim at the
+# pre-shift coordinates ("trusted pre-wait hierarchy"), the UI then
+# changes under it, and the tap fires into dead space above the
+# button — the workout never starts (main CI run 49482142075 + local
+# artifact 2026-12-15_112737: tap bounds y438-486 vs settled
+# y522-570; 03 failed on the LOG SET assert). On a cleared DB the
+# readiness card is deterministically the no-check-in variant, so
+# asserting its "Morning check-in" button polls until the card (and
+# therefore the hero layout) has settled, before any tap coordinates
+# are taken. `scrollUntilVisible` then no-ops when Start Workout is
+# already on screen (all current sims) and only scrolls on smaller
+# screens where the settled button sits below the fold.
 #
 # Selectors: visible/logger text. The reps stepper's "+" button
 # carries the tooltip semantics label "More reps" (ValueKey
 # `reps-plus`); LOG SET is the logger button text ("✓ LOG SET").
 appId: com.irondial.irondial
 ---
-- launchApp
+- launchApp:
+    clearState: true
+- assertVisible: "Morning check-in"
+- scrollUntilVisible:
+    element: "Start Workout"
+    direction: DOWN
 - tapOn: "Start Workout"
 - assertVisible: ".*LOG SET.*"
 - assertVisible: "Dial .*"

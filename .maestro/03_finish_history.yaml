@@ -1,11 +1,23 @@
 # IronDial Maestro flow 03: log a set, finish via the app-bar menu
 # (fatigue 4 -> Save -> Done), then History shows the session.
 #
-# Self-contained (does NOT assume 02 ran): launches fresh, starts a
-# workout, logs one set, skips the rest drawer, finishes, and
-# asserts the History row. Precondition: cleared app data so the
-# started template is Push A (see 01/02 headers); on a dirty install
-# the finished template may differ.
+# Self-contained (does NOT assume 02 ran): `launchApp` with
+# `clearState: true` wipes app data (fresh seeded DB, so the started
+# template is Push A regardless of what 02 left behind — 02 ends
+# inside the workout player with an unfinished session; see 01/02
+# headers), starts a workout, logs one set, skips the rest drawer,
+# finishes, and asserts the History row.
+#
+# Settled-layout wait before tapping Start Workout (see 02 header
+# for the full mechanism): this flow flaked on iOS in main CI run
+# 49482142075 (`.*LOG SET.*` never became visible) and in local
+# artifact 2026-12-15_112737 because Maestro tapped the hero at its
+# pre-readiness coordinates and the expanding readiness card shifted
+# the button ~84pt before the tap landed. Asserting the readiness
+# card's "Morning check-in" button (deterministic on a cleared DB:
+# no check-in yet) polls until the dashboard layout has settled;
+# only then are tap coordinates taken. `scrollUntilVisible` no-ops
+# when the settled button is already on screen.
 #
 # Selectors: visible text. The app-bar PopupMenuButton tooltip is
 # "Finish/Discard" (ValueKey `workout-menu`); the fatigue chips are
@@ -13,7 +25,12 @@
 # session subtitle renders "Fatigue: 4/5".
 appId: com.irondial.irondial
 ---
-- launchApp
+- launchApp:
+    clearState: true
+- assertVisible: "Morning check-in"
+- scrollUntilVisible:
+    element: "Start Workout"
+    direction: DOWN
 - tapOn: "Start Workout"
 - assertVisible: ".*LOG SET.*"
 - tapOn: ".*LOG SET.*"
