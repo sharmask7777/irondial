@@ -17,9 +17,10 @@ String localDateString(DateTime dt) {
   return '${local.year.toString().padLeft(4, '0')}-$month-$day';
 }
 
-/// End of the local day named by [dateStr] (`YYYY-MM-DD`): a local
-/// `DateTime(y, m, d, 23, 59, 59)`. Used as the `as_of` instant for
-/// historic readiness scores so later sessions never change them.
+/// End of the local day named by [dateStr] (`YYYY-MM-DD`): the last
+/// microsecond of the local day (`23:59:59.999999`). Used as the
+/// `as_of` instant for historic readiness scores so later sessions
+/// never change them (and same-day sessions at 23:59:59.xxx count).
 ///
 /// Throws [FormatException] on a malformed [dateStr].
 DateTime endOfLocalDay(String dateStr) {
@@ -27,7 +28,7 @@ DateTime endOfLocalDay(String dateStr) {
   if (parsed == null) {
     throw FormatException('expected a YYYY-MM-DD date', dateStr);
   }
-  return DateTime(parsed.year, parsed.month, parsed.day, 23, 59, 59);
+  return DateTime(parsed.year, parsed.month, parsed.day, 23, 59, 59, 999, 999);
 }
 
 /// Local dates of finished workouts: [rust.WorkoutSession.endedAt]

@@ -32,6 +32,7 @@ class WorkoutPlayerScreen extends ConsumerStatefulWidget {
     this.templateId,
     this.express,
     this.isDeload,
+    this.volumeTrim,
     super.key,
   });
 
@@ -39,6 +40,11 @@ class WorkoutPlayerScreen extends ConsumerStatefulWidget {
   final String? templateId;
   final bool? express;
   final bool? isDeload;
+
+  /// One-shot readiness trim from the dashboard (`?trim=`, Task 6):
+  /// forwarded into the recommendation re-fetch below so the player
+  /// entries match the dashboard preview exactly.
+  final bool? volumeTrim;
 
   @override
   ConsumerState<WorkoutPlayerScreen> createState() =>
@@ -274,14 +280,20 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       // Manual deload queued in Settings arrives as ?deload=true from
       // the dashboard; forward it so the bridge computes real deload
       // progression entries (DELOAD badge, −2 notches, −40% sets).
+      // The readiness trim arrives the same way (`?trim=`); forward
+      // it into this re-fetch so preview and workout never diverge
+      // (bridge precedence deload > trim applies there).
       final today = await repository.todaysRecommendation(
         express: express,
         forceDeload: widget.isDeload ?? false,
+        volumeTrim: widget.volumeTrim ?? false,
       );
 
       var entries = today.entries;
       var title = today.template.title;
       if (widget.templateId != null && widget.templateId != today.template.id) {
+        // Documented fallback: synthesized template entries ignore
+        // deload/trim (like the existing non-today-template path).
         final fallback = await _fallbackEntries(
           repository,
           widget.templateId!,

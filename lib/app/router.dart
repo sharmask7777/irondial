@@ -82,6 +82,11 @@ GoRouter createAppRouter() {
                 : state.uri.queryParameters.containsKey('deload')
                 ? false
                 : null,
+            volumeTrim: state.uri.queryParameters['trim'] == 'true'
+                ? true
+                : state.uri.queryParameters.containsKey('trim')
+                ? false
+                : null,
           ),
         ),
       ),

@@ -273,6 +273,18 @@ class FakeIronDialRepository implements IronDialRepository {
   /// call order (trim-wiring assertions for Task 6 dashboard tests).
   final List<bool> recordedVolumeTrims = [];
 
+  /// Every `forceDeload` flag passed to [todaysRecommendation], in
+  /// call order (deload-wiring assertions for Task 6).
+  final List<bool> recordedForceDeloads = [];
+
+  /// When set, [logCheckin] throws this (Task 6 sheet error-path
+  /// tests, e.g. a typed `BridgeError`).
+  Object? logCheckinErrorToThrow;
+
+  /// When set, [computeReadiness] throws this (Task 6 readiness
+  /// card error/retry tests).
+  Object? computeReadinessErrorToThrow;
+
   /// Every session id passed to [deleteSession] (call recording for
   /// discard-guard tests; recorded even when the delete then fails).
   final List<String> deletedSessionIds = [];
@@ -607,6 +619,7 @@ class FakeIronDialRepository implements IronDialRepository {
     bool volumeTrim = false,
   }) async {
     recordedVolumeTrims.add(volumeTrim);
+    recordedForceDeloads.add(forceDeload);
     // History step (mirrors the bridge): once a session has been
     // finished, today advances to the next template in the 4-day
     // cycle. With no finished history, [todayTemplateId] wins.
@@ -885,6 +898,8 @@ class FakeIronDialRepository implements IronDialRepository {
 
   @override
   Future<void> logCheckin(rust.DayCheckin checkin, String today) async {
+    final error = logCheckinErrorToThrow;
+    if (error != null) throw error;
     _validateNotFuture(checkin.date, today);
     if (checkin.sleepQuality < 1 ||
         checkin.sleepQuality > 5 ||
@@ -1051,6 +1066,8 @@ class FakeIronDialRepository implements IronDialRepository {
     String date,
     DateTime asOf,
   ) async {
+    final error = computeReadinessErrorToThrow;
+    if (error != null) throw error;
     final checkin = await getCheckin(date);
     final contributors = <rust.ReadinessContributor>[];
     void add(rust.ReadinessContributor? contributor) {

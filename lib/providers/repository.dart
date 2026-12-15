@@ -371,15 +371,21 @@ final todaysRecommendationProvider = FutureProvider<rust.TodayWorkout>((
 });
 
 /// Same as [todaysRecommendationProvider] but with explicit
-/// (locally overridden) flags — the dashboard Express toggle and
-/// manual-deload queue re-fetch through this family keyed by the
-/// `(express, forceDeload)` record.
+/// (locally overridden) flags — the dashboard Express toggle,
+/// manual-deload queue and readiness Trimmed apply re-fetch through
+/// this family keyed by the `(express, forceDeload, volumeTrim)`
+/// record (Task 6 extends the key with the one-shot trim so the
+/// dashboard preview and the started workout can never diverge).
 final todaysRecommendationExpressProvider =
-    FutureProvider.family<rust.TodayWorkout, (bool, bool)>((ref, flags) {
-      final (express, forceDeload) = flags;
+    FutureProvider.family<rust.TodayWorkout, (bool, bool, bool)>((ref, flags) {
+      final (express, forceDeload, volumeTrim) = flags;
       return ref
           .watch(ironDialRepositoryProvider)
-          .todaysRecommendation(express: express, forceDeload: forceDeload);
+          .todaysRecommendation(
+            express: express,
+            forceDeload: forceDeload,
+            volumeTrim: volumeTrim,
+          );
     });
 
 /// All past sessions, newest first as returned by the bridge.

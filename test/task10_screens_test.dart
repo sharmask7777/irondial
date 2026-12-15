@@ -438,6 +438,9 @@ void main() {
 
     await tester.tap(find.text('Today'));
     await tester.pumpAndSettle();
+    // The readiness card (Task 6) sits above the hero, pushing Start
+    // below the fold at the default test surface — scroll it in.
+    await _scrollUntilFound(tester, find.text('Start Workout'));
     await tester.tap(find.text('Start Workout'));
     await _pumpFrames(tester);
 
