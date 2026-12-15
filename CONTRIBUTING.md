@@ -44,7 +44,7 @@ Flutter is resolved from `~/flutter/bin/flutter` first, then `$PATH`
 | flutter analyze | `flutter analyze` | no issues | clean |
 | dart format (scoped) | `dart format --set-exit-if-changed --output=none lib/app lib/features lib/widgets lib/core lib/providers lib/main.dart test` | no changes | clean after reflow commit |
 | Rust line coverage | `cargo llvm-cov --workspace --ignore-filename-regex 'frb_generated\.rs' --fail-under-lines 90` | ≥ 90% hand-written | **92.44%** (1491/1613 lines, 122 missed) |
-| Dart line coverage | `flutter test --coverage` + `python3 tool/check_coverage.py` | ≥ 82.0% hand-written | **84.10%** (1708/2031 lines) |
+| Dart line coverage | `flutter test --coverage` + `python3 tool/check_coverage.py` | ≥ 84.0% hand-written | **85.52%** (2362/2762 lines, 2026-12-15 after final-fix; 85.12% at 64120e3) |
 
 Coverage gate failure modes were proven locally before committing:
 `cargo llvm-cov … --fail-under-lines 99.9` exits 1, and
@@ -54,7 +54,9 @@ were not changed for the proof).
 
 **Ratchets.** Rust coverage: 92.44% floored to the nearest 5 is 90 —
 that is the gate, leaving a 2.44 pt buffer for line-count churn.
-Dart coverage: measured −2.1 pts buffer (84.10% → 82.0 gate). When a
+Dart coverage: 85.12% measured at `64120e3` → 84.0 gate (1.12 pt
+buffer; re-measured 85.52% after the final-fix stale-apply changes
+landed with the ratchet, 2026-12-15). When a
 change genuinely adds well-tested code, raise the gate in
 `tool/check_all.sh` (`RUST_COV_MIN` / `FLUTTER_COV_MIN`) and update
 the measured column here.
@@ -99,7 +101,7 @@ Runs on every PR and push to `main`. Job → local equivalent:
 | Job | Runs-on | Local equivalent |
 |---|---|---|
 | `rust` | ubuntu | rustfmt `--check`, clippy `-D warnings`, `cargo test`, `cargo llvm-cov … --fail-under-lines 90` (excl. `frb_generated.rs`) |
-| `flutter` | macos | `flutter analyze`, scoped `dart format` check, `flutter test --coverage` + `tool/check_coverage.py` (82.0), integration test `-d macos` |
+| `flutter` | macos | `flutter analyze`, scoped `dart format` check, `flutter test --coverage` + `tool/check_coverage.py` (84.0), integration test `-d macos` |
 | `codegen` | ubuntu | `tool/check_codegen.sh` (FRB 2.13.0 regen + freezed patch must be diff-clean) |
 | `apk` | ubuntu | `flutter build apk --debug` + `unzip -l` must list `libiron_bridge.so` |
 | `e2e-android` | ubuntu | Maestro flows on an emulator (API 35 `google_apis` x86_64; local runs use API 37.0 arm64 — see below) |

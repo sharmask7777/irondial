@@ -5,7 +5,7 @@
 #               same thresholds (llvm-cov gate 90, frb_generated.rs
 #               excluded)
 #   flutter     tool/check_all.sh fast gates (analyze/format) +
-#               Dart coverage gate (tool/check_coverage.py, 82.0) +
+#               Dart coverage gate (tool/check_coverage.py, 84.0) +
 #               the real-bridge integration test on macOS (the only
 #               host device it supports; hence macos-latest)
 #   codegen     tool/check_codegen.sh (FRB 2.13.0 regen must be
@@ -93,8 +93,8 @@ jobs:
         run: dart format --set-exit-if-changed --output=none lib/app lib/features lib/widgets lib/core lib/providers lib/main.dart test
       - name: flutter test --coverage
         run: flutter test --coverage
-      - name: Dart line coverage gate (82.0%)
-        run: python3 tool/check_coverage.py --lcov coverage/lcov.info --threshold 82.0
+      - name: Dart line coverage gate (84.0%)
+        run: python3 tool/check_coverage.py --lcov coverage/lcov.info --threshold 84.0
       - name: Integration test (real Rust bridge, macOS device)
         run: flutter test integration_test/app_flow_test.dart -d macos
 
