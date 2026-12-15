@@ -2122,6 +2122,7 @@ impl SseDecode for crate::api::UserSettings {
         let mut var_restCompoundSec = <u16>::sse_decode(deserializer);
         let mut var_restIsolationSec = <u16>::sse_decode(deserializer);
         let mut var_dialIncrementsLbs = <Vec<f64>>::sse_decode(deserializer);
+        let mut var_sleepTargetMinutes = <u16>::sse_decode(deserializer);
         return crate::api::UserSettings {
             unit: var_unit,
             bodyweight_lbs: var_bodyweightLbs,
@@ -2134,6 +2135,7 @@ impl SseDecode for crate::api::UserSettings {
             rest_compound_sec: var_restCompoundSec,
             rest_isolation_sec: var_restIsolationSec,
             dial_increments_lbs: var_dialIncrementsLbs,
+            sleep_target_minutes: var_sleepTargetMinutes,
         };
     }
 }
@@ -3306,6 +3308,7 @@ impl SseEncode for crate::api::UserSettings {
         <u16>::sse_encode(self.rest_compound_sec, serializer);
         <u16>::sse_encode(self.rest_isolation_sec, serializer);
         <Vec<f64>>::sse_encode(self.dial_increments_lbs, serializer);
+        <u16>::sse_encode(self.sleep_target_minutes, serializer);
     }
 }
 

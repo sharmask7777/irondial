@@ -204,6 +204,7 @@ pub struct _UserSettingsMirror {
     pub rest_compound_sec: u16,
     pub rest_isolation_sec: u16,
     pub dial_increments_lbs: Vec<f64>,
+    pub sleep_target_minutes: u16,
 }
 
 #[frb(mirror(ExerciseDefinition))]

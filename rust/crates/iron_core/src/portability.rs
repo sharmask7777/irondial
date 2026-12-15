@@ -116,8 +116,9 @@ const REQUIRED_TOP_LEVEL_FIELDS: [&str; 6] = [
     "sessions",
 ];
 
-/// Every `UserSettings` field; a backup settings object missing any of
-/// these is a truncated backup, not an old blob (see module docs).
+/// Every `UserSettings` field from backup schema v1; a backup settings
+/// object missing any of these is a truncated backup, not an old blob
+/// (see module docs).
 const REQUIRED_SETTINGS_FIELDS: [&str; 11] = [
     "unit",
     "bodyweight_lbs",
@@ -131,6 +132,12 @@ const REQUIRED_SETTINGS_FIELDS: [&str; 11] = [
     "rest_isolation_sec",
     "dial_increments_lbs",
 ];
+
+/// Settings fields added after backup schema v1 (the fitness tracker
+/// added `sleep_target_minutes`). Allowed in a backup but not required,
+/// so backups exported before the field existed still import (serde
+/// fills the default); the backup-v2 task version-gates this.
+const OPTIONAL_SETTINGS_FIELDS: [&str; 1] = ["sleep_target_minutes"];
 
 /// Serialize the whole database (settings, catalog, templates and every
 /// session with its sets) as pretty versioned JSON. See module docs for
@@ -308,7 +315,9 @@ fn parse_and_validate_backup(json: &str) -> PortabilityResult<Backup> {
     let unknown_settings: Vec<&str> = settings
         .keys()
         .map(String::as_str)
-        .filter(|key| !REQUIRED_SETTINGS_FIELDS.contains(key))
+        .filter(|key| {
+            !REQUIRED_SETTINGS_FIELDS.contains(key) && !OPTIONAL_SETTINGS_FIELDS.contains(key)
+        })
         .collect();
     if !unknown_settings.is_empty() {
         return Err(invalid(format!(

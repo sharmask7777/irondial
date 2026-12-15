@@ -21,6 +21,7 @@ fn custom_settings() -> UserSettings {
         rest_compound_sec: 90,
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 12.5, 52.5],
+        sleep_target_minutes: 480,
     }
 }
 

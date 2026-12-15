@@ -119,6 +119,7 @@ fn test_bridge_init_seeds_and_settings_roundtrip() {
         rest_compound_sec: 90,
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 10.0, 15.0],
+        sleep_target_minutes: 480,
     };
     save_settings(&state, custom.clone()).unwrap();
     assert_eq!(get_settings(&state).unwrap(), custom);

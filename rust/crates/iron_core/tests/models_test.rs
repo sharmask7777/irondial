@@ -170,6 +170,7 @@ fn user_settings_default_matches_spec_comments() {
         s.dial_increments_lbs,
         DEFAULT_POWERBELL_INCREMENTS_LBS.to_vec()
     );
+    assert_eq!(s.sleep_target_minutes, 450);
 }
 
 #[test]
@@ -186,6 +187,7 @@ fn user_settings_serde_roundtrip() {
         rest_compound_sec: 90,
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 10.0],
+        sleep_target_minutes: 480,
     };
     let json = serde_json::to_string(&s).unwrap();
     let decoded: UserSettings = serde_json::from_str(&json).unwrap();
