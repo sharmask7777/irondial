@@ -3,6 +3,7 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/theme.dart';
 import '../core/exercise_guides.dart';
 import '../src/rust/api.dart' as rust;
 
@@ -98,8 +99,9 @@ DiagramAsset? diagramAssetFor(String poseKey) => kDiagramAssets[poseKey];
 /// - pair: the two images are stacked and crossfaded by an
 ///   `AnimationController` repeating in reverse (ping-pong) with a
 ///   period equal to the seeded tempo total (`E+B+C+T` seconds,
-///   clamped to 2–8s). The reverse pass reads as dwell at the peak;
-///   no separate dwell interval is inserted. A play/pause transport
+///   clamped to 2–8s). Ping-pong only: no dwell is inserted at
+///   either end (the phase-2 skeleton animation carries the dwell).
+///   A play/pause transport
 ///   button (≥48dp, labelled for screen readers) freezes/resumes
 ///   the crossfade. Isometric or malformed tempos have no cycle to
 ///   pace, so the static peak (end) image shows with no transport.
@@ -241,20 +243,26 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
   }
 
   Widget _placeholderPanel() {
+    // The panel is white paper in both themes, so the placeholder
+    // pins its own dark ink (the app canvas color) instead of
+    // inheriting the theme foreground — in the dark theme that
+    // inherited ink is near-white and would vanish on white
+    // (measured ~1.3:1, Task 3 review fix round 1).
+    const ink = AppColors.canvasDark;
     return Container(
       key: const ValueKey('diagram-placeholder'),
       alignment: Alignment.center,
       padding: const EdgeInsets.all(16),
-      child: Column(
+      child: const Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.fitness_center,
-            size: 40,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          Icon(Icons.fitness_center, size: 40, color: ink),
+          SizedBox(height: 8),
+          Text(
+            'Follow the steps below',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: ink),
           ),
-          const SizedBox(height: 8),
-          const Text('Follow the steps below', textAlign: TextAlign.center),
         ],
       ),
     );

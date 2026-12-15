@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:irondial/app/theme.dart';
 import 'package:irondial/core/exercise_guides.dart';
 import 'package:irondial/features/workout_player/howto_sheet.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
@@ -127,6 +128,7 @@ void main() {
     test('mapping matches provenance.csv rows exactly (no drift)', () {
       final csv = _readProvenanceCsv();
       final rows = <String, List<String>>{};
+      final kinds = <String, DiagramAssetKind>{};
       var dataRows = 0;
       for (final line in csv.split('\n')) {
         if (line.isEmpty || line.startsWith('#')) continue;
@@ -137,8 +139,15 @@ void main() {
         final parts = line.split(',');
         expect(parts.length, greaterThanOrEqualTo(3), reason: line);
         final poseKey = parts[0].trim();
+        final kindField = parts[1].trim();
         final fileField = parts[2].trim();
         rows[poseKey] = fileField.isEmpty ? const [] : fileField.split(';');
+        kinds[poseKey] = switch (kindField) {
+          'svg_pair' => DiagramAssetKind.pair,
+          'single_still' => DiagramAssetKind.singleStill,
+          'gif' => DiagramAssetKind.gif,
+          _ => throw ArgumentError('unknown asset_kind: $kindField'),
+        };
         dataRows++;
       }
       expect(dataRows, 28);
@@ -148,6 +157,11 @@ void main() {
           diagramAssetFor(entry.key)?.files,
           entry.value,
           reason: 'provenance drift for ${entry.key}',
+        );
+        expect(
+          diagramAssetFor(entry.key)?.kind,
+          kinds[entry.key],
+          reason: 'asset_kind drift for ${entry.key}',
         );
       }
     });
@@ -280,6 +294,43 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Follow the steps'), findsWidgets);
+    });
+
+    testWidgets('placeholder ink contrasts on white paper in dark theme', (
+      tester,
+    ) async {
+      // Regression (Task 3 review): the placeholder inherits the
+      // dark theme's light foreground, which is ~1.3:1 on the white
+      // diagram panel — effectively blank. The panel is white in
+      // both themes, so the placeholder must pin its own dark ink.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: Scaffold(
+            body: Center(child: ExerciseDiagram(exercise: _legRaise)),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      double contrastOnWhite(Color color) =>
+          1.05 / (color.computeLuminance() + 0.05);
+
+      final text = tester.widget<Text>(find.text('Follow the steps below'));
+      expect(text.style?.color, isNotNull);
+      expect(
+        contrastOnWhite(text.style!.color!),
+        greaterThan(4.5),
+        reason: 'placeholder text must be readable on white paper',
+      );
+
+      final icon = tester.widget<Icon>(find.byIcon(Icons.fitness_center));
+      expect(icon.color, isNotNull);
+      expect(
+        contrastOnWhite(icon.color!),
+        greaterThan(4.5),
+        reason: 'placeholder icon must be readable on white paper',
+      );
     });
   });
 
