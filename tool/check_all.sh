@@ -6,7 +6,8 @@
 #                                -D warnings, flutter analyze, scoped
 #                                dart format check, cargo test,
 #                                flutter test (unit/widget)
-#   tool/check_all.sh --full     fast gates + coverage gates
+#   tool/check_all.sh --full     fast gates + exercise asset check
+#                                + coverage gates
 #   tool/check_all.sh --coverage coverage gates only
 #
 # Thresholds (see CONTRIBUTING.md for rationale):
@@ -93,6 +94,11 @@ fast_gates() {
     "$FLUTTER_BIN" test
 }
 
+asset_gates() {
+  step "exercise asset provenance check (tool/check_exercise_assets.py)" \
+    python3 tool/check_exercise_assets.py
+}
+
 coverage_gates() {
   if ! "$CARGO_BIN" llvm-cov --version >/dev/null 2>&1; then
     echo "check_all: cargo-llvm-cov not found; install with:" >&2
@@ -119,7 +125,7 @@ echo "check_all: flutter=$FLUTTER_BIN dart=$DART_BIN"
 
 case "$MODE" in
   fast) fast_gates ;;
-  full) fast_gates; coverage_gates ;;
+  full) fast_gates; asset_gates; coverage_gates ;;
   coverage) coverage_gates ;;
 esac
 

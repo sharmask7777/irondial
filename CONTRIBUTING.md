@@ -127,6 +127,10 @@ on both platforms), driven by visible-text semantics:
   down 2× via the stepper tooltip ("Less sleep duration") → Save →
   Today tab readiness card shows "Train as planned" (band asserted,
   not the exact score — see the flow header for the ordering math).
+- `05_howto.yaml` — self-contained: Start Workout → "How to"
+  opens the how-to sheet for the first Push A exercise (skeleton
+  demo semantics, Setup / Common mistakes / Knee-safe cue visible)
+  → Close → back in the player (LOG SET visible).
 
 Selector notes (verified against the Android hierarchy, Maestro
 2.12.1): Flutter `ValueKey`s do **not** surface as Android
@@ -140,11 +144,12 @@ the semantics label (`More reps`, `Finish/Discard`).
 Preconditions and order: flows assume a fresh/cleared app database
 (the seeded first template is Push A), and **01 must run before
 03** — finishing Push A rotates the dashboard hero. Invoke the
-files explicitly in 01,02,03,04 order; `maestro test .maestro/`
+files explicitly in 01,02,03,04,05 order; `maestro test .maestro/`
 runs directory flows in reverse order (verified locally) and
 breaks 01. `tool/run_e2e_local.sh` and both CI e2e jobs already do
-this. Flow 04 is self-contained (its own check-in save) and asserts
-the readiness *band*, which holds whether or not 03's fatigue-4
+this. Flows 04 (its own check-in save) and 05 (its own how-to
+open/close) are self-contained via `clearState`; 04 asserts the
+readiness *band*, which holds whether or not 03's fatigue-4
 session preceded it in the same suite.
 
 Run locally:
