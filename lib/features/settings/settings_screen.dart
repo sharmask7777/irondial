@@ -268,6 +268,63 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  /// Diagram credits sheet (spec §UI Settings). Keep in sync with
+  /// ATTRIBUTION.md / assets/exercises/provenance.csv manually.
+  void _openCreditsSheet() {
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: SingleChildScrollView(
+            key: const ValueKey('credits-sheet'),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Exercise diagrams & licenses',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Everkinetic (Greg Priday) — exercise diagrams from '
+                  'the everkinetic/data GitHub repository are '
+                  'CC BY-SA 4.0; Commons copies of Everkinetic '
+                  'artwork (Arnold press, chest-supported row) are '
+                  'CC BY-SA 3.0.',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Gavru (via wger) — inverted-row still, '
+                  'CC BY-SA 4.0.',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'BandiSW — L-sit photo (Wikimedia Commons), '
+                  'CC BY-SA 4.0.',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Original diagrams by IronDial contributors — '
+                  'CC BY-SA 4.0.',
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  key: const ValueKey('credits-close'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _snack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -551,6 +608,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       child: const Text('Reset to Cube Club 5–52.5 lb Default'),
                     ),
                   ],
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  key: const ValueKey('credits-row'),
+                  leading: const Icon(Icons.image_outlined),
+                  title: const Text('Exercise diagrams & licenses'),
+                  subtitle: const Text('Diagram credits and licenses'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openCreditsSheet,
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
