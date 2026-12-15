@@ -1,13 +1,15 @@
 use chrono::{DateTime, Utc};
 use iron_bridge::api::{
-    best_1rm_for_exercise, create_session, delete_session, delete_set, export_backup, export_csv,
-    finish_session, get_settings, import_backup, init_db, list_exercises, list_sessions,
-    list_templates, load_session, log_set, recovery_map, save_settings, should_suggest_deload,
-    swap_candidates, todays_recommendation, update_set, warmup_sets_for_first_exercise,
-    weekly_muscle_sets, AppState,
+    best_1rm_for_exercise, compute_readiness, create_session, delete_session, delete_set,
+    export_backup, export_csv, finish_session, get_checkin, get_settings, import_backup, init_db,
+    list_bodyweight, list_checkins, list_exercises, list_measurements, list_sessions,
+    list_templates, load_session, log_bodyweight, log_checkin, log_set, recovery_map,
+    save_settings, should_suggest_deload, swap_candidates, todays_recommendation, tracker_streak,
+    update_set, upsert_measurement, warmup_sets_for_first_exercise, weekly_muscle_sets, AppState,
 };
 use iron_core::models::{
-    LoggedSet, MuscleGroup, RecoveryZone, SplitMode, UserSettings, WeightUnit, WorkoutSession,
+    DayCheckin, LoggedSet, Measurement, MeasurementSite, MuscleGroup, ReadinessBand, RecoveryZone,
+    SplitMode, UserSettings, WeightUnit, WorkoutSession,
 };
 use iron_core::portability::CSV_HEADER;
 use std::collections::HashSet;
@@ -119,6 +121,7 @@ fn test_bridge_init_seeds_and_settings_roundtrip() {
         rest_compound_sec: 90,
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 10.0, 15.0],
+        sleep_target_minutes: 480,
     };
     save_settings(&state, custom.clone()).unwrap();
     assert_eq!(get_settings(&state).unwrap(), custom);
@@ -280,7 +283,7 @@ fn test_bridge_update_delete_set_and_delete_session() {
 fn test_bridge_today_first_template_warmup_gating_and_express() {
     let state = AppState::open_in_memory().unwrap();
 
-    let today = todays_recommendation(&state, false, false).unwrap();
+    let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "push_a");
     assert!(!today.is_express);
     assert!(!today.is_deload_suggested);
@@ -314,7 +317,7 @@ fn test_bridge_today_first_template_warmup_gating_and_express() {
     );
 
     // Express flag: suggested sets come from express_sets.
-    let express_today = todays_recommendation(&state, true, false).unwrap();
+    let express_today = todays_recommendation(&state, true, false, false).unwrap();
     assert!(express_today.is_express);
     assert_eq!(express_today.entries[0].recommendation.suggested_sets, 3);
 }
@@ -350,7 +353,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
         "2026-12-01T11:00:00Z",
         &history_sets,
     );
-    let today = todays_recommendation(&state, false, false).unwrap();
+    let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "pull_a", "next after Push A");
 
     complete_session(
@@ -371,7 +374,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     );
 
     // Next is Pull B. Optional seated calf raise is hidden by default ...
-    let today = todays_recommendation(&state, false, false).unwrap();
+    let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "pull_b");
     assert_eq!(today.entries.len(), 5);
     assert!(!today
@@ -382,7 +385,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     let mut settings = get_settings(&state).unwrap();
     settings.include_optional_calves = true;
     save_settings(&state, settings).unwrap();
-    let today = todays_recommendation(&state, false, false).unwrap();
+    let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.entries.len(), 6);
     assert_eq!(today.entries[5].exercise.id, "seated_db_calf_raise");
 
@@ -396,7 +399,7 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     );
 
     // Cycle wraps to Push A and progression uses the Push A history.
-    let today = todays_recommendation(&state, false, false).unwrap();
+    let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "push_a");
     let first = &today.entries[0].recommendation;
     assert_eq!(first.badge.as_deref(), Some("LEVEL UP DIAL"));
@@ -412,7 +415,7 @@ fn test_bridge_today_respects_three_day_split() {
     settings.split_mode = SplitMode::ThreeDay;
     save_settings(&state, settings).unwrap();
 
-    let today = todays_recommendation(&state, false, false).unwrap();
+    let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "push_a_3day");
 
     complete_session(
@@ -423,7 +426,7 @@ fn test_bridge_today_respects_three_day_split() {
         "2026-12-01T11:00:00Z",
         &[],
     );
-    let today = todays_recommendation(&state, false, false).unwrap();
+    let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "pull_a_3day");
 }
 
@@ -484,7 +487,7 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
     );
 
     // Baseline (no force, no scheduled deload): progression as usual.
-    let baseline = todays_recommendation(&state, false, false).unwrap();
+    let baseline = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(baseline.template.id, "push_a");
     assert!(!baseline.is_deload_suggested);
     assert_eq!(
@@ -500,7 +503,7 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
     // Forced deload: the core deload branch runs — badge DELOAD, weight
     // stepped down two notches from the last working weight (20 -> 15),
     // sets reduced 40% with floor 2 (target 4 -> 2), reps at rep_min.
-    let forced = todays_recommendation(&state, false, true).unwrap();
+    let forced = todays_recommendation(&state, false, true, false).unwrap();
     assert!(forced.is_deload_suggested);
     let first = &forced.entries[0].recommendation;
     assert_eq!(first.badge.as_deref(), Some("DELOAD"));
@@ -627,7 +630,7 @@ fn test_bridge_backup_roundtrip_replace_and_csv() {
     );
 
     let json = export_backup(&source).unwrap();
-    assert!(json.contains("\"schema_version\": 1"), "{json}");
+    assert!(json.contains("\"schema_version\": 2"), "{json}");
     let csv = export_csv(&source).unwrap();
     assert!(csv.starts_with(CSV_HEADER), "{csv}");
     assert!(csv.contains("s-backup"), "{csv}");
@@ -647,4 +650,319 @@ fn test_bridge_backup_roundtrip_replace_and_csv() {
     assert_eq!(list_exercises(&dest).unwrap().len(), 28);
     drop(source);
     cleanup(&path);
+}
+
+fn checkin(date: &str, sleep_minutes: u16) -> DayCheckin {
+    DayCheckin {
+        date: date.to_string(),
+        sleep_minutes,
+        sleep_quality: 4,
+        soreness: 1,
+        joint_pain: 0,
+        morning_fatigue: 3,
+        notes: Some("ok".to_string()),
+        created_at: ts("2026-12-15T07:00:00Z"),
+    }
+}
+
+#[test]
+fn test_bridge_tracker_checkin_crud_range_and_validation() {
+    let state = AppState::open_in_memory().unwrap();
+    assert_eq!(get_checkin(&state, "2026-12-14".to_string()).unwrap(), None);
+    assert_eq!(
+        list_checkins(&state, "2026-12-14".to_string(), "2026-12-15".to_string()).unwrap(),
+        Vec::new()
+    );
+
+    let first = checkin("2026-12-14", 420);
+    log_checkin(&state, first.clone(), "2026-12-15".to_string()).unwrap();
+    assert_eq!(
+        get_checkin(&state, "2026-12-14".to_string()).unwrap(),
+        Some(first)
+    );
+
+    let second = checkin("2026-12-15", 450);
+    log_checkin(&state, second, "2026-12-15".to_string()).unwrap();
+
+    // Same-date re-log replaces (correction), range list is chronological.
+    let corrected = checkin("2026-12-14", 400);
+    log_checkin(&state, corrected.clone(), "2026-12-15".to_string()).unwrap();
+    let range = list_checkins(&state, "2026-12-14".to_string(), "2026-12-15".to_string()).unwrap();
+    assert_eq!(range.len(), 2);
+    assert_eq!(range[0], corrected);
+    assert_eq!(range[1].date, "2026-12-15");
+
+    // Future dates and out-of-range fields are rejected via the bridge.
+    assert!(log_checkin(&state, checkin("2026-12-20", 420), "2026-12-15".to_string()).is_err());
+    let bad = DayCheckin {
+        sleep_quality: 6,
+        ..checkin("2026-12-15", 420)
+    };
+    assert!(log_checkin(&state, bad, "2026-12-15".to_string()).is_err());
+}
+
+#[test]
+fn test_bridge_tracker_bodyweight_trend_and_measurement_crud() {
+    let state = AppState::open_in_memory().unwrap();
+    assert_eq!(list_bodyweight(&state).unwrap(), Vec::new());
+    assert_eq!(list_measurements(&state).unwrap(), Vec::new());
+
+    let logged = log_bodyweight(
+        &state,
+        "2026-12-13".to_string(),
+        182.0,
+        "2026-12-15".to_string(),
+    )
+    .unwrap();
+    assert_eq!(logged.date, "2026-12-13");
+    assert_eq!(logged.weight_lbs, 182.0);
+    log_bodyweight(
+        &state,
+        "2026-12-15".to_string(),
+        180.0,
+        "2026-12-15".to_string(),
+    )
+    .unwrap();
+    // Backfill of an older date must not regress the settings mirror
+    // (latest-by-date wins, enforced in core).
+    log_bodyweight(
+        &state,
+        "2026-12-14".to_string(),
+        181.0,
+        "2026-12-15".to_string(),
+    )
+    .unwrap();
+    assert_eq!(get_settings(&state).unwrap().bodyweight_lbs, 180.0);
+
+    // list_bodyweight is the trend series over earliest..latest log.
+    let trend = list_bodyweight(&state).unwrap();
+    assert_eq!(trend.len(), 3);
+    assert_eq!(trend[0].date, "2026-12-13");
+    assert_eq!(trend[0].weight_lbs, Some(182.0));
+    assert_eq!(trend[0].avg7_lbs, Some(182.0));
+    assert_eq!(trend[1].date, "2026-12-14");
+    assert_eq!(trend[1].weight_lbs, Some(181.0));
+    assert_eq!(trend[1].avg7_lbs, Some(181.5));
+    assert_eq!(trend[2].date, "2026-12-15");
+    assert_eq!(trend[2].weight_lbs, Some(180.0));
+    assert_eq!(trend[2].avg7_lbs, Some(181.0));
+
+    assert!(log_bodyweight(
+        &state,
+        "2026-12-20".to_string(),
+        180.0,
+        "2026-12-15".to_string()
+    )
+    .is_err());
+
+    // Measurements upsert by (date, site): same key replaces.
+    upsert_measurement(
+        &state,
+        Measurement {
+            date: "2026-12-15".to_string(),
+            site: MeasurementSite::Waist,
+            value_cm: 80.0,
+            created_at: ts("2026-12-15T07:00:00Z"),
+        },
+    )
+    .unwrap();
+    upsert_measurement(
+        &state,
+        Measurement {
+            date: "2026-12-15".to_string(),
+            site: MeasurementSite::Waist,
+            value_cm: 81.5,
+            created_at: ts("2026-12-15T08:00:00Z"),
+        },
+    )
+    .unwrap();
+    upsert_measurement(
+        &state,
+        Measurement {
+            date: "2026-12-15".to_string(),
+            site: MeasurementSite::Chest,
+            value_cm: 100.0,
+            created_at: ts("2026-12-15T08:00:00Z"),
+        },
+    )
+    .unwrap();
+    let measurements = list_measurements(&state).unwrap();
+    assert_eq!(measurements.len(), 2);
+    assert_eq!(measurements[0].site, MeasurementSite::Chest);
+    assert_eq!(measurements[0].value_cm, 100.0);
+    assert_eq!(measurements[1].site, MeasurementSite::Waist);
+    assert_eq!(measurements[1].value_cm, 81.5);
+}
+
+#[test]
+fn test_bridge_compute_readiness_reflects_stored_checkin_and_mismatch_guard() {
+    let state = AppState::open_in_memory().unwrap();
+    // Penalties at the default 450-min target: sleep duration 10
+    // (150-min deficit), quality 8, soreness 12, joint 10, morning
+    // fatigue 4 -> score 56 (Trimmed), no sessions in play.
+    let stored = DayCheckin {
+        date: "2026-12-15".to_string(),
+        sleep_minutes: 300,
+        sleep_quality: 3,
+        soreness: 2,
+        joint_pain: 1,
+        morning_fatigue: 4,
+        notes: None,
+        created_at: ts("2026-12-15T07:00:00Z"),
+    };
+    log_checkin(&state, stored, "2026-12-15".to_string()).unwrap();
+
+    let report =
+        compute_readiness(&state, "2026-12-15".to_string(), ts("2026-12-15T08:00:00Z")).unwrap();
+    assert!(report.has_checkin);
+    assert_eq!(report.score, 56);
+    assert_eq!(report.band, ReadinessBand::Trimmed);
+    assert_eq!(
+        report.contributors.iter().map(|c| c.penalty).sum::<i32>(),
+        44
+    );
+    assert!(report
+        .contributors
+        .iter()
+        .any(|c| c.name == "Sleep duration"));
+
+    // Mismatch guard (Task 1 review minor): a check-in stored for a
+    // different date must never be scored as this date's check-in.
+    let other_day =
+        compute_readiness(&state, "2026-12-16".to_string(), ts("2026-12-16T08:00:00Z")).unwrap();
+    assert!(!other_day.has_checkin);
+    assert_eq!(other_day.score, 100);
+    assert_eq!(other_day.band, ReadinessBand::Train);
+    assert_eq!(other_day.contributors, Vec::new());
+}
+
+#[test]
+fn test_bridge_tracker_streak_pure_bridge() {
+    let state = AppState::open_in_memory().unwrap();
+    // One bridged inactive day (14th) does not count but does not break.
+    assert_eq!(
+        tracker_streak(
+            &state,
+            vec!["2026-12-13".to_string(), "2026-12-15".to_string()],
+            "2026-12-15".to_string(),
+        )
+        .unwrap(),
+        2
+    );
+    // Today-inactive grace: yesterday active still counts today.
+    assert_eq!(
+        tracker_streak(
+            &state,
+            vec!["2026-12-14".to_string()],
+            "2026-12-15".to_string()
+        )
+        .unwrap(),
+        1
+    );
+    // Two consecutive inactive days end the run -> 0.
+    assert_eq!(
+        tracker_streak(
+            &state,
+            vec!["2026-12-12".to_string()],
+            "2026-12-15".to_string()
+        )
+        .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn test_bridge_volume_trim_math_precedence_and_express_interaction() {
+    let state = AppState::open_in_memory().unwrap();
+
+    let baseline = todays_recommendation(&state, false, false, false).unwrap();
+    assert_eq!(baseline.entries[0].recommendation.suggested_sets, 4);
+    assert_eq!(baseline.entries[1].recommendation.suggested_sets, 3);
+    assert!(!baseline.entries[0]
+        .recommendation
+        .rationale
+        .contains("Readiness trim"));
+
+    // Trim: 4 -> floor(3.2) = 3, 3 -> floor(2.4) = 2; badge unchanged,
+    // exact rationale suffix appended.
+    let trimmed = todays_recommendation(&state, false, false, true).unwrap();
+    assert_eq!(trimmed.template.id, baseline.template.id);
+    assert_eq!(trimmed.entries[0].recommendation.suggested_sets, 3);
+    assert_eq!(trimmed.entries[1].recommendation.suggested_sets, 2);
+    for (base, trim) in baseline.entries.iter().zip(&trimmed.entries) {
+        assert_eq!(trim.recommendation.badge, base.recommendation.badge);
+        assert!(
+            trim.recommendation
+                .rationale
+                .ends_with(" Readiness trim −20%."),
+            "rationale: {}",
+            trim.recommendation.rationale
+        );
+        assert!(trim
+            .recommendation
+            .rationale
+            .starts_with(&base.recommendation.rationale));
+    }
+
+    // Express maps planned sets first (4 -> 3, 3 -> 2), then trim acts
+    // on the express result: entry 0 -> floor(2.4) = 2, entry 1 hits
+    // the min-2 floor (floor(1.6) = 1 -> 2).
+    let express = todays_recommendation(&state, true, false, false).unwrap();
+    assert_eq!(express.entries[0].recommendation.suggested_sets, 3);
+    assert_eq!(express.entries[1].recommendation.suggested_sets, 2);
+    let express_trimmed = todays_recommendation(&state, true, false, true).unwrap();
+    assert_eq!(express_trimmed.entries[0].recommendation.suggested_sets, 2);
+    assert_eq!(express_trimmed.entries[1].recommendation.suggested_sets, 2);
+
+    // Precedence: deload > trim. Force-deload + trim is exactly the
+    // deload-only result (no trim suffix, same sets/badge/rationale).
+    let deload_only = todays_recommendation(&state, false, true, false).unwrap();
+    let deload_trimmed = todays_recommendation(&state, false, true, true).unwrap();
+    assert!(deload_trimmed.is_deload_suggested);
+    for (deload, both) in deload_only.entries.iter().zip(&deload_trimmed.entries) {
+        assert_eq!(
+            both.recommendation.suggested_sets,
+            deload.recommendation.suggested_sets
+        );
+        assert_eq!(both.recommendation.badge, deload.recommendation.badge);
+        assert_eq!(
+            both.recommendation.rationale,
+            deload.recommendation.rationale
+        );
+        assert!(!both.recommendation.rationale.contains("Readiness trim"));
+    }
+}
+
+#[test]
+fn test_bridge_volume_trim_min_two_floor_on_push_b() {
+    let state = AppState::open_in_memory().unwrap();
+    complete_session(
+        &state,
+        "s-trim-push-a",
+        "push_a",
+        "2026-12-01T10:00:00Z",
+        "2026-12-01T11:00:00Z",
+        &[],
+    );
+    complete_session(
+        &state,
+        "s-trim-pull-a",
+        "pull_a",
+        "2026-12-02T10:00:00Z",
+        "2026-12-02T11:00:00Z",
+        &[],
+    );
+    let baseline = todays_recommendation(&state, false, false, false).unwrap();
+    assert_eq!(baseline.template.id, "push_b");
+    let pushup = &baseline.entries[4];
+    assert_eq!(pushup.exercise.id, "incline_bar_pushup");
+    assert_eq!(pushup.recommendation.suggested_sets, 2);
+
+    // Plain (non-express) min-2 floor: 2 -> max(2, floor(1.6)) = 2.
+    let trimmed = todays_recommendation(&state, false, false, true).unwrap();
+    assert_eq!(trimmed.entries[4].recommendation.suggested_sets, 2);
+    assert!(trimmed.entries[4]
+        .recommendation
+        .rationale
+        .ends_with(" Readiness trim −20%."));
 }

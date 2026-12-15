@@ -9,15 +9,17 @@
 #   tool/check_all.sh --full     fast gates + coverage gates
 #   tool/check_all.sh --coverage coverage gates only
 #
-# Thresholds (measured 2026-12-14, see CONTRIBUTING.md for rationale):
+# Thresholds (see CONTRIBUTING.md for rationale):
 #   Rust hand-written line coverage  92.44% -> gate 90 (--fail-under-lines)
-#   Dart hand-written line coverage  84.10% -> gate 82.0 (tool/check_coverage.py)
+#   Dart hand-written line coverage  85.12% at 64120e3 -> gate 84.0
+#     (tool/check_coverage.py; 85.52% re-measured after the final-fix
+#     stale-apply changes, 2026-12-15)
 # Generated code is excluded from both denominators (frb_generated.rs,
 # lib/src/rust/**).
 set -u
 
 RUST_COV_MIN="${RUST_COV_MIN:-90}"
-DART_COV_MIN="${DART_COV_MIN:-82.0}"
+DART_COV_MIN="${DART_COV_MIN:-84.0}"
 FLUTTER_COV_MIN="${FLUTTER_COV_MIN:-$DART_COV_MIN}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

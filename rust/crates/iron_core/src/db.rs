@@ -1,6 +1,9 @@
-use crate::models::{ExerciseDefinition, LoggedSet, UserSettings, WorkoutSession, WorkoutTemplate};
+use crate::models::{
+    BodyweightLog, DayCheckin, ExerciseDefinition, LoggedSet, Measurement, MeasurementSite,
+    UserSettings, WorkoutSession, WorkoutTemplate,
+};
 use crate::seed;
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::path::Path;
 
@@ -39,7 +42,8 @@ pub struct SessionDetail {
     pub sets: Vec<LoggedSet>,
 }
 
-const MIGRATION_VERSION: i64 = 1;
+const MIGRATION_V1: i64 = 1;
+const MIGRATION_V2: i64 = 2;
 
 /// SPEC §5.2 schema. `idx_sets_exercise_completed` covers
 /// `(exercise_id, completed_at)` — the lookup the progression/recovery
@@ -98,10 +102,43 @@ CREATE INDEX IF NOT EXISTS idx_sets_exercise_completed
     ON logged_sets(exercise_id, completed_at);
 ";
 
+/// Schema v2 (fitness tracker): daily check-ins, bodyweight time
+/// series, and body measurements. Dates are local calendar strings
+/// (`YYYY-MM-DD`) supplied by the client; `created_at` is UTC text.
+/// The CHECKs mirror the DB-layer validation ranges.
+const SCHEMA_V2: &str = "
+CREATE TABLE IF NOT EXISTS day_checkins(
+    date TEXT PRIMARY KEY,
+    sleep_minutes INTEGER NOT NULL,
+    sleep_quality INTEGER NOT NULL CHECK (sleep_quality BETWEEN 1 AND 5),
+    soreness INTEGER NOT NULL CHECK (soreness BETWEEN 0 AND 3),
+    joint_pain INTEGER NOT NULL CHECK (joint_pain BETWEEN 0 AND 3),
+    morning_fatigue INTEGER NOT NULL CHECK (morning_fatigue BETWEEN 1 AND 5),
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bodyweight_logs(
+    date TEXT PRIMARY KEY,
+    weight_lbs REAL NOT NULL CHECK (weight_lbs > 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS measurements(
+    date TEXT NOT NULL,
+    site TEXT NOT NULL,
+    value_cm REAL NOT NULL CHECK (value_cm > 0),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(date, site)
+);
+";
+
 const SESSION_COLUMNS: &str = "id, template_id, started_at, ended_at, week_number, \
     is_deload, is_express, total_volume_lbs, perceived_fatigue, notes";
 const SET_COLUMNS: &str = "id, session_id, exercise_id, swapped_from_id, exercise_order, \
     set_number, weight_lbs, reps, rir, is_warmup, completed_at";
+const CHECKIN_COLUMNS: &str = "date, sleep_minutes, sleep_quality, soreness, \
+    joint_pain, morning_fatigue, notes, created_at";
+const BODYWEIGHT_COLUMNS: &str = "date, weight_lbs, created_at";
+const MEASUREMENT_COLUMNS: &str = "date, site, value_cm, created_at";
 
 /// SQLite persistence layer (SPEC §5.2).
 ///
@@ -160,7 +197,12 @@ impl IronDb {
         &self.conn
     }
 
-    /// Apply the §5.2 schema (idempotent) and record migration version 1.
+    /// Apply pending schema migrations sequentially (v1, then v2),
+    /// recording each applied version in `schema_migrations`.
+    /// Idempotent: a database already at the current version is left
+    /// untouched, and re-running after a partial application completes
+    /// only the missing steps (every DDL statement uses `IF NOT EXISTS`
+    /// and existing rows are never modified).
     ///
     /// # Errors
     ///
@@ -168,10 +210,29 @@ impl IronDb {
     /// (open/migrate errors, SQLite constraint violations, unknown
     /// session/set/exercise/template ids, or corrupt stored data).
     pub fn migrate(&self) -> IronDbResult<()> {
-        self.conn.execute_batch(SCHEMA_V1)?;
+        self.conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS schema_migrations( \
+                 version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL );",
+        )?;
+        let current: i64 = self.conn.query_row(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+            [],
+            |row| row.get(0),
+        )?;
+        if current < MIGRATION_V1 {
+            self.apply_migration(MIGRATION_V1, SCHEMA_V1)?;
+        }
+        if current < MIGRATION_V2 {
+            self.apply_migration(MIGRATION_V2, SCHEMA_V2)?;
+        }
+        Ok(())
+    }
+
+    fn apply_migration(&self, version: i64, ddl: &str) -> IronDbResult<()> {
+        self.conn.execute_batch(ddl)?;
         self.conn.execute(
             "INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (?1, ?2)",
-            params![MIGRATION_VERSION, format_ts(&Utc::now())],
+            params![version, format_ts(&Utc::now())],
         )?;
         Ok(())
     }
@@ -611,6 +672,223 @@ impl IronDb {
             None => Err(IronDbError::TemplateNotFound { id: id.to_string() }),
         }
     }
+
+    /// Insert-or-replace one day's check-in (keyed by `date`).
+    /// Validates the strict `YYYY-MM-DD` format, rejects future dates
+    /// (`date > today`; backfilling past dates is allowed), and checks
+    /// the ranges mirrored by the DDL CHECKs: sleep quality and
+    /// morning fatigue 1–5, soreness and joint pain 0–3.
+    /// `sleep_minutes` is unsigned, so it is `>= 0` by type.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IronDbError::InvalidInput`] for malformed/future
+    /// dates or out-of-range fields, and [`IronDbError`] for database
+    /// failures or corrupt stored data.
+    pub fn upsert_checkin(&self, checkin: &DayCheckin, today: &str) -> IronDbResult<()> {
+        validate_checkin(checkin, today)?;
+        self.conn.execute(
+            &format!(
+                "INSERT INTO day_checkins({CHECKIN_COLUMNS}) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
+                 ON CONFLICT(date) DO UPDATE SET \
+                     sleep_minutes = excluded.sleep_minutes, \
+                     sleep_quality = excluded.sleep_quality, \
+                     soreness = excluded.soreness, \
+                     joint_pain = excluded.joint_pain, \
+                     morning_fatigue = excluded.morning_fatigue, \
+                     notes = excluded.notes, \
+                     created_at = excluded.created_at"
+            ),
+            params![
+                checkin.date,
+                i64::from(checkin.sleep_minutes),
+                i64::from(checkin.sleep_quality),
+                i64::from(checkin.soreness),
+                i64::from(checkin.joint_pain),
+                i64::from(checkin.morning_fatigue),
+                checkin.notes,
+                format_ts(&checkin.created_at),
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Load the check-in for one local date (`YYYY-MM-DD`), or `None`
+    /// when no check-in was stored for it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IronDbError::InvalidInput`] for a malformed date, and
+    /// [`IronDbError`] for database failures or corrupt stored data.
+    pub fn get_checkin(&self, date: &str) -> IronDbResult<Option<DayCheckin>> {
+        parse_local_date(date, "date")?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {CHECKIN_COLUMNS} FROM day_checkins WHERE date = ?1"
+        ))?;
+        let mut rows = stmt.query(params![date])?;
+        match rows.next()? {
+            Some(row) => Ok(Some(checkin_from_row(row)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Check-ins in the inclusive range `from_date..=to_date`,
+    /// oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IronDbError::InvalidInput`] for malformed dates or a
+    /// reversed range, and [`IronDbError`] for database failures or
+    /// corrupt stored data.
+    pub fn list_checkins(&self, from_date: &str, to_date: &str) -> IronDbResult<Vec<DayCheckin>> {
+        let from = parse_local_date(from_date, "from_date")?;
+        let to = parse_local_date(to_date, "to_date")?;
+        if from > to {
+            return Err(IronDbError::InvalidInput(format!(
+                "from_date {from_date} must not be after to_date {to_date}"
+            )));
+        }
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {CHECKIN_COLUMNS} FROM day_checkins \
+             WHERE date >= ?1 AND date <= ?2 ORDER BY date ASC"
+        ))?;
+        let mut rows = stmt.query(params![from_date, to_date])?;
+        let mut checkins = Vec::new();
+        while let Some(row) = rows.next()? {
+            checkins.push(checkin_from_row(row)?);
+        }
+        Ok(checkins)
+    }
+
+    /// Upsert one bodyweight log and mirror the latest-by-date weight
+    /// into `UserSettings.bodyweight_lbs`, in a single transaction.
+    /// "Latest" means the maximum `date` in the table after the
+    /// upsert, so backfilling or editing an older date never regresses
+    /// the settings scalar. Same date rules as [`Self::upsert_checkin`];
+    /// `weight_lbs` must be finite and `> 0`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IronDbError::InvalidInput`] for malformed/future
+    /// dates or non-finite/non-positive weights, and [`IronDbError`]
+    /// for database failures or corrupt stored data.
+    pub fn log_bodyweight(
+        &self,
+        date: &str,
+        weight_lbs: f64,
+        today: &str,
+    ) -> IronDbResult<BodyweightLog> {
+        validate_date_not_future(date, today)?;
+        validate_positive_finite(weight_lbs, "weight_lbs")?;
+        let log = BodyweightLog {
+            date: date.to_string(),
+            weight_lbs,
+            created_at: Utc::now(),
+        };
+        self.conn.execute_batch("BEGIN")?;
+        let result = self.log_bodyweight_in_txn(&log);
+        match result {
+            Ok(()) => {
+                self.conn.execute_batch("COMMIT")?;
+                Ok(log)
+            }
+            Err(err) => {
+                let _ = self.conn.execute_batch("ROLLBACK");
+                Err(err)
+            }
+        }
+    }
+
+    fn log_bodyweight_in_txn(&self, log: &BodyweightLog) -> IronDbResult<()> {
+        self.conn.execute(
+            "INSERT INTO bodyweight_logs(date, weight_lbs, created_at) \
+             VALUES (?1, ?2, ?3) \
+             ON CONFLICT(date) DO UPDATE SET \
+                 weight_lbs = excluded.weight_lbs, \
+                 created_at = excluded.created_at",
+            params![log.date, log.weight_lbs, format_ts(&log.created_at)],
+        )?;
+        // Mirror by max date (not by the row just written) so a
+        // backfilled older date cannot regress the scalar.
+        let latest: f64 = self.conn.query_row(
+            "SELECT weight_lbs FROM bodyweight_logs ORDER BY date DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )?;
+        let mut settings = self.get_settings()?;
+        settings.bodyweight_lbs = latest;
+        self.save_settings(&settings)
+    }
+
+    /// All bodyweight logs, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IronDbError`] for database failures or corrupt
+    /// stored data.
+    pub fn list_bodyweight(&self) -> IronDbResult<Vec<BodyweightLog>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {BODYWEIGHT_COLUMNS} FROM bodyweight_logs ORDER BY date ASC"
+        ))?;
+        let mut rows = stmt.query([])?;
+        let mut logs = Vec::new();
+        while let Some(row) = rows.next()? {
+            logs.push(bodyweight_from_row(row)?);
+        }
+        Ok(logs)
+    }
+
+    /// Insert-or-replace one measurement (keyed by `(date, site)`):
+    /// a same-day correction for the same site replaces the stored
+    /// value. The date must be a strict `YYYY-MM-DD` string and
+    /// `value_cm` finite and `> 0`. (No `today` argument: the caller
+    /// owns recency; only the format is validated here.)
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IronDbError::InvalidInput`] for a malformed date or a
+    /// non-finite/non-positive value, and [`IronDbError`] for database
+    /// failures or corrupt stored data.
+    pub fn upsert_measurement(&self, measurement: &Measurement) -> IronDbResult<()> {
+        parse_local_date(&measurement.date, "date")?;
+        validate_positive_finite(measurement.value_cm, "value_cm")?;
+        self.conn.execute(
+            &format!(
+                "INSERT INTO measurements({MEASUREMENT_COLUMNS}) \
+                 VALUES (?1, ?2, ?3, ?4) \
+                 ON CONFLICT(date, site) DO UPDATE SET \
+                     value_cm = excluded.value_cm, \
+                     created_at = excluded.created_at"
+            ),
+            params![
+                measurement.date,
+                site_to_str(measurement.site),
+                measurement.value_cm,
+                format_ts(&measurement.created_at),
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// All measurements, ordered by date then site.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IronDbError`] for database failures or corrupt
+    /// stored data (including an unrecognised stored site string).
+    pub fn list_measurements(&self) -> IronDbResult<Vec<Measurement>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {MEASUREMENT_COLUMNS} FROM measurements \
+             ORDER BY date ASC, site ASC"
+        ))?;
+        let mut rows = stmt.query([])?;
+        let mut measurements = Vec::new();
+        while let Some(row) = rows.next()? {
+            measurements.push(measurement_from_row(row)?);
+        }
+        Ok(measurements)
+    }
 }
 
 fn format_ts(ts: &DateTime<Utc>) -> String {
@@ -627,6 +905,111 @@ fn u32_from_i64(value: i64, column: &str) -> IronDbResult<u32> {
 
 fn u8_from_i64(value: i64, column: &str) -> IronDbResult<u8> {
     u8::try_from(value).map_err(|_| IronDbError::CorruptData(format!("{column} = {value}")))
+}
+
+fn u16_from_i64(value: i64, column: &str) -> IronDbResult<u16> {
+    u16::try_from(value).map_err(|_| IronDbError::CorruptData(format!("{column} = {value}")))
+}
+
+/// Strict `YYYY-MM-DD` parse: exactly ten bytes (`####-##-##`, digits
+/// elsewhere) that form a real calendar date and round-trip through
+/// formatting, so lax inputs like `2026-1-5` or `2026-02-30` fail.
+fn parse_local_date(value: &str, field: &str) -> IronDbResult<NaiveDate> {
+    let bytes = value.as_bytes();
+    let shape_ok = bytes.len() == 10
+        && bytes.get(4) == Some(&b'-')
+        && bytes.get(7) == Some(&b'-')
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(idx, byte)| idx == 4 || idx == 7 || byte.is_ascii_digit());
+    let parsed = if shape_ok {
+        NaiveDate::parse_from_str(value, "%Y-%m-%d").ok()
+    } else {
+        None
+    };
+    match parsed {
+        Some(date) if date.format("%Y-%m-%d").to_string() == value => Ok(date),
+        _ => Err(IronDbError::InvalidInput(format!(
+            "{field} must be a valid YYYY-MM-DD date, got {value:?}"
+        ))),
+    }
+}
+
+fn validate_date_not_future(date: &str, today: &str) -> IronDbResult<()> {
+    let date = parse_local_date(date, "date")?;
+    let today = parse_local_date(today, "today")?;
+    if date > today {
+        return Err(IronDbError::InvalidInput(format!(
+            "date {date} must not be after today {today}"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_checkin(checkin: &DayCheckin, today: &str) -> IronDbResult<()> {
+    validate_date_not_future(&checkin.date, today)?;
+    // sleep_minutes is u16 (hence >= 0) and the spec sets no upper
+    // CHECK for it, so only the bounded fields are range-checked.
+    if !(1..=5).contains(&checkin.sleep_quality) {
+        return Err(IronDbError::InvalidInput(format!(
+            "sleep_quality must be in 1..=5, got {}",
+            checkin.sleep_quality
+        )));
+    }
+    if !(1..=5).contains(&checkin.morning_fatigue) {
+        return Err(IronDbError::InvalidInput(format!(
+            "morning_fatigue must be in 1..=5, got {}",
+            checkin.morning_fatigue
+        )));
+    }
+    if checkin.soreness > 3 {
+        return Err(IronDbError::InvalidInput(format!(
+            "soreness must be in 0..=3, got {}",
+            checkin.soreness
+        )));
+    }
+    if checkin.joint_pain > 3 {
+        return Err(IronDbError::InvalidInput(format!(
+            "joint_pain must be in 0..=3, got {}",
+            checkin.joint_pain
+        )));
+    }
+    Ok(())
+}
+
+fn validate_positive_finite(value: f64, field: &str) -> IronDbResult<()> {
+    if !value.is_finite() || value <= 0.0 {
+        return Err(IronDbError::InvalidInput(format!(
+            "{field} must be finite and > 0, got {value}"
+        )));
+    }
+    Ok(())
+}
+
+fn site_to_str(site: MeasurementSite) -> &'static str {
+    match site {
+        MeasurementSite::Chest => "chest",
+        MeasurementSite::Arm => "arm",
+        MeasurementSite::Waist => "waist",
+        MeasurementSite::Hip => "hip",
+        MeasurementSite::Thigh => "thigh",
+        MeasurementSite::Calf => "calf",
+    }
+}
+
+fn site_from_str(value: &str) -> IronDbResult<MeasurementSite> {
+    match value {
+        "chest" => Ok(MeasurementSite::Chest),
+        "arm" => Ok(MeasurementSite::Arm),
+        "waist" => Ok(MeasurementSite::Waist),
+        "hip" => Ok(MeasurementSite::Hip),
+        "thigh" => Ok(MeasurementSite::Thigh),
+        "calf" => Ok(MeasurementSite::Calf),
+        other => Err(IronDbError::CorruptData(format!(
+            "unknown measurement site {other:?}"
+        ))),
+    }
 }
 
 fn session_from_row(row: &Row) -> IronDbResult<WorkoutSession> {
@@ -680,5 +1063,50 @@ fn set_from_row(row: &Row) -> IronDbResult<LoggedSet> {
         rir: u8_from_i64(rir, "rir")?,
         is_warmup: is_warmup != 0,
         completed_at: parse_ts(&completed_at)?,
+    })
+}
+
+fn checkin_from_row(row: &Row) -> IronDbResult<DayCheckin> {
+    let date: String = row.get(0)?;
+    let sleep_minutes: i64 = row.get(1)?;
+    let sleep_quality: i64 = row.get(2)?;
+    let soreness: i64 = row.get(3)?;
+    let joint_pain: i64 = row.get(4)?;
+    let morning_fatigue: i64 = row.get(5)?;
+    let notes: Option<String> = row.get(6)?;
+    let created_at: String = row.get(7)?;
+    Ok(DayCheckin {
+        date,
+        sleep_minutes: u16_from_i64(sleep_minutes, "sleep_minutes")?,
+        sleep_quality: u8_from_i64(sleep_quality, "sleep_quality")?,
+        soreness: u8_from_i64(soreness, "soreness")?,
+        joint_pain: u8_from_i64(joint_pain, "joint_pain")?,
+        morning_fatigue: u8_from_i64(morning_fatigue, "morning_fatigue")?,
+        notes,
+        created_at: parse_ts(&created_at)?,
+    })
+}
+
+fn bodyweight_from_row(row: &Row) -> IronDbResult<BodyweightLog> {
+    let date: String = row.get(0)?;
+    let weight_lbs: f64 = row.get(1)?;
+    let created_at: String = row.get(2)?;
+    Ok(BodyweightLog {
+        date,
+        weight_lbs,
+        created_at: parse_ts(&created_at)?,
+    })
+}
+
+fn measurement_from_row(row: &Row) -> IronDbResult<Measurement> {
+    let date: String = row.get(0)?;
+    let site: String = row.get(1)?;
+    let value_cm: f64 = row.get(2)?;
+    let created_at: String = row.get(3)?;
+    Ok(Measurement {
+        date,
+        site: site_from_str(&site)?,
+        value_cm,
+        created_at: parse_ts(&created_at)?,
     })
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:irondial/core/tracker_dates.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
 
@@ -14,7 +15,11 @@ import 'package:irondial/src/rust/api.dart' as rust;
 /// - [swapCandidates] returns same-`swapGroupId` exercises only,
 ///   unless [swapCandidatesOverride] is set to deliberately wrong
 ///   data (used to prove the Dart layer filters defensively);
-/// - warm-up sets are populated only for exercise order 1.
+/// - warm-up sets are populated only for exercise order 1;
+/// - tracker methods store check-ins / bodyweight / measurements in
+///   memory and implement the same readiness penalty formula and
+///   streak port as the Rust core (see the tracker section at the
+///   bottom of this file) so bands/contributors stay consistent.
 class FakeIronDialRepository implements IronDialRepository {
   FakeIronDialRepository() : settings = _defaultSettings;
 
@@ -48,6 +53,7 @@ class FakeIronDialRepository implements IronDialRepository {
     restCompoundSec: 105,
     restIsolationSec: 60,
     dialIncrementsLbs: Float64List.fromList(_increments),
+    sleepTargetMinutes: 450,
   );
 
   // -- Fake catalog -------------------------------------------------
@@ -256,6 +262,42 @@ class FakeIronDialRepository implements IronDialRepository {
   final List<rust.WorkoutSession> sessions = [];
   final List<rust.LoggedSet> loggedSets = [];
 
+  /// Tracker stores, keyed by local date (measurements by
+  /// `(date, site)`): written by the tracker repository methods,
+  /// readable for seeding/assertions in tests.
+  final Map<String, rust.DayCheckin> checkinsByDate = {};
+  final Map<String, rust.BodyweightLog> bodyweightLogsByDate = {};
+  final Map<String, rust.Measurement> measurementsByKey = {};
+
+  /// Every `volumeTrim` flag passed to [todaysRecommendation], in
+  /// call order (trim-wiring assertions for Task 6 dashboard tests).
+  final List<bool> recordedVolumeTrims = [];
+
+  /// Every `forceDeload` flag passed to [todaysRecommendation], in
+  /// call order (deload-wiring assertions for Task 6).
+  final List<bool> recordedForceDeloads = [];
+
+  /// Every `express` flag passed to [todaysRecommendation], in call
+  /// order (stale-apply express-override assertions).
+  final List<bool> recordedExpresses = [];
+
+  /// When set, [logCheckin] throws this (Task 6 sheet error-path
+  /// tests, e.g. a typed `BridgeError`).
+  Object? logCheckinErrorToThrow;
+
+  /// When set, [computeReadiness] throws this (Task 6 readiness
+  /// card error/retry tests).
+  Object? computeReadinessErrorToThrow;
+
+  /// Every [computeReadiness] call count (Task 7 settings-save
+  /// invalidation tests: saving settings must re-fetch readiness).
+  int computeReadinessCalls = 0;
+
+  /// Every `(date, asOf)` passed to [computeReadiness], in call
+  /// order (Task 7 fix round 1: distinguish today-now calls from
+  /// historic end-of-day family calls per date).
+  final List<(String, DateTime)> readinessCalls = [];
+
   /// Every session id passed to [deleteSession] (call recording for
   /// discard-guard tests; recorded even when the delete then fails).
   final List<String> deletedSessionIds = [];
@@ -311,6 +353,7 @@ class FakeIronDialRepository implements IronDialRepository {
       restCompoundSec: settings.restCompoundSec,
       restIsolationSec: settings.restIsolationSec,
       dialIncrementsLbs: settings.dialIncrementsLbs,
+      sleepTargetMinutes: settings.sleepTargetMinutes,
     );
   }
 
@@ -559,11 +602,38 @@ class FakeIronDialRepository implements IronDialRepository {
     );
   }
 
+  /// Volume-trim transform (mirrors the bridge): sets
+  /// `max(2, floor(suggestedSets × 0.8))` (integer form `sets*4~/5`),
+  /// exact rationale suffix appended, badge/weight/reps unchanged.
+  /// Applied by [todaysRecommendation] only when deload is not
+  /// effective (precedence deload > trim, like the bridge).
+  rust.TodayExerciseEntry _trimEntry(rust.TodayExerciseEntry entry) {
+    final baseSets = entry.recommendation.suggestedSets;
+    final trimmed = baseSets * 4 ~/ 5;
+    return rust.TodayExerciseEntry(
+      exerciseOrder: entry.exerciseOrder,
+      planned: entry.planned,
+      exercise: entry.exercise,
+      recommendation: rust.NextTargetRecommendation(
+        suggestedWeightLbs: entry.recommendation.suggestedWeightLbs,
+        suggestedReps: entry.recommendation.suggestedReps,
+        suggestedSets: trimmed < 2 ? 2 : trimmed,
+        badge: entry.recommendation.badge,
+        rationale: '${entry.recommendation.rationale} Readiness trim −20%.',
+        warmupSets: entry.recommendation.warmupSets,
+      ),
+    );
+  }
+
   @override
   Future<rust.TodayWorkout> todaysRecommendation({
     required bool express,
     bool forceDeload = false,
+    bool volumeTrim = false,
   }) async {
+    recordedVolumeTrims.add(volumeTrim);
+    recordedForceDeloads.add(forceDeload);
+    recordedExpresses.add(express);
     // History step (mirrors the bridge): once a session has been
     // finished, today advances to the next template in the 4-day
     // cycle. With no finished history, [todayTemplateId] wins.
@@ -604,12 +674,21 @@ class FakeIronDialRepository implements IronDialRepository {
         entries: _pushAEntries(express: express),
       ),
     };
-    if (!effectiveDeload) return built;
+    if (effectiveDeload) {
+      // Deload wins over trim entirely (bridge precedence rule).
+      return rust.TodayWorkout(
+        template: built.template,
+        isExpress: built.isExpress,
+        isDeloadSuggested: true,
+        entries: [for (final entry in built.entries) _deloadEntry(entry)],
+      );
+    }
+    if (!volumeTrim) return built;
     return rust.TodayWorkout(
       template: built.template,
       isExpress: built.isExpress,
-      isDeloadSuggested: true,
-      entries: [for (final entry in built.entries) _deloadEntry(entry)],
+      isDeloadSuggested: built.isDeloadSuggested,
+      entries: [for (final entry in built.entries) _trimEntry(entry)],
     );
   }
 
@@ -812,5 +891,356 @@ class FakeIronDialRepository implements IronDialRepository {
   Future<String> exportCsv() async {
     exportCsvCalls++;
     return 'id,weight_lbs,reps\n1,20,8\n';
+  }
+
+  // -- Fitness tracker (in-memory; mirrors bridge/core behaviour) ----
+  //
+  // Fidelity notes: validation failures throw [ArgumentError] where
+  // the real bridge surfaces a typed DB error (the fake's existing
+  // style); date-format validation is limited to the future-date
+  // rule (string comparison on `YYYY-MM-DD`); the readiness scoring
+  // below is a Dart port of the Rust core formula (same constants,
+  // contributor order/details and band thresholds) — keep in sync
+  // with `rust/crates/iron_core/src/tracker.rs`. `trackerStreak`
+  // delegates to the shared Dart port in tracker_dates.dart.
+
+  void _validateNotFuture(String date, String today) {
+    if (date.compareTo(today) > 0) {
+      throw ArgumentError('date $date is after today $today');
+    }
+  }
+
+  @override
+  Future<void> logCheckin(rust.DayCheckin checkin, String today) async {
+    final error = logCheckinErrorToThrow;
+    if (error != null) throw error;
+    _validateNotFuture(checkin.date, today);
+    if (checkin.sleepQuality < 1 ||
+        checkin.sleepQuality > 5 ||
+        checkin.morningFatigue < 1 ||
+        checkin.morningFatigue > 5 ||
+        checkin.soreness < 0 ||
+        checkin.soreness > 3 ||
+        checkin.jointPain < 0 ||
+        checkin.jointPain > 3 ||
+        checkin.sleepMinutes < 0) {
+      throw ArgumentError('check-in field out of range');
+    }
+    checkinsByDate[checkin.date] = checkin;
+  }
+
+  @override
+  Future<rust.DayCheckin?> getCheckin(String date) async {
+    final stored = checkinsByDate[date];
+    // Mismatch guard, mirroring the bridge: a row whose date field
+    // differs from the requested date reads as absent.
+    if (stored == null || stored.date != date) return null;
+    return stored;
+  }
+
+  @override
+  Future<List<rust.DayCheckin>> listCheckins(
+    String fromDate,
+    String toDate,
+  ) async {
+    if (fromDate.compareTo(toDate) > 0) {
+      throw ArgumentError('fromDate $fromDate is after toDate $toDate');
+    }
+    final result = [
+      for (final checkin in checkinsByDate.values)
+        if (checkin.date.compareTo(fromDate) >= 0 &&
+            checkin.date.compareTo(toDate) <= 0)
+          checkin,
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    return result;
+  }
+
+  @override
+  Future<rust.BodyweightLog> logBodyweight(
+    String date,
+    double weightLbs,
+    String today,
+  ) async {
+    _validateNotFuture(date, today);
+    if (!weightLbs.isFinite || weightLbs <= 0) {
+      throw ArgumentError('weight_lbs must be finite and > 0');
+    }
+    final log = rust.BodyweightLog(
+      date: date,
+      weightLbs: weightLbs,
+      createdAt: DateTime.now().toUtc(),
+    );
+    bodyweightLogsByDate[date] = log;
+    // Mirror the latest-by-date weight into settings, like the core
+    // transaction (backfills never regress the scalar).
+    final dates = bodyweightLogsByDate.keys.toList()..sort();
+    final latest = bodyweightLogsByDate[dates.last]!;
+    settings = rust.UserSettings(
+      unit: settings.unit,
+      bodyweightLbs: latest.weightLbs,
+      splitMode: settings.splitMode,
+      expressModeDefault: settings.expressModeDefault,
+      includeOptionalCalves: settings.includeOptionalCalves,
+      deloadFrequencyWeeks: settings.deloadFrequencyWeeks,
+      hapticsEnabled: settings.hapticsEnabled,
+      soundEnabled: settings.soundEnabled,
+      restCompoundSec: settings.restCompoundSec,
+      restIsolationSec: settings.restIsolationSec,
+      dialIncrementsLbs: settings.dialIncrementsLbs,
+      sleepTargetMinutes: settings.sleepTargetMinutes,
+    );
+    return log;
+  }
+
+  @override
+  Future<List<rust.BodyweightTrendPoint>> listBodyweight() async {
+    if (bodyweightLogsByDate.isEmpty) return const [];
+    final dates = bodyweightLogsByDate.keys.toList()..sort();
+    final first = _parseFakeDate(dates.first);
+    final last = _parseFakeDate(dates.last);
+    var carry = 0.0; // placeholder; replaced on the first logged day
+    var hasCarry = false;
+    final points = <rust.BodyweightTrendPoint>[];
+    var current = first;
+    while (true) {
+      final windowStart = current.subtract(const Duration(days: 6));
+      var sum = 0.0;
+      var count = 0;
+      for (final dateStr in dates) {
+        final day = _parseFakeDate(dateStr);
+        if (!day.isBefore(windowStart) && !day.isAfter(current)) {
+          sum += bodyweightLogsByDate[dateStr]!.weightLbs;
+          count += 1;
+        }
+      }
+      if (count > 0) {
+        carry = sum / count;
+        hasCarry = true;
+      }
+      final currentStr = _formatFakeDate(current);
+      points.add(
+        rust.BodyweightTrendPoint(
+          date: currentStr,
+          weightLbs: bodyweightLogsByDate[currentStr]?.weightLbs,
+          avg7Lbs: hasCarry ? carry : null,
+        ),
+      );
+      if (current == last) break;
+      current = current.add(const Duration(days: 1));
+    }
+    return points;
+  }
+
+  DateTime _parseFakeDate(String dateStr) {
+    final parts = dateStr.split('-').map(int.parse).toList();
+    return DateTime.utc(parts[0], parts[1], parts[2]);
+  }
+
+  String _formatFakeDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  @override
+  Future<void> upsertMeasurement(rust.Measurement measurement) async {
+    if (!measurement.valueCm.isFinite || measurement.valueCm <= 0) {
+      throw ArgumentError('value_cm must be finite and > 0');
+    }
+    measurementsByKey['${measurement.date}|${measurement.site.name}'] =
+        measurement;
+  }
+
+  @override
+  Future<List<rust.Measurement>> listMeasurements() async {
+    // Core orders by date ASC, site ASC (site string).
+    final result = measurementsByKey.values.toList()
+      ..sort((a, b) {
+        final byDate = a.date.compareTo(b.date);
+        if (byDate != 0) return byDate;
+        return a.site.name.compareTo(b.site.name);
+      });
+    return result;
+  }
+
+  rust.ReadinessContributor? _fakeContributor(
+    String name,
+    int penalty,
+    String detail,
+  ) {
+    if (penalty <= 0) return null;
+    return rust.ReadinessContributor(
+      name: name,
+      penalty: penalty,
+      detail: detail,
+    );
+  }
+
+  @override
+  Future<rust.ReadinessReport> computeReadiness(
+    String date,
+    DateTime asOf,
+  ) async {
+    computeReadinessCalls++;
+    readinessCalls.add((date, asOf));
+    final error = computeReadinessErrorToThrow;
+    if (error != null) throw error;
+    final checkin = await getCheckin(date);
+    final contributors = <rust.ReadinessContributor>[];
+    void add(rust.ReadinessContributor? contributor) {
+      if (contributor != null) contributors.add(contributor);
+    }
+
+    if (checkin != null) {
+      final target = settings.sleepTargetMinutes;
+      final deficit = (target - checkin.sleepMinutes) > 0
+          ? target - checkin.sleepMinutes
+          : 0;
+      final sleepPenalty = target > 0
+          ? ((60 * deficit + target) ~/ (2 * target) > 30
+                ? 30
+                : (60 * deficit + target) ~/ (2 * target))
+          : 0;
+      add(
+        _fakeContributor(
+          'Sleep duration',
+          sleepPenalty,
+          '${checkin.sleepMinutes} of $target min slept',
+        ),
+      );
+      add(
+        _fakeContributor(
+          'Sleep quality',
+          (checkin.sleepQuality >= 5 ? 0 : 5 - checkin.sleepQuality) * 4,
+          'sleep quality ${checkin.sleepQuality}/5',
+        ),
+      );
+      add(
+        _fakeContributor(
+          'Soreness',
+          checkin.soreness * 6,
+          'soreness ${checkin.soreness}/3',
+        ),
+      );
+      add(
+        _fakeContributor(
+          'Joint pain',
+          checkin.jointPain * 10,
+          'joint pain ${checkin.jointPain}/3',
+        ),
+      );
+    }
+
+    // Recent fatigue: most recent rated, completed, non-deload
+    // session ended within [asOf-24h, asOf] (ties by session id).
+    final windowStart = asOf.subtract(const Duration(hours: 24));
+    rust.WorkoutSession? recentSession;
+    DateTime? recentEnded;
+    for (final session in sessions) {
+      if (session.isDeload || session.perceivedFatigue == null) continue;
+      final ended = session.endedAt;
+      if (ended == null || ended.isBefore(windowStart) || ended.isAfter(asOf)) {
+        continue;
+      }
+      if (recentEnded == null ||
+          ended.isAfter(recentEnded) ||
+          (ended == recentEnded &&
+              session.id.compareTo(recentSession!.id) > 0)) {
+        recentSession = session;
+        recentEnded = ended;
+      }
+    }
+    if (recentSession != null) {
+      final fatigue = recentSession.perceivedFatigue!;
+      final over = fatigue - 3 > 0 ? fatigue - 3 : 0;
+      final penalty = over * 6 > 12 ? 12 : over * 6;
+      add(
+        _fakeContributor(
+          'Recent fatigue',
+          penalty,
+          'last session fatigue $fatigue',
+        ),
+      );
+    }
+
+    if (checkin != null) {
+      final over = checkin.morningFatigue - 3 > 0
+          ? checkin.morningFatigue - 3
+          : 0;
+      final penalty = over * 4 > 8 ? 8 : over * 4;
+      add(
+        _fakeContributor(
+          'Morning fatigue',
+          penalty,
+          'morning fatigue ${checkin.morningFatigue}/5',
+        ),
+      );
+    }
+
+    // ACWR: acute [asOf-7d, asOf] vs chronic [asOf-28d, asOf-7d)/4;
+    // absent with no completed session ended before asOf-7d.
+    final acuteStart = asOf.subtract(const Duration(days: 7));
+    final chronicStart = asOf.subtract(const Duration(days: 28));
+    var acuteVolume = 0.0;
+    var chronicVolume = 0.0;
+    var hasHistory = false;
+    for (final session in sessions) {
+      if (session.isDeload) continue;
+      final ended = session.endedAt;
+      if (ended == null) continue;
+      if (ended.isBefore(acuteStart)) hasHistory = true;
+      if (!ended.isBefore(chronicStart) && ended.isBefore(acuteStart)) {
+        chronicVolume += session.totalVolumeLbs;
+      } else if (!ended.isBefore(acuteStart) && !ended.isAfter(asOf)) {
+        acuteVolume += session.totalVolumeLbs;
+      }
+    }
+    if (hasHistory) {
+      final chronicAvg = chronicVolume / 4;
+      final int penalty;
+      if (chronicAvg == 0) {
+        penalty = acuteVolume > 0 ? 15 : 0;
+      } else {
+        final ratio = acuteVolume / chronicAvg;
+        penalty = ratio < 0.8
+            ? 5
+            : ratio <= 1.3
+            ? 0
+            : ratio <= 1.5
+            ? 8
+            : 15;
+      }
+      final ratioText = chronicAvg == 0
+          ? 'inf'
+          : (acuteVolume / chronicAvg).toStringAsFixed(2);
+      add(
+        _fakeContributor(
+          'ACWR',
+          penalty,
+          'acute-to-chronic workload ratio $ratioText',
+        ),
+      );
+    }
+
+    var totalPenalty = 0;
+    for (final contributor in contributors) {
+      totalPenalty += contributor.penalty;
+    }
+    final score = (100 - totalPenalty).clamp(0, 100);
+    final band = (checkin != null && checkin.jointPain == 3) || score < 50
+        ? rust.ReadinessBand.deload
+        : score < 75
+        ? rust.ReadinessBand.trimmed
+        : rust.ReadinessBand.train;
+    return rust.ReadinessReport(
+      score: score,
+      band: band,
+      contributors: contributors,
+      hasCheckin: checkin != null,
+    );
+  }
+
+  @override
+  Future<int> trackerStreak(List<String> activeDates, String today) async {
+    return computeStreak(activeDates.toSet(), today);
   }
 }

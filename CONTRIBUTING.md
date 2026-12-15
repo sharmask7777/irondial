@@ -44,7 +44,7 @@ Flutter is resolved from `~/flutter/bin/flutter` first, then `$PATH`
 | flutter analyze | `flutter analyze` | no issues | clean |
 | dart format (scoped) | `dart format --set-exit-if-changed --output=none lib/app lib/features lib/widgets lib/core lib/providers lib/main.dart test` | no changes | clean after reflow commit |
 | Rust line coverage | `cargo llvm-cov --workspace --ignore-filename-regex 'frb_generated\.rs' --fail-under-lines 90` | ≥ 90% hand-written | **92.44%** (1491/1613 lines, 122 missed) |
-| Dart line coverage | `flutter test --coverage` + `python3 tool/check_coverage.py` | ≥ 82.0% hand-written | **84.10%** (1708/2031 lines) |
+| Dart line coverage | `flutter test --coverage` + `python3 tool/check_coverage.py` | ≥ 84.0% hand-written | **85.52%** (2362/2762 lines, 2026-12-15 after final-fix; 85.12% at 64120e3) |
 
 Coverage gate failure modes were proven locally before committing:
 `cargo llvm-cov … --fail-under-lines 99.9` exits 1, and
@@ -54,7 +54,9 @@ were not changed for the proof).
 
 **Ratchets.** Rust coverage: 92.44% floored to the nearest 5 is 90 —
 that is the gate, leaving a 2.44 pt buffer for line-count churn.
-Dart coverage: measured −2.1 pts buffer (84.10% → 82.0 gate). When a
+Dart coverage: 85.12% measured at `64120e3` → 84.0 gate (1.12 pt
+buffer; re-measured 85.52% after the final-fix stale-apply changes
+landed with the ratchet, 2026-12-15). When a
 change genuinely adds well-tested code, raise the gate in
 `tool/check_all.sh` (`RUST_COV_MIN` / `FLUTTER_COV_MIN`) and update
 the measured column here.
@@ -72,7 +74,9 @@ coverage, and do not lower it because of `repository.dart`.
 
 `integration_test/app_flow_test.dart` calls the real `main()` (no fake
 repository) and drives the full flow on a host device: dashboard
-(seeded Push A hero) → Start Workout → dial/reps visible → LOG SET →
+(seeded Push A hero) → morning check-in via the readiness card CTA
+(sleep stepped down 3× from the 7h30 default → Save → card shows
+80 · "Train as planned") → Start Workout → dial/reps visible → LOG SET →
 rest drawer with Next Up → skip rest → Finish sheet → fatigue 4 →
 Save → Done → dashboard → History shows the finished session.
 
@@ -97,7 +101,7 @@ Runs on every PR and push to `main`. Job → local equivalent:
 | Job | Runs-on | Local equivalent |
 |---|---|---|
 | `rust` | ubuntu | rustfmt `--check`, clippy `-D warnings`, `cargo test`, `cargo llvm-cov … --fail-under-lines 90` (excl. `frb_generated.rs`) |
-| `flutter` | macos | `flutter analyze`, scoped `dart format` check, `flutter test --coverage` + `tool/check_coverage.py` (82.0), integration test `-d macos` |
+| `flutter` | macos | `flutter analyze`, scoped `dart format` check, `flutter test --coverage` + `tool/check_coverage.py` (84.0), integration test `-d macos` |
 | `codegen` | ubuntu | `tool/check_codegen.sh` (FRB 2.13.0 regen + freezed patch must be diff-clean) |
 | `apk` | ubuntu | `flutter build apk --debug` + `unzip -l` must list `libiron_bridge.so` |
 | `e2e-android` | ubuntu | Maestro flows on an emulator (API 35 `google_apis` x86_64; local runs use API 37.0 arm64 — see below) |
@@ -118,6 +122,11 @@ on both platforms), driven by visible-text semantics:
 - `03_finish_history.yaml` — self-contained: start, log a set,
   finish via the app-bar menu (fatigue 4 → Save → Done), History
   shows the Push A row with `Fatigue: 4/5`.
+- `04_tracker.yaml` — self-contained: Tracker tab (streak +
+  readiness sections visible) → Morning check-in → sleep stepped
+  down 2× via the stepper tooltip ("Less sleep duration") → Save →
+  Today tab readiness card shows "Train as planned" (band asserted,
+  not the exact score — see the flow header for the ordering math).
 
 Selector notes (verified against the Android hierarchy, Maestro
 2.12.1): Flutter `ValueKey`s do **not** surface as Android
@@ -131,9 +140,12 @@ the semantics label (`More reps`, `Finish/Discard`).
 Preconditions and order: flows assume a fresh/cleared app database
 (the seeded first template is Push A), and **01 must run before
 03** — finishing Push A rotates the dashboard hero. Invoke the
-files explicitly in 01,02,03 order; `maestro test .maestro/` runs
-directory flows in reverse order (verified locally) and breaks
-01. `tool/run_e2e_local.sh` and both CI e2e jobs already do this.
+files explicitly in 01,02,03,04 order; `maestro test .maestro/`
+runs directory flows in reverse order (verified locally) and
+breaks 01. `tool/run_e2e_local.sh` and both CI e2e jobs already do
+this. Flow 04 is self-contained (its own check-in save) and asserts
+the readiness *band*, which holds whether or not 03's fatigue-4
+session preceded it in the same suite.
 
 Run locally:
 
@@ -148,7 +160,10 @@ The Android path builds the debug APK, boots AVD
 `google_apis_playstore` arm64 under `~/Library/Android/sdk`; an
 emulator started by the script is killed on exit, `KEEP_EMULATOR=1`
 keeps it), installs, `pm clear`s the app (fresh seeded DB), and
-runs Maestro. `cmdline-tools`/`avdmanager` is not installed on the
+runs Maestro. For `--ios` runs, make sure no Android emulator is
+attached: with both an emulator and a simulator connected, Maestro
+may target the emulator (verified locally — the "iOS" run executed
+on `emulator-5554`). `cmdline-tools`/`avdmanager` is not installed on the
 reference machine, so the script does not create AVDs — the header
 of `tool/run_e2e_local.sh` documents the one-time creation commands
 (Android Studio, or Google's commandlinetools zip). The iOS path

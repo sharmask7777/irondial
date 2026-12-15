@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/tracker_dates.dart';
 import '../src/rust/api.dart' as rust;
 
 /// Dart-side data access for IronDial (SPEC §4.2 `lib/providers/`).
@@ -26,9 +27,15 @@ abstract interface class IronDialRepository {
   /// bridge ORs it into the deload flag fed to the progression
   /// engine (entries get the DELOAD badge / −2 notches / −40% sets
   /// where history exists) and surfaces it as `isDeloadSuggested`.
+  /// [volumeTrim] is the one-shot readiness Trimmed apply: after
+  /// the express set mapping, sets become
+  /// `max(2, floor(suggestedSets × 0.8))` with a rationale suffix
+  /// (badge unchanged); ignored entirely when deload is effective
+  /// (precedence deload > trim). Defaults false for existing callers.
   Future<rust.TodayWorkout> todaysRecommendation({
     required bool express,
     bool forceDeload = false,
+    bool volumeTrim = false,
   });
 
   Future<List<rust.ExerciseDefinition>> listExercises();
@@ -97,6 +104,52 @@ abstract interface class IronDialRepository {
 
   /// Flat CSV set log (header + one row per logged set).
   Future<String> exportCsv();
+
+  // -- Fitness tracker (Task 4 bridge surface) -----------------------
+  // Dates are local `YYYY-MM-DD` strings (see tracker_dates.dart);
+  // [today] is supplied by the caller so future-date validation
+  // happens against the caller's local today.
+
+  /// Upsert one day's morning check-in (same-date correction
+  /// replaces). Future dates / out-of-range fields are rejected by
+  /// the core.
+  Future<void> logCheckin(rust.DayCheckin checkin, String today);
+
+  /// The stored check-in for [date], or null when none was logged.
+  Future<rust.DayCheckin?> getCheckin(String date);
+
+  /// Check-ins in the inclusive range `fromDate..=toDate`,
+  /// chronological.
+  Future<List<rust.DayCheckin>> listCheckins(String fromDate, String toDate);
+
+  /// Log (upsert by date) a bodyweight entry in lbs; the core also
+  /// mirrors the latest-by-date weight into settings. Returns the
+  /// stored log.
+  Future<rust.BodyweightLog> logBodyweight(
+    String date,
+    double weightLbs,
+    String today,
+  );
+
+  /// Bodyweight trend series (one point per calendar day from the
+  /// earliest to the latest log: raw weight that day + trailing-7
+  /// average carried forward), not raw logs.
+  Future<List<rust.BodyweightTrendPoint>> listBodyweight();
+
+  /// Upsert one body measurement by `(date, site)`.
+  Future<void> upsertMeasurement(rust.Measurement measurement);
+
+  /// All measurements, ordered by date then site.
+  Future<List<rust.Measurement>> listMeasurements();
+
+  /// Readiness score for local [date] as of [asOf] (now for today,
+  /// end-of-day for historic dates), from the stored check-in plus
+  /// recent-workload contributors.
+  Future<rust.ReadinessReport> computeReadiness(String date, DateTime asOf);
+
+  /// Forgiving tracker streak over local-date strings: bridged
+  /// single inactive days don't count, two in a row end the run.
+  Future<int> trackerStreak(List<String> activeDates, String today);
 }
 
 /// [IronDialRepository] backed by the real Rust bridge.
@@ -126,10 +179,12 @@ class RustIronDialRepository implements IronDialRepository {
   Future<rust.TodayWorkout> todaysRecommendation({
     required bool express,
     bool forceDeload = false,
+    bool volumeTrim = false,
   }) => rust.todaysRecommendation(
     state: _state,
     express: express,
     forceDeload: forceDeload,
+    volumeTrim: volumeTrim,
   );
 
   @override
@@ -238,6 +293,50 @@ class RustIronDialRepository implements IronDialRepository {
 
   @override
   Future<String> exportCsv() => rust.exportCsv(state: _state);
+
+  @override
+  Future<void> logCheckin(rust.DayCheckin checkin, String today) =>
+      rust.logCheckin(state: _state, checkin: checkin, today: today);
+
+  @override
+  Future<rust.DayCheckin?> getCheckin(String date) =>
+      rust.getCheckin(state: _state, date: date);
+
+  @override
+  Future<List<rust.DayCheckin>> listCheckins(String fromDate, String toDate) =>
+      rust.listCheckins(state: _state, fromDate: fromDate, toDate: toDate);
+
+  @override
+  Future<rust.BodyweightLog> logBodyweight(
+    String date,
+    double weightLbs,
+    String today,
+  ) => rust.logBodyweight(
+    state: _state,
+    date: date,
+    weightLbs: weightLbs,
+    today: today,
+  );
+
+  @override
+  Future<List<rust.BodyweightTrendPoint>> listBodyweight() =>
+      rust.listBodyweight(state: _state);
+
+  @override
+  Future<void> upsertMeasurement(rust.Measurement measurement) =>
+      rust.upsertMeasurement(state: _state, measurement: measurement);
+
+  @override
+  Future<List<rust.Measurement>> listMeasurements() =>
+      rust.listMeasurements(state: _state);
+
+  @override
+  Future<rust.ReadinessReport> computeReadiness(String date, DateTime asOf) =>
+      rust.computeReadiness(state: _state, date: date, asOf: asOf);
+
+  @override
+  Future<int> trackerStreak(List<String> activeDates, String today) =>
+      rust.trackerStreak(state: _state, activeDates: activeDates, today: today);
 }
 
 /// The one repository instance for the app.
@@ -272,15 +371,21 @@ final todaysRecommendationProvider = FutureProvider<rust.TodayWorkout>((
 });
 
 /// Same as [todaysRecommendationProvider] but with explicit
-/// (locally overridden) flags — the dashboard Express toggle and
-/// manual-deload queue re-fetch through this family keyed by the
-/// `(express, forceDeload)` record.
+/// (locally overridden) flags — the dashboard Express toggle,
+/// manual-deload queue and readiness Trimmed apply re-fetch through
+/// this family keyed by the `(express, forceDeload, volumeTrim)`
+/// record (Task 6 extends the key with the one-shot trim so the
+/// dashboard preview and the started workout can never diverge).
 final todaysRecommendationExpressProvider =
-    FutureProvider.family<rust.TodayWorkout, (bool, bool)>((ref, flags) {
-      final (express, forceDeload) = flags;
+    FutureProvider.family<rust.TodayWorkout, (bool, bool, bool)>((ref, flags) {
+      final (express, forceDeload, volumeTrim) = flags;
       return ref
           .watch(ironDialRepositoryProvider)
-          .todaysRecommendation(express: express, forceDeload: forceDeload);
+          .todaysRecommendation(
+            express: express,
+            forceDeload: forceDeload,
+            volumeTrim: volumeTrim,
+          );
     });
 
 /// All past sessions, newest first as returned by the bridge.
@@ -310,3 +415,75 @@ final weeklyMuscleSetsProvider = FutureProvider<Map<rust.MuscleGroup, double>>((
 ) {
   return ref.watch(ironDialRepositoryProvider).weeklyMuscleSets();
 });
+
+// -- Fitness tracker providers (Task 5) -------------------------------
+
+/// Readiness for the local today, computed as of now. Invalidated
+/// when a check-in is saved (and on session finish / settings save,
+/// per spec §UI), so the dashboard card never goes stale.
+final readinessTodayProvider = FutureProvider<rust.ReadinessReport>((ref) {
+  final now = DateTime.now();
+  return ref
+      .watch(ironDialRepositoryProvider)
+      .computeReadiness(localDateString(now), now);
+});
+
+/// Readiness for any local date string, computed as of that day's
+/// local end-of-day so later sessions never change a past score.
+final readinessForDateProvider =
+    FutureProvider.family<rust.ReadinessReport, String>((ref, date) {
+      return ref
+          .watch(ironDialRepositoryProvider)
+          .computeReadiness(date, endOfLocalDay(date));
+    });
+
+/// Check-ins for the last 28 local days, oldest first (recent list +
+/// history chart source).
+final recentCheckinsProvider = FutureProvider<List<rust.DayCheckin>>((ref) {
+  final now = DateTime.now();
+  final from = localDateString(DateTime(now.year, now.month, now.day - 27));
+  return ref
+      .watch(ironDialRepositoryProvider)
+      .listCheckins(from, localDateString(now));
+});
+
+/// Bodyweight trend series (raw daily points + trailing-7 average)
+/// for the Tracker tab chart.
+final bodyweightTrendProvider = FutureProvider<List<rust.BodyweightTrendPoint>>(
+  (ref) {
+    return ref.watch(ironDialRepositoryProvider).listBodyweight();
+  },
+);
+
+/// All body measurements, grouped by the UI by site.
+final measurementsProvider = FutureProvider<List<rust.Measurement>>((ref) {
+  return ref.watch(ironDialRepositoryProvider).listMeasurements();
+});
+
+/// Forgiving tracker streak: active dates are finished workouts
+/// ([sessionsProvider] via [activeWorkoutDates]) plus every stored
+/// check-in date (fetched over the full range so a long check-in-only
+/// run is not capped at 28 days). Refreshes whenever sessions
+/// refresh; check-in saves invalidate it alongside
+/// [recentCheckinsProvider] / the readiness providers.
+final streakProvider = FutureProvider<int>((ref) async {
+  final repository = ref.watch(ironDialRepositoryProvider);
+  final sessions = await ref.watch(sessionsProvider.future);
+  final today = localDateString(DateTime.now());
+  final checkins = await repository.listCheckins('0001-01-01', today);
+  final activeDates = {
+    ...activeWorkoutDates(sessions),
+    for (final checkin in checkins) checkin.date,
+  };
+  return repository.trackerStreak(activeDates.toList(), today);
+});
+
+/// One-shot readiness apply queued from the dashboard readiness
+/// card's Apply button, mirroring [manualDeloadProvider]: consumed
+/// (read once, reset to null) when the next workout starts from the
+/// dashboard — `trim` forwards `volumeTrim: true` (plus the express
+/// override), `deload` forwards `forceDeload: true`, and both are
+/// passed to the player so preview and workout never diverge.
+enum ReadinessApply { trim, deload }
+
+final readinessApplyProvider = StateProvider<ReadinessApply?>((ref) => null);

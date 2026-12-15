@@ -8,6 +8,7 @@ import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/equipment_badges.dart';
 import '../../widgets/muscle_body_svg.dart';
+import '../tracker/checkin_sheet.dart';
 
 /// Calendar day label for a template id (SPEC §3.3).
 ///
@@ -69,26 +70,6 @@ int mesocycleDisplayWeek(int rawWeek, int deloadFrequencyWeeks) {
 DateTime _dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
 
-/// Consecutive completed-session days ending today (or yesterday,
-/// so a streak is not lost before today's workout is logged).
-int streakDays(List<rust.WorkoutSession> sessions, DateTime now) {
-  final days = {
-    for (final session in sessions)
-      if (session.endedAt != null) _dateOnly(session.endedAt!.toLocal()),
-  };
-  var cursor = _dateOnly(now);
-  if (!days.contains(cursor)) {
-    cursor = cursor.subtract(const Duration(days: 1));
-    if (!days.contains(cursor)) return 0;
-  }
-  var streak = 0;
-  while (days.contains(cursor)) {
-    streak++;
-    cursor = cursor.subtract(const Duration(days: 1));
-  }
-  return streak;
-}
-
 /// Today dashboard (SPEC §6 screen 1): hero split card, muscle
 /// heatmap, weekly consistency strip, warm-up checklist.
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -104,6 +85,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// override instead of writing settings.
   bool? _expressOverride;
 
+  /// Whether [_expressOverride] was set by the readiness Apply-trim
+  /// button (rather than the manual Express toggle). An Apply-set
+  /// override is dropped when the one-shot apply is cleared/consumed
+  /// (check-in save, settings save, history import, workout start);
+  /// a manual toggle is never touched by apply clearing.
+  bool _expressFromApply = false;
+
   Future<void> _startWorkout(
     rust.TodayWorkout today,
     bool express,
@@ -115,8 +103,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // the queued flag was already forwarded as `forceDeload` into
     // the recommendation fetch above (real deload entries), and is
     // recorded on the session row + passed to the player here.
+    // A queued readiness apply (Task 6) joins it: `trim` forwards
+    // `volumeTrim` (the preview family key carries it, so preview
+    // and session match), `deload` forces deload like the manual
+    // flag. Both are one-shot and cleared after session creation.
+    final readinessApply = ref.read(readinessApplyProvider);
     final effectiveDeload =
-        today.isDeloadSuggested || ref.read(manualDeloadProvider);
+        today.isDeloadSuggested ||
+        ref.read(manualDeloadProvider) ||
+        readinessApply == ReadinessApply.deload;
+    final effectiveTrim = readinessApply == ReadinessApply.trim;
     final sessionId = 'session-${now.microsecondsSinceEpoch}';
     final session = rust.WorkoutSession(
       id: sessionId,
@@ -138,22 +134,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
     // One-shot: consumed by this session start.
     ref.read(manualDeloadProvider.notifier).state = false;
+    ref.read(readinessApplyProvider.notifier).state = null;
     if (!mounted) return;
     await context.push(
       '/workout/$sessionId'
       '?templateId=${Uri.encodeComponent(today.template.id)}'
       '&express=$express'
-      '&deload=$effectiveDeload',
+      '&deload=$effectiveDeload'
+      '&trim=$effectiveTrim',
     );
     if (!mounted) return;
     // The workout may have been finished or discarded: refresh every
     // dashboard-facing provider (the family invalidate covers all
     // express instances) so hero/muscle/streak data never go stale.
+    // Readiness inputs change on session finish too (recent fatigue
+    // / ACWR / streak), so refresh the tracker providers as well.
     ref.invalidate(todaysRecommendationExpressProvider);
     ref.invalidate(recoveryMapProvider);
     ref.invalidate(weeklyMuscleSetsProvider);
     ref.invalidate(sessionsProvider);
+    ref.invalidate(readinessTodayProvider);
+    ref.invalidate(readinessForDateProvider);
+    ref.invalidate(recentCheckinsProvider);
+    ref.invalidate(streakProvider);
+    ref.invalidate(bodyweightTrendProvider);
   }
+
+  void _openCheckinSheet() => showCheckinSheet(context);
 
   void _showMuscleSheet(
     rust.MuscleGroup group,
@@ -198,12 +205,39 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(settingsProvider);
     final settings = settingsAsync.valueOrNull;
-    final express = _expressOverride ?? settings?.expressModeDefault ?? false;
     // A queued manual deload forces deload progression in the fetch
     // (consumed + cleared in _startWorkout once the session exists).
     final forceDeload = ref.watch(manualDeloadProvider);
+    final readinessApply = ref.watch(readinessApplyProvider);
+    // Drop an Apply-set express override when the one-shot apply is
+    // cleared/consumed (check-in/settings/import/start): the band it
+    // answered may no longer hold. Manual toggle choices are exempt
+    // (they reset [_expressFromApply]).
+    ref.listen<ReadinessApply?>(readinessApplyProvider, (previous, next) {
+      if (next == null && previous != null && _expressFromApply) {
+        setState(() {
+          _expressOverride = null;
+          _expressFromApply = false;
+        });
+      }
+    });
+    // Same rule derived in build, so a clear that lands while this
+    // branch is offstage still drops the stale override on return.
+    final express =
+        (_expressFromApply && readinessApply == null
+            ? null
+            : _expressOverride) ??
+        settings?.expressModeDefault ??
+        false;
+    final fetchForceDeload =
+        forceDeload || readinessApply == ReadinessApply.deload;
+    final volumeTrim = readinessApply == ReadinessApply.trim;
     final todayAsync = ref.watch(
-      todaysRecommendationExpressProvider((express, forceDeload)),
+      todaysRecommendationExpressProvider((
+        express,
+        fetchForceDeload,
+        volumeTrim,
+      )),
     );
     final sessions = ref.watch(sessionsProvider).valueOrNull ?? const [];
     final zones =
@@ -212,6 +246,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final weeklySets =
         ref.watch(weeklyMuscleSetsProvider).valueOrNull ??
         const <rust.MuscleGroup, double>{};
+    // Forgiving tracker streak (training + check-ins, gap days
+    // bridged) replaces the old strict session-only streak.
+    final streak = ref.watch(streakProvider).valueOrNull ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('IronDial')),
@@ -245,6 +282,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                _ReadinessCard(
+                  onApplyTrim: () {
+                    ref.read(readinessApplyProvider.notifier).state =
+                        ReadinessApply.trim;
+                    setState(() {
+                      _expressOverride = true;
+                      _expressFromApply = true;
+                    });
+                  },
+                  onApplyDeload: () {
+                    ref.read(readinessApplyProvider.notifier).state =
+                        ReadinessApply.deload;
+                  },
+                  onCheckin: _openCheckinSheet,
+                ),
+                const SizedBox(height: 16),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -299,8 +352,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             key: ValueKey('express-label'),
                           ),
                           value: express,
-                          onChanged: (value) =>
-                              setState(() => _expressOverride = value),
+                          onChanged: (value) => setState(() {
+                            _expressOverride = value;
+                            // Manual choice supersedes Apply.
+                            _expressFromApply = false;
+                          }),
                         ),
                         FilledButton(
                           key: const ValueKey('start-workout'),
@@ -325,7 +381,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         const SizedBox(height: 8),
                         _WeeklyStrip(sessions: sessions, now: now),
                         const SizedBox(height: 8),
-                        Text('Streak: ${streakDays(sessions, now)} day(s)'),
+                        Text('Streak: $streak day(s)'),
                         Text('Week $week of $frequency'),
                       ],
                     ),
@@ -359,6 +415,179 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// Dashboard readiness card above the hero (tracker spec §UI):
+/// today's score + band, the top-3 scoring contributors by penalty,
+/// and — when the band is not Train — an Apply button that queues
+/// the one-shot [readinessApplyProvider] consumed at Start Workout
+/// (Trimmed also flips the dashboard express override on via
+/// [onApplyTrim]). Without a check-in today the score is partial
+/// (recent fatigue + ACWR only, per core) and labelled as an
+/// estimate next to the morning check-in CTA.
+class _ReadinessCard extends ConsumerWidget {
+  const _ReadinessCard({
+    required this.onApplyTrim,
+    required this.onApplyDeload,
+    required this.onCheckin,
+  });
+
+  final VoidCallback onApplyTrim;
+  final VoidCallback onApplyDeload;
+  final VoidCallback onCheckin;
+
+  static const _trainColor = Color(0xFF22C55E);
+  static const _trimmedColor = Color(0xFFF59E0B);
+  static const _deloadColor = Color(0xFFEF4444);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final applied = ref.watch(readinessApplyProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ref
+            .watch(readinessTodayProvider)
+            .when(
+              loading: () => const Row(
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 12),
+                  Text('Loading readiness…'),
+                ],
+              ),
+              error: (_, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Readiness',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text('Readiness unavailable'),
+                  TextButton(
+                    key: const ValueKey('readiness-retry'),
+                    onPressed: () => ref.invalidate(readinessTodayProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+              data: (report) => _body(context, report, applied),
+            ),
+      ),
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    rust.ReadinessReport report,
+    ReadinessApply? applied,
+  ) {
+    final (bandLabel, bandColor) = switch (report.band) {
+      rust.ReadinessBand.train => ('Train as planned', _trainColor),
+      rust.ReadinessBand.trimmed => ('Train trimmed', _trimmedColor),
+      rust.ReadinessBand.deload => ('Deload recommended', _deloadColor),
+    };
+    // Top contributors = largest penalties first (core already omits
+    // zero penalties, so every listed line subtracts points).
+    final contributors = [...report.contributors]
+      ..sort((a, b) => b.penalty.compareTo(a.penalty));
+    final jointFlagged = report.contributors.any(
+      (c) => c.name == 'Joint pain' && c.penalty >= 30,
+    );
+    Widget contributorLines() => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final contributor in contributors.take(3))
+          Text(
+            '${contributor.name} ${contributor.detail} (−${contributor.penalty})',
+          ),
+      ],
+    );
+
+    if (!report.hasCheckin) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'No check-in today',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text('${report.score} · estimated — no check-in yet'),
+          if (contributors.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            contributorLines(),
+          ],
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const ValueKey('readiness-checkin'),
+            onPressed: onCheckin,
+            child: const Text('Morning check-in'),
+          ),
+        ],
+      );
+    }
+    final trimmed = report.band == rust.ReadinessBand.trimmed;
+    final deload = report.band == rust.ReadinessBand.deload;
+    final appliedHere =
+        (trimmed && applied == ReadinessApply.trim) ||
+        (deload && applied == ReadinessApply.deload);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              '${report.score}',
+              key: const ValueKey('readiness-score'),
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(color: bandColor, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              bandLabel,
+              style: TextStyle(color: bandColor, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        if (contributors.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          contributorLines(),
+        ],
+        if (jointFlagged) ...[
+          const SizedBox(height: 4),
+          const Text(
+            'Joint pain flagged — deload recommended',
+            style: TextStyle(color: _deloadColor, fontWeight: FontWeight.w600),
+          ),
+        ],
+        if (trimmed || deload) ...[
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const ValueKey('readiness-apply'),
+            onPressed: trimmed ? onApplyTrim : onApplyDeload,
+            child: Text(
+              trimmed ? 'Apply: Express + trim sets' : 'Apply: Deload session',
+            ),
+          ),
+        ],
+        if (appliedHere) ...[
+          const SizedBox(height: 4),
+          Text(
+            trimmed
+                ? 'Applied — next workout starts trimmed'
+                : 'Applied — next workout is a deload',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ],
     );
   }
 }

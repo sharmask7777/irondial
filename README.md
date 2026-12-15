@@ -33,7 +33,7 @@ Widget tests never load the native library: they override
 ```sh
 git config core.hooksPath .githooks   # once per clone: pre-push fast gates
 tool/check_all.sh                     # fast gates (same as the hook)
-tool/check_all.sh --full              # + coverage gates (Rust ≥90%, Dart ≥82%)
+tool/check_all.sh --full              # + coverage gates (Rust ≥90%, Dart ≥84%)
 tool/check_codegen.sh                 # FRB regen must be diff-clean
 tool/run_e2e_local.sh                 # Maestro e2e: Android emulator (--ios for simulator)
 ```

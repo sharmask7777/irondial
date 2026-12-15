@@ -238,7 +238,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           title: const Text('Replace all IronDial data?'),
           content: Text(
             'Importing ${picked.name} will REPLACE all current '
-            'workouts and settings. This cannot be undone.',
+            'workouts, settings, check-ins, bodyweight logs and '
+            'measurements. This cannot be undone.',
           ),
           actions: [
             TextButton(
@@ -261,12 +262,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         _snack(_errorMessage(error));
         return;
       }
+      // The whole DB was replaced, so a queued one-shot readiness
+      // apply from before the import is stale.
+      ref.read(readinessApplyProvider.notifier).state = null;
       ref.invalidate(sessionsProvider);
       ref.invalidate(settingsProvider);
       ref.invalidate(todaysRecommendationProvider);
       ref.invalidate(todaysRecommendationExpressProvider);
       ref.invalidate(recoveryMapProvider);
       ref.invalidate(weeklyMuscleSetsProvider);
+      // The whole DB was replaced: tracker surfaces must not serve
+      // pre-import scores/check-ins/trends/measurements either.
+      ref.invalidate(readinessTodayProvider);
+      ref.invalidate(readinessForDateProvider);
+      ref.invalidate(recentCheckinsProvider);
+      ref.invalidate(bodyweightTrendProvider);
+      ref.invalidate(measurementsProvider);
+      ref.invalidate(streakProvider);
       _detailFutures.clear();
       _expandedFutures.clear();
       _snack('Import complete — data replaced.');

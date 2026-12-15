@@ -96,6 +96,7 @@ pub struct UserSettings {
     pub rest_compound_sec: u16,        // default: 105
     pub rest_isolation_sec: u16,       // default: 60
     pub dial_increments_lbs: Vec<f64>, // default: DEFAULT_POWERBELL_INCREMENTS_LBS
+    pub sleep_target_minutes: u16,     // default: 450
 }
 
 impl Default for UserSettings {
@@ -112,6 +113,7 @@ impl Default for UserSettings {
             rest_compound_sec: 105,
             rest_isolation_sec: 60,
             dial_increments_lbs: DEFAULT_POWERBELL_INCREMENTS_LBS.to_vec(),
+            sleep_target_minutes: 450,
         }
     }
 }
@@ -193,6 +195,82 @@ pub struct LoggedSet {
     pub rir: u8,
     pub is_warmup: bool,
     pub completed_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Body-measurement sites; stored as the lowercase serde strings
+/// (`chest`, `arm`, ...), matching the `measurements.site` values.
+#[serde(rename_all = "lowercase")]
+pub enum MeasurementSite {
+    Chest,
+    Arm,
+    Waist,
+    Hip,
+    Thigh,
+    Calf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReadinessBand {
+    Train,
+    Trimmed,
+    Deload,
+}
+
+/// One day's morning check-in, keyed by local calendar date
+/// (`YYYY-MM-DD`, supplied by the client). Ranges are validated in
+/// the DB layer: sleep quality / morning fatigue 1–5, soreness /
+/// joint pain 0–3.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DayCheckin {
+    pub date: String,
+    pub sleep_minutes: u16,
+    pub sleep_quality: u8,
+    pub soreness: u8,
+    pub joint_pain: u8,
+    pub morning_fatigue: u8,
+    pub notes: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BodyweightLog {
+    pub date: String,
+    pub weight_lbs: f64,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Measurement {
+    pub date: String,
+    pub site: MeasurementSite,
+    pub value_cm: f64,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadinessContributor {
+    pub name: String,
+    pub penalty: i32,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadinessReport {
+    pub score: u8,
+    pub band: ReadinessBand,
+    pub contributors: Vec<ReadinessContributor>,
+    pub has_checkin: bool,
+}
+
+/// One calendar day of the bodyweight trend series: the raw log that
+/// day (if any) and the trailing 7-day average (carried forward over
+/// gaps once a first log exists).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BodyweightTrendPoint {
+    pub date: String,
+    pub weight_lbs: Option<f64>,
+    pub avg7_lbs: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

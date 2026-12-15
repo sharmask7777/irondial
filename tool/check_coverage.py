@@ -7,10 +7,11 @@ excluded from both numerator and denominator: codegen owns that code
 and its lines are never executed by widget/unit tests, so including it
 would measure the codegen version, not our test quality (Task 13).
 
-Default threshold rationale (CONTRIBUTING.md): measured 84.10%
-(1708/2031 lines, 2026-12-14) -> gate set 2 points below at 82.0 as a
-ratchet. Raise it as coverage improves; never lower it to make a
-regression pass without recording why.
+Default threshold rationale (CONTRIBUTING.md): measured 85.12%
+(2340/2749 lines at 64120e3, 2026-12-15) -> gate set at 84.0 as a
+ratchet (85.52% re-measured after the final-fix changes that landed
+with the ratchet). Raise it as coverage improves; never lower it to
+make a regression pass without recording why.
 
 Usage:
     flutter test --coverage
@@ -22,7 +23,7 @@ Exit codes: 0 = at/above threshold, 1 = below threshold, 2 = bad input.
 import argparse
 import sys
 
-DEFAULT_THRESHOLD = 82.0
+DEFAULT_THRESHOLD = 84.0
 DEFAULT_EXCLUDES = ("lib/src/rust/",)
 
 

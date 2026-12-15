@@ -490,6 +490,7 @@ fn test_settings_roundtrip_and_default_when_unset() {
         rest_compound_sec: 90,
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 10.0, 15.0],
+        sleep_target_minutes: 480,
     };
 
     {

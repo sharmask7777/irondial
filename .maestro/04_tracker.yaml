@@ -1,0 +1,47 @@
+# IronDial Maestro flow 04: Tracker tab + morning check-in save ->
+# dashboard readiness card shows the scored band.
+#
+# Self-contained: launches the app itself and does not depend on
+# 01/02/03 having run. Precondition: cleared app data / fresh install
+# (same as 01-03; `tool/run_e2e_local.sh` runs `pm clear` before the
+# suite and CI installs fresh). On a dirty install where today already
+# has a check-in from a previous 04 run, the sheet reopens with the
+# stored values and the two sleep steps below would land lower —
+# re-run only against a cleared DB (the local script clears once per
+# invocation, before the whole suite).
+#
+# Expected band ("Train as planned", score >= 75) is robust to suite
+# position. Penalties from the sheet defaults (sleep 450m, quality 3,
+# soreness 1, joint pain 0, morning fatigue 3; sleep target default
+# 450m): quality 8 + soreness 6. The two "Less sleep duration" taps
+# step sleep 450m -> 390m (deficit 60m -> duration penalty 4).
+# Standalone on a fresh DB: 100 - 8 - 6 - 4 = 82 -> Train. After 03
+# ran earlier in the same suite, its fatigue-4 session finished
+# within 24h adds a recent-fatigue penalty of 6: 76 -> still Train.
+# (Three taps would flip the after-03 ordering to Trimmed at 74 —
+# do not add a third tap.) The exact score differs by ordering, so
+# this flow asserts the band text, not the number.
+#
+# Selectors: visible text (Flutter semantics). ValueKeys do not
+# surface on Android; the stepper minus buttons match by their
+# tooltip semantics labels ("Less sleep duration").
+appId: com.irondial.irondial
+---
+- launchApp
+- tapOn: ".*Tracker.*"
+- assertVisible: ".*training \\+ check-ins.*"
+- assertVisible: ".*Readiness.*"
+- assertVisible: ".*Last 28 days.*"
+- tapOn: ".*(Morning check-in|Edit today's check-in).*"
+- assertVisible: ".*Sleep duration.*"
+- tapOn: ".*Less sleep duration.*"
+- tapOn: ".*Less sleep duration.*"
+- assertVisible: ".*6h 30m.*"
+- tapOn: "Save check-in"
+# Not ".*Today.*": Maestro text matching is case-insensitive, and
+# after the save the Tracker button reads "Edit today's check-in",
+# which would match first and re-open the sheet. The nav node's
+# merged suffix "Tab 1 of 5" is unique to the Today destination.
+- tapOn: ".*Tab 1 of 5.*"
+- assertVisible: ".*Train as planned.*"
+- assertVisible: ".*Start Workout.*"
