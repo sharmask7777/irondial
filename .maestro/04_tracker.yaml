@@ -38,6 +38,10 @@ appId: com.irondial.irondial
 - tapOn: ".*Less sleep duration.*"
 - assertVisible: ".*6h 30m.*"
 - tapOn: "Save check-in"
-- tapOn: ".*Today.*"
+# Not ".*Today.*": Maestro text matching is case-insensitive, and
+# after the save the Tracker button reads "Edit today's check-in",
+# which would match first and re-open the sheet. The nav node's
+# merged suffix "Tab 1 of 5" is unique to the Today destination.
+- tapOn: ".*Tab 1 of 5.*"
 - assertVisible: ".*Train as planned.*"
 - assertVisible: ".*Start Workout.*"
