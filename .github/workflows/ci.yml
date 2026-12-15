@@ -35,6 +35,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -305,6 +306,25 @@ jobs:
 
   e2e-ios:
     name: Maestro e2e (iOS simulator)
+    # OPTIONAL (non-blocking) until GitHub macOS runner capacity
+    # stabilises: macos-latest jobs were cancelled pre-start (0 steps)
+    # in runs 49571271433 / 49582917643, redding PR CI despite green
+    # code; the job passes when allocated (49477453503, 49591195208).
+    # Re-enable as a strict gate when
+    # https://github.com/sharmask7777/irondial/issues/7 criteria are met.
+    #
+    # Two layers, because capacity cancellation is not job failure:
+    # job-level continue-on-error alone was NOT exercised against a
+    # pre-start cancellation in PR #8 run 49600734181 (the iOS job
+    # allocated in ~4s and passed), so it cannot be relied on to keep
+    # a run green when GitHub cancels a queued job. Hence:
+    #  - on pull_request the job is skipped entirely (never queued
+    #    on a macOS runner), so PR CI is green iff all other jobs pass;
+    #  - on push to main / manual dispatch it still runs best-effort
+    #    with continue-on-error, retaining visibility of real iOS
+    #    failures (and of capacity cancellations) without blocking PRs.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
