@@ -72,7 +72,9 @@ coverage, and do not lower it because of `repository.dart`.
 
 `integration_test/app_flow_test.dart` calls the real `main()` (no fake
 repository) and drives the full flow on a host device: dashboard
-(seeded Push A hero) → Start Workout → dial/reps visible → LOG SET →
+(seeded Push A hero) → morning check-in via the readiness card CTA
+(sleep stepped down 3× from the 7h30 default → Save → card shows
+80 · "Train as planned") → Start Workout → dial/reps visible → LOG SET →
 rest drawer with Next Up → skip rest → Finish sheet → fatigue 4 →
 Save → Done → dashboard → History shows the finished session.
 
@@ -118,6 +120,11 @@ on both platforms), driven by visible-text semantics:
 - `03_finish_history.yaml` — self-contained: start, log a set,
   finish via the app-bar menu (fatigue 4 → Save → Done), History
   shows the Push A row with `Fatigue: 4/5`.
+- `04_tracker.yaml` — self-contained: Tracker tab (streak +
+  readiness sections visible) → Morning check-in → sleep stepped
+  down 2× via the stepper tooltip ("Less sleep duration") → Save →
+  Today tab readiness card shows "Train as planned" (band asserted,
+  not the exact score — see the flow header for the ordering math).
 
 Selector notes (verified against the Android hierarchy, Maestro
 2.12.1): Flutter `ValueKey`s do **not** surface as Android
@@ -131,9 +138,12 @@ the semantics label (`More reps`, `Finish/Discard`).
 Preconditions and order: flows assume a fresh/cleared app database
 (the seeded first template is Push A), and **01 must run before
 03** — finishing Push A rotates the dashboard hero. Invoke the
-files explicitly in 01,02,03 order; `maestro test .maestro/` runs
-directory flows in reverse order (verified locally) and breaks
-01. `tool/run_e2e_local.sh` and both CI e2e jobs already do this.
+files explicitly in 01,02,03,04 order; `maestro test .maestro/`
+runs directory flows in reverse order (verified locally) and
+breaks 01. `tool/run_e2e_local.sh` and both CI e2e jobs already do
+this. Flow 04 is self-contained (its own check-in save) and asserts
+the readiness *band*, which holds whether or not 03's fatigue-4
+session preceded it in the same suite.
 
 Run locally:
 
