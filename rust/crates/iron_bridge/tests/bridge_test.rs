@@ -105,8 +105,8 @@ fn test_bridge_init_seeds_and_settings_roundtrip() {
     let path = temp_db_path("init-seed-settings");
     let state = init_db(path.to_string_lossy().into_owned()).unwrap();
 
-    assert_eq!(list_exercises(&state).unwrap().len(), 28, "28 exercises");
-    assert_eq!(list_templates(&state).unwrap().len(), 7, "7 templates");
+    assert_eq!(list_exercises(&state).unwrap().len(), 33, "33 exercises");
+    assert_eq!(list_templates(&state).unwrap().len(), 8, "8 templates");
     assert_eq!(get_settings(&state).unwrap(), UserSettings::default());
 
     let custom = UserSettings {
@@ -122,6 +122,8 @@ fn test_bridge_init_seeds_and_settings_roundtrip() {
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 10.0, 15.0],
         sleep_target_minutes: 480,
+        rotation_order: vec![],
+        include_lower_body_day: false,
     };
     save_settings(&state, custom.clone()).unwrap();
     assert_eq!(get_settings(&state).unwrap(), custom);
@@ -543,18 +545,24 @@ fn test_bridge_recovery_weekly_best1rm_and_deload() {
     finish_session(&state, "s-recent".to_string(), now, Some(2), None).unwrap();
 
     let recovery = recovery_map(&state).unwrap();
-    assert_eq!(recovery.len(), 14, "one zone per MuscleGroup");
+    assert_eq!(recovery.len(), 17, "one zone per MuscleGroup");
     assert_eq!(
         recovery[&MuscleGroup::ChestMid],
         RecoveryZone::Fatigued,
         "flat_db_press just trained ChestMid"
     );
     assert_eq!(recovery[&MuscleGroup::Calves], RecoveryZone::Ready);
+    assert_eq!(recovery[&MuscleGroup::Glutes], RecoveryZone::Ready);
+    assert_eq!(recovery[&MuscleGroup::Hamstrings], RecoveryZone::Ready);
+    assert_eq!(recovery[&MuscleGroup::Quads], RecoveryZone::Ready);
 
     let weekly = weekly_muscle_sets(&state).unwrap();
-    assert_eq!(weekly.len(), 14);
+    assert_eq!(weekly.len(), 17);
     assert_eq!(weekly[&MuscleGroup::ChestMid], 1.0);
     assert_eq!(weekly[&MuscleGroup::FrontDelts], 0.5);
+    assert_eq!(weekly[&MuscleGroup::Glutes], 0.0);
+    assert_eq!(weekly[&MuscleGroup::Hamstrings], 0.0);
+    assert_eq!(weekly[&MuscleGroup::Quads], 0.0);
 
     let best = best_1rm_for_exercise(&state, "flat_db_press".to_string())
         .unwrap()
@@ -647,7 +655,7 @@ fn test_bridge_backup_roundtrip_replace_and_csv() {
     let sessions = list_sessions(&dest).unwrap();
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].id, "s-backup");
-    assert_eq!(list_exercises(&dest).unwrap().len(), 28);
+    assert_eq!(list_exercises(&dest).unwrap().len(), 33);
     drop(source);
     cleanup(&path);
 }

@@ -196,26 +196,30 @@ fn test_seed_idempotency() {
     let exercises = db.list_exercises().unwrap();
     assert_eq!(
         exercises.len(),
-        28,
-        "28 seeded exercises (23 programmed + 5 swaps)"
+        33,
+        "33 seeded exercises (23 programmed + 5 swaps + 5 knee-safe lower body)"
     );
     let templates = db.list_templates().unwrap();
-    assert_eq!(templates.len(), 7, "7 seeded templates (4-day + 3-day)");
+    assert_eq!(
+        templates.len(),
+        8,
+        "8 seeded templates (4-day + 3-day + extra lower body)"
+    );
 
     // Verify the actual rows in the SQLite file, not just the API views.
-    assert_eq!(raw_count(&path, "SELECT COUNT(*) FROM exercises"), 28);
+    assert_eq!(raw_count(&path, "SELECT COUNT(*) FROM exercises"), 33);
     assert_eq!(
         raw_count(&path, "SELECT COUNT(DISTINCT id) FROM exercises"),
-        28,
+        33,
         "exercise ids must be duplicate-free after seeding twice"
     );
     assert_eq!(
         raw_count(&path, "SELECT COUNT(*) FROM workout_templates"),
-        7
+        8
     );
     assert_eq!(
         raw_count(&path, "SELECT COUNT(DISTINCT id) FROM workout_templates"),
-        7,
+        8,
         "template ids must be duplicate-free after seeding twice"
     );
 
@@ -491,6 +495,8 @@ fn test_settings_roundtrip_and_default_when_unset() {
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 10.0, 15.0],
         sleep_target_minutes: 480,
+        rotation_order: vec![],
+        include_lower_body_day: false,
     };
 
     {

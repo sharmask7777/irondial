@@ -1951,6 +1951,8 @@ const _: fn() = || {
         let _: u16 = UserSettings.rest_isolation_sec;
         let _: Vec<f64> = UserSettings.dial_increments_lbs;
         let _: u16 = UserSettings.sleep_target_minutes;
+        let _: Vec<String> = UserSettings.rotation_order;
+        let _: bool = UserSettings.include_lower_body_day;
     }
     {
         let WorkoutSession = None::<crate::api::WorkoutSession>.unwrap();
@@ -1972,6 +1974,7 @@ const _: fn() = || {
         let _: u8 = WorkoutTemplate.day_order;
         let _: String = WorkoutTemplate.title;
         let _: Vec<crate::api::PlannedExercise> = WorkoutTemplate.planned;
+        let _: bool = WorkoutTemplate.is_extra;
     }
 };
 
@@ -2534,6 +2537,9 @@ impl SseDecode for crate::api::MuscleGroup {
             11 => crate::api::MuscleGroup::Forearms,
             12 => crate::api::MuscleGroup::Core,
             13 => crate::api::MuscleGroup::Calves,
+            14 => crate::api::MuscleGroup::Glutes,
+            15 => crate::api::MuscleGroup::Hamstrings,
+            16 => crate::api::MuscleGroup::Quads,
             _ => unreachable!("Invalid variant for MuscleGroup: {}", inner),
         };
     }
@@ -2820,6 +2826,8 @@ impl SseDecode for crate::api::UserSettings {
         let mut var_restIsolationSec = <u16>::sse_decode(deserializer);
         let mut var_dialIncrementsLbs = <Vec<f64>>::sse_decode(deserializer);
         let mut var_sleepTargetMinutes = <u16>::sse_decode(deserializer);
+        let mut var_rotationOrder = <Vec<String>>::sse_decode(deserializer);
+        let mut var_includeLowerBodyDay = <bool>::sse_decode(deserializer);
         return crate::api::UserSettings {
             unit: var_unit,
             bodyweight_lbs: var_bodyweightLbs,
@@ -2833,6 +2841,8 @@ impl SseDecode for crate::api::UserSettings {
             rest_isolation_sec: var_restIsolationSec,
             dial_increments_lbs: var_dialIncrementsLbs,
             sleep_target_minutes: var_sleepTargetMinutes,
+            rotation_order: var_rotationOrder,
+            include_lower_body_day: var_includeLowerBodyDay,
         };
     }
 }
@@ -2892,12 +2902,14 @@ impl SseDecode for crate::api::WorkoutTemplate {
         let mut var_dayOrder = <u8>::sse_decode(deserializer);
         let mut var_title = <String>::sse_decode(deserializer);
         let mut var_planned = <Vec<crate::api::PlannedExercise>>::sse_decode(deserializer);
+        let mut var_isExtra = <bool>::sse_decode(deserializer);
         return crate::api::WorkoutTemplate {
             id: var_id,
             split_mode: var_splitMode,
             day_order: var_dayOrder,
             title: var_title,
             planned: var_planned,
+            is_extra: var_isExtra,
         };
     }
 }
@@ -3296,6 +3308,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::MuscleGroup> {
             crate::api::MuscleGroup::Forearms => 11.into_dart(),
             crate::api::MuscleGroup::Core => 12.into_dart(),
             crate::api::MuscleGroup::Calves => 13.into_dart(),
+            crate::api::MuscleGroup::Glutes => 14.into_dart(),
+            crate::api::MuscleGroup::Hamstrings => 15.into_dart(),
+            crate::api::MuscleGroup::Quads => 16.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -3551,6 +3566,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::UserSettings> {
             self.0.rest_isolation_sec.into_into_dart().into_dart(),
             self.0.dial_increments_lbs.into_into_dart().into_dart(),
             self.0.sleep_target_minutes.into_into_dart().into_dart(),
+            self.0.rotation_order.into_into_dart().into_dart(),
+            self.0.include_lower_body_day.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3625,6 +3642,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::WorkoutTemplate> {
             self.0.day_order.into_into_dart().into_dart(),
             self.0.title.into_into_dart().into_dart(),
             self.0.planned.into_into_dart().into_dart(),
+            self.0.is_extra.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4103,6 +4121,9 @@ impl SseEncode for crate::api::MuscleGroup {
                 crate::api::MuscleGroup::Forearms => 11,
                 crate::api::MuscleGroup::Core => 12,
                 crate::api::MuscleGroup::Calves => 13,
+                crate::api::MuscleGroup::Glutes => 14,
+                crate::api::MuscleGroup::Hamstrings => 15,
+                crate::api::MuscleGroup::Quads => 16,
                 _ => {
                     unimplemented!("");
                 }
@@ -4350,6 +4371,8 @@ impl SseEncode for crate::api::UserSettings {
         <u16>::sse_encode(self.rest_isolation_sec, serializer);
         <Vec<f64>>::sse_encode(self.dial_increments_lbs, serializer);
         <u16>::sse_encode(self.sleep_target_minutes, serializer);
+        <Vec<String>>::sse_encode(self.rotation_order, serializer);
+        <bool>::sse_encode(self.include_lower_body_day, serializer);
     }
 }
 
@@ -4403,6 +4426,7 @@ impl SseEncode for crate::api::WorkoutTemplate {
         <u8>::sse_encode(self.day_order, serializer);
         <String>::sse_encode(self.title, serializer);
         <Vec<crate::api::PlannedExercise>>::sse_encode(self.planned, serializer);
+        <bool>::sse_encode(self.is_extra, serializer);
     }
 }
 

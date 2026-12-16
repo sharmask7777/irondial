@@ -237,7 +237,7 @@ impl IronDb {
         Ok(())
     }
 
-    /// Insert-or-update the seeded catalog (28 exercises, 7 templates).
+    /// Insert-or-update the seeded catalog (33 exercises, 8 templates).
     /// Running this any number of times leaves exactly one row per id.
     ///
     /// # Errors

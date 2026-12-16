@@ -27,12 +27,13 @@
 //!
 //! # Bridge-owned decisions (documented for Dart callers)
 //!
-//! - **Next workout** ([`todays_recommendation`]): templates for the
-//!   current `split_mode` are ordered by `day_order`. The next template
+//! - **Next workout** ([`todays_recommendation`]): non-extra templates for
+//!   the current `split_mode` are ordered by `day_order`. The next template
 //!   follows the most recently *started completed* (`ended_at.is_some()`)
 //!   session whose template belongs to the current split; with no such
 //!   history it is the first template of the split. The cycle wraps
-//!   around (Pull B -> Push A).
+//!   around (Pull B -> Push A). Opt-in extra templates (the Lower Body
+//!   (Knee-Safe) day) are never part of this automatic rotation.
 //! - **Optional calf raise**: planned exercises flagged `is_optional`
 //!   are skipped entirely unless `settings.include_optional_calves`.
 //! - **Express**: when the caller passes `express = true`, the bridge
@@ -204,6 +205,9 @@ pub enum _MuscleGroupMirror {
     Forearms,
     Core,
     Calves,
+    Glutes,
+    Hamstrings,
+    Quads,
 }
 
 #[frb(mirror(RecoveryZone))]
@@ -227,6 +231,8 @@ pub struct _UserSettingsMirror {
     pub rest_isolation_sec: u16,
     pub dial_increments_lbs: Vec<f64>,
     pub sleep_target_minutes: u16,
+    pub rotation_order: Vec<String>,
+    pub include_lower_body_day: bool,
 }
 
 #[frb(mirror(ExerciseDefinition))]
@@ -266,6 +272,7 @@ pub struct _WorkoutTemplateMirror {
     pub day_order: u8,
     pub title: String,
     pub planned: Vec<PlannedExercise>,
+    pub is_extra: bool,
 }
 
 #[frb(mirror(WorkoutSession))]
@@ -534,7 +541,7 @@ fn next_template(
     let mut templates: Vec<WorkoutTemplate> = db
         .list_templates()?
         .into_iter()
-        .filter(|template| template.split_mode == settings.split_mode)
+        .filter(|template| !template.is_extra && template.split_mode == settings.split_mode)
         .collect();
     templates.sort_by(|a, b| a.day_order.cmp(&b.day_order).then_with(|| a.id.cmp(&b.id)));
     if templates.is_empty() {

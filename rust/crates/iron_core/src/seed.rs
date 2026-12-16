@@ -30,6 +30,10 @@ const COMPOUND_EXERCISE_IDS: &[&str] = &[
     "incline_bar_pushup",
 ];
 
+/// Shared safety cue appended to every knee-safe lower-body exercise.
+const STOP_PAIN_CUE: &str =
+    "Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.";
+
 #[allow(clippy::too_many_arguments)]
 fn def(
     id: &str,
@@ -62,6 +66,38 @@ fn def(
     }
 }
 
+/// Knee-safe lower-body definition: the primary cue plus the stop-pain cue.
+#[allow(clippy::too_many_arguments)]
+fn knee_safe_def(
+    id: &str,
+    name: &str,
+    uses_powerbells: bool,
+    bench_angle: BenchAngle,
+    dip_bar_height: DipBarHeight,
+    load_type: LoadType,
+    primary_muscles: Vec<MuscleGroup>,
+    secondary_muscles: Vec<MuscleGroup>,
+    tempo: &str,
+    form_cue: &str,
+    swap_group_id: &str,
+) -> ExerciseDefinition {
+    let mut exercise = def(
+        id,
+        name,
+        uses_powerbells,
+        bench_angle,
+        dip_bar_height,
+        load_type,
+        primary_muscles,
+        secondary_muscles,
+        tempo,
+        form_cue,
+        swap_group_id,
+    );
+    exercise.form_cues.push(STOP_PAIN_CUE.to_string());
+    exercise
+}
+
 fn planned(
     exercise_id: &str,
     target_sets: u8,
@@ -71,13 +107,36 @@ fn planned(
     rest_seconds: u16,
     is_optional: bool,
 ) -> PlannedExercise {
+    planned_with_rir(
+        exercise_id,
+        target_sets,
+        express_sets,
+        rep_min,
+        rep_max,
+        TARGET_RIR,
+        rest_seconds,
+        is_optional,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn planned_with_rir(
+    exercise_id: &str,
+    target_sets: u8,
+    express_sets: u8,
+    rep_min: u16,
+    rep_max: u16,
+    target_rir: u8,
+    rest_seconds: u16,
+    is_optional: bool,
+) -> PlannedExercise {
     PlannedExercise {
         exercise_id: exercise_id.to_string(),
         target_sets,
         express_sets,
         rep_min,
         rep_max,
-        target_rir: TARGET_RIR,
+        target_rir,
         rest_seconds,
         is_optional,
     }
@@ -85,15 +144,17 @@ fn planned(
 
 /// The full seeded catalog: the 23 programmed exercises from the SPEC §3.3
 /// day tables (22 non-optional plus the optional `seated_db_calf_raise`),
-/// followed by the 5 swap-pool exercises. Every entry is knee-safe.
+/// followed by the 5 swap-pool exercises and the 5 exercise rows for the
+/// opt-in Lower Body (Knee-Safe) extra template (33 total). Every entry is
+/// knee-safe (`KneeLoad::None`).
 #[must_use]
 pub fn all_exercises() -> Vec<ExerciseDefinition> {
     use BenchAngle::{Flat0, Incline30, Incline45, Upright85};
     use DipBarHeight::{High93Cm, Low79Cm, Mid86Cm};
     use LoadType::{Bodyweight, DumbbellPerHand, IsometricSeconds, SingleDumbbell};
     use MuscleGroup::{
-        Biceps, Calves, ChestLower, ChestMid, ChestUpper, Core, Forearms, FrontDelts, Lats,
-        RearDelts, SideDelts, Traps, Triceps, UpperBack,
+        Biceps, Calves, ChestLower, ChestMid, ChestUpper, Core, Forearms, FrontDelts, Glutes,
+        Hamstrings, Lats, Quads, RearDelts, SideDelts, Traps, Triceps, UpperBack,
     };
     vec![
         // Day 1 — push_a
@@ -129,6 +190,12 @@ pub fn all_exercises() -> Vec<ExerciseDefinition> {
         def("cs_incline_curl_spider", "Chest-Supported Incline Spider Curl", true, Incline30, DipBarHeight::None, DumbbellPerHand, vec![Biceps], vec![Forearms], "3-0-1-0", "Prone on the 30° bench; arms hang straight down, strict curl with no torso swing.", "bi_iso"),
         def("seated_front_raise", "Seated Front Raise", true, Upright85, DipBarHeight::None, DumbbellPerHand, vec![FrontDelts], vec![SideDelts], "2-1-1-0", "Seated upright against the pad; raise to shoulder height with soft elbows and zero momentum.", "vert_push"),
         def("dead_bug_bench", "Dead Bug (Bench)", false, Flat0, DipBarHeight::None, Bodyweight, vec![Core], vec![], "2-1-1-0", "Supine on the flat bench; press your lower back down and extend opposite arm and leg slowly without swinging.", "core_dyn"),
+        // Lower Body (Knee-Safe) extra template exercises.
+        knee_safe_def("standing_hip_extension", "Standing Straight-Leg Hip Extension", true, BenchAngle::None, DipBarHeight::None, SingleDumbbell, vec![Glutes], vec![Hamstrings], "2-1-1-0", "Knee stays straight, move at the hip not the low back, squeeze glute without arching.", "hip_extension"),
+        knee_safe_def("side_lying_hip_abduction", "Side-Lying Straight-Knee Hip Abduction", true, BenchAngle::None, DipBarHeight::None, SingleDumbbell, vec![Glutes], vec![], "2-1-1-0", "Working knee straight, pelvis stacked, no trunk lean/rolling back.", "hip_abduction"),
+        knee_safe_def("straight_leg_raise", "Straight-Leg Raise", false, Flat0, DipBarHeight::None, Bodyweight, vec![Quads], vec![Core], "2-1-1-0", "Knee locked straight, lift from hip, slow lower, keep lower back neutral.", "quad_activation"),
+        knee_safe_def("quad_set", "Quad Set (Isometric)", false, BenchAngle::None, DipBarHeight::None, IsometricSeconds, vec![Quads], vec![], "Isometric", "Press knee down toward surface, hold 5–10s at submaximal effort, knee fully straight, no breath-hold.", "quad_activation"),
+        knee_safe_def("standing_calf_raise", "Standing Straight-Knee Calf Raise", true, BenchAngle::None, DipBarHeight::None, DumbbellPerHand, vec![Calves], vec![], "2-1-1-0", "Knees straight (micro-bend only), rise onto balls of feet, brief top squeeze, no bouncing.", "standing_calf_iso"),
     ]
 }
 
@@ -187,10 +254,22 @@ const FULL_UPPER_CORE_IDS: [&str; 6] = [
     "dip_bar_lsit_hold",
 ];
 
+fn lower_body_kneesafe_planned() -> Vec<PlannedExercise> {
+    vec![
+        planned_with_rir("standing_hip_extension", 3, 2, 10, 15, 2, 75, false),
+        planned_with_rir("side_lying_hip_abduction", 3, 2, 12, 15, 2, 60, false),
+        planned_with_rir("straight_leg_raise", 2, 2, 8, 12, 2, 45, false),
+        planned_with_rir("quad_set", 2, 2, 5, 10, 2, 45, false),
+        planned_with_rir("standing_calf_raise", 3, 2, 10, 15, 2, 60, false),
+    ]
+}
+
 /// All seeded templates: the 4-day split (`push_a`, `pull_a`, `push_b`,
-/// `pull_b`) followed by the 3-day split (`push_a_3day`, `pull_a_3day`,
-/// `full_upper_core`). `day_order` is the sequential training-day order
-/// within each split mode.
+/// `pull_b`), the 3-day split (`push_a_3day`, `pull_a_3day`,
+/// `full_upper_core`), and the opt-in extra Lower Body (Knee-Safe) session
+/// (`lower_body_kneesafe`). `day_order` is the sequential training-day order
+/// within each split mode; the extra template is never part of the automatic
+/// rotation.
 ///
 /// # Panics
 ///
@@ -202,6 +281,7 @@ pub fn templates() -> Vec<WorkoutTemplate> {
     let pull_a = pull_a_planned();
     let push_b = push_b_planned();
     let pull_b = pull_b_planned();
+    let lower_body_kneesafe = lower_body_kneesafe_planned();
 
     let push_b_and_pull_b: Vec<PlannedExercise> =
         push_b.iter().chain(pull_b.iter()).cloned().collect();
@@ -223,6 +303,7 @@ pub fn templates() -> Vec<WorkoutTemplate> {
             day_order: 1,
             title: "Push A".to_string(),
             planned: push_a.clone(),
+            is_extra: false,
         },
         WorkoutTemplate {
             id: "pull_a".to_string(),
@@ -230,6 +311,7 @@ pub fn templates() -> Vec<WorkoutTemplate> {
             day_order: 2,
             title: "Pull A + Core".to_string(),
             planned: pull_a.clone(),
+            is_extra: false,
         },
         WorkoutTemplate {
             id: "push_b".to_string(),
@@ -237,6 +319,7 @@ pub fn templates() -> Vec<WorkoutTemplate> {
             day_order: 3,
             title: "Push B".to_string(),
             planned: push_b.clone(),
+            is_extra: false,
         },
         WorkoutTemplate {
             id: "pull_b".to_string(),
@@ -244,6 +327,7 @@ pub fn templates() -> Vec<WorkoutTemplate> {
             day_order: 4,
             title: "Pull B + Core".to_string(),
             planned: pull_b.clone(),
+            is_extra: false,
         },
         WorkoutTemplate {
             id: "push_a_3day".to_string(),
@@ -251,6 +335,7 @@ pub fn templates() -> Vec<WorkoutTemplate> {
             day_order: 1,
             title: "Push A".to_string(),
             planned: push_a,
+            is_extra: false,
         },
         WorkoutTemplate {
             id: "pull_a_3day".to_string(),
@@ -258,6 +343,7 @@ pub fn templates() -> Vec<WorkoutTemplate> {
             day_order: 2,
             title: "Pull A + Core".to_string(),
             planned: pull_a,
+            is_extra: false,
         },
         WorkoutTemplate {
             id: "full_upper_core".to_string(),
@@ -265,6 +351,15 @@ pub fn templates() -> Vec<WorkoutTemplate> {
             day_order: 3,
             title: "Full Upper + Core".to_string(),
             planned: full_upper_core,
+            is_extra: false,
+        },
+        WorkoutTemplate {
+            id: "lower_body_kneesafe".to_string(),
+            split_mode: SplitMode::FourDay,
+            day_order: 1,
+            title: "Lower Body (Knee-Safe)".to_string(),
+            planned: lower_body_kneesafe,
+            is_extra: true,
         },
     ]
 }

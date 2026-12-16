@@ -25,6 +25,8 @@ fn custom_settings() -> UserSettings {
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 12.5, 52.5],
         sleep_target_minutes: 480,
+        rotation_order: vec![],
+        include_lower_body_day: false,
     }
 }
 

@@ -205,6 +205,12 @@ const REQUIRED_SETTINGS_FIELDS_V1: [&str; 11] = [
     "dial_increments_lbs",
 ];
 
+/// Regimen settings added to `UserSettings` for the configurable regimen
+/// feature. Persisted DB blobs may omit them (container `#[serde(default)]`
+/// fills `[]` / `false`); v1/v2 backups accept them as optional while the
+/// prior required key sets stay unchanged.
+const REGIMEN_SETTINGS_FIELDS: [&str; 2] = ["rotation_order", "include_lower_body_day"];
+
 /// Every `UserSettings` field required under backup schema v2: the v1
 /// eleven plus the fitness tracker's `sleep_target_minutes`.
 const REQUIRED_SETTINGS_FIELDS_V2: [&str; 12] = [
@@ -563,7 +569,9 @@ fn validate_settings_key_set(top: &Map<String, Value>, version: u64) -> Portabil
     let unknown_settings: Vec<&str> = settings
         .keys()
         .map(String::as_str)
-        .filter(|key| !REQUIRED_SETTINGS_FIELDS_V2.contains(key))
+        .filter(|key| {
+            !REQUIRED_SETTINGS_FIELDS_V2.contains(key) && !REGIMEN_SETTINGS_FIELDS.contains(key)
+        })
         .collect();
     if !unknown_settings.is_empty() {
         return Err(invalid(format!(
