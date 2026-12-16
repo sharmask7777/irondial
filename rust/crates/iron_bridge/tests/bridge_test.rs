@@ -638,7 +638,7 @@ fn test_bridge_backup_roundtrip_replace_and_csv() {
     );
 
     let json = export_backup(&source).unwrap();
-    assert!(json.contains("\"schema_version\": 2"), "{json}");
+    assert!(json.contains("\"schema_version\": 3"), "{json}");
     let csv = export_csv(&source).unwrap();
     assert!(csv.starts_with(CSV_HEADER), "{csv}");
     assert!(csv.contains("s-backup"), "{csv}");

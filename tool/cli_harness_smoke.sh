@@ -42,7 +42,7 @@ check_contains "template=push_a title=Push A"
 check_contains "session=cli-harness-session sets=2"
 check_contains "total_volume_lbs=450"
 check_contains "fatigue=3"
-check_contains "backup_schema_version=2"
+check_contains "backup_schema_version=3"
 
 # Exported artifacts next to the DB.
 [ -f "$DB_PATH.backup.json" ] || fail "backup JSON not written"
@@ -53,7 +53,7 @@ python3 - "$DB_PATH.backup.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as fh:
     backup = json.load(fh)
-assert backup["schema_version"] == 2, backup["schema_version"]
+assert backup["schema_version"] == 3, backup["schema_version"]
 sessions = backup["sessions"]
 assert len(sessions) == 1, sessions
 assert sessions[0]["session"]["id"] == "cli-harness-session"
