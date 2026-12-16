@@ -3,9 +3,10 @@ use iron_bridge::api::{
     best_1rm_for_exercise, compute_readiness, create_session, delete_session, delete_set,
     export_backup, export_csv, finish_session, get_checkin, get_settings, import_backup, init_db,
     list_bodyweight, list_checkins, list_exercises, list_measurements, list_sessions,
-    list_templates, load_session, log_bodyweight, log_checkin, log_set, recovery_map,
-    save_settings, should_suggest_deload, swap_candidates, todays_recommendation, tracker_streak,
-    update_set, upsert_measurement, warmup_sets_for_first_exercise, weekly_muscle_sets, AppState,
+    list_templates, load_session, log_bodyweight, log_checkin, log_set,
+    recommendation_for_template, recovery_map, save_settings, should_suggest_deload,
+    swap_candidates, todays_recommendation, tracker_streak, update_set, upsert_measurement,
+    warmup_sets_for_first_exercise, weekly_muscle_sets, AppState, BridgeError, TodayWorkout,
 };
 use iron_core::models::{
     DayCheckin, LoggedSet, Measurement, MeasurementSite, MuscleGroup, ReadinessBand, RecoveryZone,
@@ -939,6 +940,568 @@ fn test_bridge_volume_trim_math_precedence_and_express_interaction() {
         );
         assert!(!both.recommendation.rationale.contains("Readiness trim"));
     }
+}
+
+fn assert_same_workout(left: &TodayWorkout, right: &TodayWorkout, context: &str) {
+    assert_eq!(
+        left.template.id, right.template.id,
+        "{context}: template id"
+    );
+    assert_eq!(
+        left.template.split_mode, right.template.split_mode,
+        "{context}: split mode"
+    );
+    assert_eq!(
+        left.template.day_order, right.template.day_order,
+        "{context}: day order"
+    );
+    assert_eq!(
+        left.template.title, right.template.title,
+        "{context}: title"
+    );
+    assert_eq!(
+        left.template.is_extra, right.template.is_extra,
+        "{context}: is_extra"
+    );
+    assert_eq!(
+        left.template.planned.len(),
+        right.template.planned.len(),
+        "{context}: planned len"
+    );
+    for (l, r) in left.template.planned.iter().zip(&right.template.planned) {
+        assert_eq!(l.exercise_id, r.exercise_id, "{context}: planned id");
+        assert_eq!(l.target_sets, r.target_sets, "{context}: target sets");
+        assert_eq!(l.express_sets, r.express_sets, "{context}: express sets");
+        assert_eq!(l.rep_min, r.rep_min, "{context}: rep min");
+        assert_eq!(l.rep_max, r.rep_max, "{context}: rep max");
+        assert_eq!(l.target_rir, r.target_rir, "{context}: target rir");
+        assert_eq!(l.rest_seconds, r.rest_seconds, "{context}: rest seconds");
+        assert_eq!(l.is_optional, r.is_optional, "{context}: is optional");
+    }
+    assert_eq!(left.is_express, right.is_express, "{context}: is_express");
+    assert_eq!(
+        left.is_deload_suggested, right.is_deload_suggested,
+        "{context}: is_deload_suggested"
+    );
+    assert_eq!(
+        left.entries.len(),
+        right.entries.len(),
+        "{context}: entries"
+    );
+    for (l, r) in left.entries.iter().zip(&right.entries) {
+        assert_eq!(l.exercise_order, r.exercise_order, "{context}: order");
+        assert_eq!(l.exercise.id, r.exercise.id, "{context}: exercise id");
+        assert_eq!(
+            l.planned.exercise_id, r.planned.exercise_id,
+            "{context}: planned exercise id"
+        );
+        assert_eq!(
+            l.recommendation.suggested_weight_lbs, r.recommendation.suggested_weight_lbs,
+            "{context}: weight"
+        );
+        assert_eq!(
+            l.recommendation.suggested_reps, r.recommendation.suggested_reps,
+            "{context}: reps"
+        );
+        assert_eq!(
+            l.recommendation.suggested_sets, r.recommendation.suggested_sets,
+            "{context}: sets"
+        );
+        assert_eq!(
+            l.recommendation.badge, r.recommendation.badge,
+            "{context}: badge"
+        );
+        assert_eq!(
+            l.recommendation.rationale, r.recommendation.rationale,
+            "{context}: rationale"
+        );
+        assert_eq!(
+            l.recommendation.warmup_sets, r.recommendation.warmup_sets,
+            "{context}: warmups"
+        );
+    }
+}
+
+fn assert_invalid_input(result: Result<TodayWorkout, BridgeError>, context: &str) {
+    match result {
+        Err(BridgeError::InvalidInput { .. }) => {}
+        Err(other) => panic!("{context}: expected InvalidInput, got {other:?}"),
+        Ok(workout) => panic!("{context}: expected error, got {:?}", workout.template.id),
+    }
+}
+
+#[test]
+fn test_bridge_recommendation_for_template_selected_pull_b_uses_its_history() {
+    let state = AppState::open_in_memory().unwrap();
+
+    // Historical Pull B session: cs_db_row_wide all sets at rep_max (12)
+    // with RIR 1. Selecting Pull B later must surface LEVEL UP DIAL.
+    let history_sets: Vec<LoggedSet> = (1..=4u32)
+        .map(|n| {
+            logged_set(
+                &format!("pb-row-{n}"),
+                "s-pull-b-history",
+                "cs_db_row_wide",
+                1,
+                n,
+                20.0,
+                12,
+                1,
+                false,
+                ts("2026-12-01T10:05:00Z"),
+            )
+        })
+        .collect();
+    complete_session(
+        &state,
+        "s-pull-b-history",
+        "pull_b",
+        "2026-12-01T10:00:00Z",
+        "2026-12-01T11:00:00Z",
+        &history_sets,
+    );
+
+    // Default next-up wrapped past Pull B to Push A.
+    let default_today = todays_recommendation(&state, false, false, false).unwrap();
+    assert_eq!(default_today.template.id, "push_a");
+
+    // Explicit Pull B returns Pull B, not the next-up template, and uses
+    // Pull B's own history.
+    let selected =
+        recommendation_for_template(&state, "pull_b".to_string(), false, false, false).unwrap();
+    assert_eq!(selected.template.id, "pull_b");
+    assert!(!selected.is_express);
+    assert!(!selected.is_deload_suggested);
+    assert_eq!(selected.entries.len(), 5, "optional calf hidden by default");
+    assert_eq!(selected.entries[0].exercise.id, "cs_db_row_wide");
+    let first = &selected.entries[0].recommendation;
+    assert_eq!(first.badge.as_deref(), Some("LEVEL UP DIAL"));
+    assert_eq!(first.suggested_weight_lbs, 22.5);
+    assert_eq!(first.suggested_reps, 10, "reset to Pull B rep_min");
+    assert_eq!(first.suggested_sets, 4);
+    assert_eq!(first.warmup_sets.len(), 2, "order 1 keeps warmups");
+    for entry in &selected.entries[1..] {
+        assert!(
+            entry.recommendation.warmup_sets.is_empty(),
+            "warmups only on order 1, got some for {}",
+            entry.exercise.id
+        );
+    }
+
+    // Optional calf filtering and express mapping also apply on the
+    // selected-template path.
+    let mut settings = get_settings(&state).unwrap();
+    settings.include_optional_calves = true;
+    save_settings(&state, settings).unwrap();
+    let with_calf =
+        recommendation_for_template(&state, "pull_b".to_string(), false, false, false).unwrap();
+    assert_eq!(with_calf.entries.len(), 6);
+    assert_eq!(with_calf.entries[5].exercise.id, "seated_db_calf_raise");
+
+    let express =
+        recommendation_for_template(&state, "pull_b".to_string(), true, false, false).unwrap();
+    assert!(express.is_express);
+    assert_eq!(express.entries[0].planned.target_sets, 4);
+    assert_eq!(express.entries[0].recommendation.suggested_sets, 3);
+}
+
+#[test]
+fn test_bridge_recommendation_for_template_matches_default_path() {
+    let state = AppState::open_in_memory().unwrap();
+
+    // Fresh state: default next-up is Push A. Every flag combination on the
+    // selected-template path must match todays_recommendation exactly.
+    for express in [false, true] {
+        for force_deload in [false, true] {
+            for volume_trim in [false, true] {
+                let default =
+                    todays_recommendation(&state, express, force_deload, volume_trim).unwrap();
+                let selected = recommendation_for_template(
+                    &state,
+                    "push_a".to_string(),
+                    express,
+                    force_deload,
+                    volume_trim,
+                )
+                .unwrap();
+                assert_same_workout(
+                    &selected,
+                    &default,
+                    &format!("express={express} deload={force_deload} trim={volume_trim}"),
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn test_bridge_recommendation_for_template_rejects_invalid_ids_and_extra_rules() {
+    let state = AppState::open_in_memory().unwrap();
+
+    assert_invalid_input(
+        recommendation_for_template(&state, "unknown_template".to_string(), false, false, false),
+        "unknown id",
+    );
+    assert_invalid_input(
+        recommendation_for_template(&state, "pull_a_3day".to_string(), false, false, false),
+        "other split",
+    );
+    assert_invalid_input(
+        recommendation_for_template(
+            &state,
+            "lower_body_kneesafe".to_string(),
+            false,
+            false,
+            false,
+        ),
+        "disabled extra",
+    );
+
+    // Enabling the opt-in extra accepts Lower Body, including in the 3-day
+    // split (the extra day is not split-filtered).
+    let mut settings = get_settings(&state).unwrap();
+    settings.include_lower_body_day = true;
+    save_settings(&state, settings.clone()).unwrap();
+    let extra = recommendation_for_template(
+        &state,
+        "lower_body_kneesafe".to_string(),
+        false,
+        false,
+        false,
+    )
+    .unwrap();
+    assert_eq!(extra.template.id, "lower_body_kneesafe");
+    assert!(extra.template.is_extra);
+    assert_eq!(
+        extra
+            .entries
+            .iter()
+            .map(|e| e.exercise.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "standing_hip_extension",
+            "side_lying_hip_abduction",
+            "straight_leg_raise",
+            "quad_set",
+            "standing_calf_raise",
+        ]
+    );
+    assert_eq!(extra.entries[0].recommendation.warmup_sets.len(), 2);
+
+    settings.split_mode = SplitMode::ThreeDay;
+    settings.include_lower_body_day = true;
+    save_settings(&state, settings.clone()).unwrap();
+    assert_invalid_input(
+        recommendation_for_template(&state, "pull_a".to_string(), false, false, false),
+        "4-day template in 3-day split",
+    );
+    let extra_3day = recommendation_for_template(
+        &state,
+        "lower_body_kneesafe".to_string(),
+        false,
+        false,
+        false,
+    )
+    .unwrap();
+    assert_eq!(extra_3day.template.id, "lower_body_kneesafe");
+
+    // Disabled extra is still accepted when an existing session uses it
+    // (resuming a started Lower Body session after toggling off).
+    settings.include_lower_body_day = false;
+    save_settings(&state, settings).unwrap();
+    assert_invalid_input(
+        recommendation_for_template(
+            &state,
+            "lower_body_kneesafe".to_string(),
+            false,
+            false,
+            false,
+        ),
+        "disabled extra with no session",
+    );
+    create_session(
+        &state,
+        session(
+            "s-lower-started",
+            "lower_body_kneesafe",
+            "2026-12-05T10:00:00Z",
+            1,
+        ),
+    )
+    .unwrap();
+    let resumed = recommendation_for_template(
+        &state,
+        "lower_body_kneesafe".to_string(),
+        false,
+        false,
+        false,
+    )
+    .unwrap();
+    assert_eq!(resumed.template.id, "lower_body_kneesafe");
+}
+
+fn custom_rotation_settings() -> Vec<String> {
+    // Includes duplicates, unknown ids, and another split's id. Effective
+    // 4-day order = pull_b, push_a, pull_a, push_b (missing appended in seed
+    // order); effective 3-day order = full_upper_core, push_a_3day,
+    // pull_a_3day.
+    vec![
+        "bogus".to_string(),
+        "pull_b".to_string(),
+        "push_a".to_string(),
+        "full_upper_core".to_string(),
+        "pull_b".to_string(),
+        "push_a_3day".to_string(),
+        "pull_a".to_string(),
+    ]
+}
+
+#[test]
+fn test_bridge_rotation_order_custom_4day_wrap() {
+    let state = AppState::open_in_memory().unwrap();
+    let mut settings = get_settings(&state).unwrap();
+    settings.rotation_order = custom_rotation_settings();
+    save_settings(&state, settings).unwrap();
+
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "pull_b",
+        "custom 4-day first"
+    );
+    complete_session(
+        &state,
+        "s-rot-pull-b",
+        "pull_b",
+        "2026-12-01T10:00:00Z",
+        "2026-12-01T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "push_a",
+        "custom 4-day after pull_b"
+    );
+    complete_session(
+        &state,
+        "s-rot-push-a",
+        "push_a",
+        "2026-12-02T10:00:00Z",
+        "2026-12-02T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "pull_a",
+        "custom 4-day after push_a"
+    );
+    complete_session(
+        &state,
+        "s-rot-pull-a",
+        "pull_a",
+        "2026-12-03T10:00:00Z",
+        "2026-12-03T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "push_b",
+        "missing template appended in seed order"
+    );
+    complete_session(
+        &state,
+        "s-rot-push-b",
+        "push_b",
+        "2026-12-04T10:00:00Z",
+        "2026-12-04T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "pull_b",
+        "custom 4-day wraps"
+    );
+}
+
+#[test]
+fn test_bridge_rotation_order_custom_3day_wrap() {
+    let state = AppState::open_in_memory().unwrap();
+    let mut settings = get_settings(&state).unwrap();
+    settings.split_mode = SplitMode::ThreeDay;
+    settings.rotation_order = custom_rotation_settings();
+    save_settings(&state, settings).unwrap();
+
+    // Completed 4-day sessions do not belong to the 3-day rotation, even
+    // when started chronologically later than 3-day work.
+    complete_session(
+        &state,
+        "s-rot-4d-push-a",
+        "push_a",
+        "2026-12-08T10:00:00Z",
+        "2026-12-08T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "full_upper_core",
+        "custom 3-day first"
+    );
+    complete_session(
+        &state,
+        "s-rot-3d-full",
+        "full_upper_core",
+        "2026-12-05T10:00:00Z",
+        "2026-12-05T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "push_a_3day",
+        "custom 3-day after full_upper_core"
+    );
+    complete_session(
+        &state,
+        "s-rot-3d-push-a",
+        "push_a_3day",
+        "2026-12-06T10:00:00Z",
+        "2026-12-06T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "pull_a_3day",
+        "custom 3-day after push_a_3day"
+    );
+    complete_session(
+        &state,
+        "s-rot-3d-pull-a",
+        "pull_a_3day",
+        "2026-12-07T10:00:00Z",
+        "2026-12-07T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "full_upper_core",
+        "custom 3-day wraps"
+    );
+}
+
+#[test]
+fn test_bridge_extra_and_abandoned_sessions_do_not_advance_next_up() {
+    let state = AppState::open_in_memory().unwrap();
+    let mut settings = get_settings(&state).unwrap();
+    settings.include_lower_body_day = true;
+    save_settings(&state, settings).unwrap();
+
+    // An abandoned session (no ended_at) does not advance the rotation.
+    create_session(
+        &state,
+        session("s-abandoned-pull-a", "pull_a", "2026-12-01T09:00:00Z", 1),
+    )
+    .unwrap();
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "push_a",
+        "abandoned fresh session does not advance"
+    );
+
+    // A completed extra session is ignored for next-up.
+    complete_session(
+        &state,
+        "s-extra-1",
+        "lower_body_kneesafe",
+        "2026-12-01T10:00:00Z",
+        "2026-12-01T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "push_a",
+        "completed extra does not advance"
+    );
+
+    // Completing Push A advances next-up to Pull A.
+    complete_session(
+        &state,
+        "s-push-a",
+        "push_a",
+        "2026-12-02T10:00:00Z",
+        "2026-12-02T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "pull_a"
+    );
+
+    // A later completed extra session still leaves next-up at Pull A.
+    complete_session(
+        &state,
+        "s-extra-2",
+        "lower_body_kneesafe",
+        "2026-12-03T10:00:00Z",
+        "2026-12-03T11:00:00Z",
+        &[],
+    );
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "pull_a",
+        "completed extra after push_a does not advance"
+    );
+
+    // A later abandoned in-rotation session also leaves next-up at Pull A.
+    create_session(
+        &state,
+        session("s-abandoned-push-b", "push_b", "2026-12-04T10:00:00Z", 1),
+    )
+    .unwrap();
+    assert_eq!(
+        todays_recommendation(&state, false, false, false)
+            .unwrap()
+            .template
+            .id,
+        "pull_a",
+        "abandoned session after completion does not advance"
+    );
 }
 
 #[test]

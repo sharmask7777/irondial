@@ -54,6 +54,8 @@ class FakeIronDialRepository implements IronDialRepository {
     restIsolationSec: 60,
     dialIncrementsLbs: Float64List.fromList(_increments),
     sleepTargetMinutes: 450,
+    rotationOrder: const [],
+    includeLowerBodyDay: false,
   );
 
   // -- Fake catalog -------------------------------------------------
@@ -214,6 +216,7 @@ class FakeIronDialRepository implements IronDialRepository {
     dayOrder: 1,
     title: 'Push A',
     planned: [],
+    isExtra: false,
   );
 
   static const pullBTemplate = rust.WorkoutTemplate(
@@ -222,6 +225,7 @@ class FakeIronDialRepository implements IronDialRepository {
     dayOrder: 4,
     title: 'Pull B',
     planned: [],
+    isExtra: false,
   );
 
   static const pullATemplate = rust.WorkoutTemplate(
@@ -230,6 +234,7 @@ class FakeIronDialRepository implements IronDialRepository {
     dayOrder: 2,
     title: 'Pull A',
     planned: [],
+    isExtra: false,
   );
 
   static const pushBTemplate = rust.WorkoutTemplate(
@@ -238,6 +243,7 @@ class FakeIronDialRepository implements IronDialRepository {
     dayOrder: 3,
     title: 'Push B',
     planned: [],
+    isExtra: false,
   );
 
   /// 4-day cycle used after a session is finished (mirrors the
@@ -354,6 +360,8 @@ class FakeIronDialRepository implements IronDialRepository {
       restIsolationSec: settings.restIsolationSec,
       dialIncrementsLbs: settings.dialIncrementsLbs,
       sleepTargetMinutes: settings.sleepTargetMinutes,
+      rotationOrder: settings.rotationOrder,
+      includeLowerBodyDay: settings.includeLowerBodyDay,
     );
   }
 
@@ -988,6 +996,8 @@ class FakeIronDialRepository implements IronDialRepository {
       restIsolationSec: settings.restIsolationSec,
       dialIncrementsLbs: settings.dialIncrementsLbs,
       sleepTargetMinutes: settings.sleepTargetMinutes,
+      rotationOrder: settings.rotationOrder,
+      includeLowerBodyDay: settings.includeLowerBodyDay,
     );
     return log;
   }

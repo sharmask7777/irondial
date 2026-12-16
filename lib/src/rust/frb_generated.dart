@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1360843720;
+  int get rustContentHash => -1763245753;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -188,6 +188,14 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiLogSet({
     required AppState state,
     required LoggedSet set_,
+  });
+
+  Future<TodayWorkout> crateApiRecommendationForTemplate({
+    required AppState state,
+    required String templateId,
+    required bool express,
+    required bool forceDeload,
+    required bool volumeTrim,
   });
 
   Future<Map<MuscleGroup, RecoveryZone>> crateApiRecoveryMap({
@@ -1171,6 +1179,56 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "log_set", argNames: ["state", "set_"]);
 
   @override
+  Future<TodayWorkout> crateApiRecommendationForTemplate({
+    required AppState state,
+    required String templateId,
+    required bool express,
+    required bool forceDeload,
+    required bool volumeTrim,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAppState(
+            state,
+            serializer,
+          );
+          sse_encode_String(templateId, serializer);
+          sse_encode_bool(express, serializer);
+          sse_encode_bool(forceDeload, serializer);
+          sse_encode_bool(volumeTrim, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_today_workout,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiRecommendationForTemplateConstMeta,
+        argValues: [state, templateId, express, forceDeload, volumeTrim],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRecommendationForTemplateConstMeta =>
+      const TaskConstMeta(
+        debugName: "recommendation_for_template",
+        argNames: [
+          "state",
+          "templateId",
+          "express",
+          "forceDeload",
+          "volumeTrim",
+        ],
+      );
+
+  @override
   Future<Map<MuscleGroup, RecoveryZone>> crateApiRecoveryMap({
     required AppState state,
   }) {
@@ -1185,7 +1243,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 28,
             port: port_,
           );
         },
@@ -1220,7 +1278,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1253,7 +1311,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1291,7 +1349,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1332,7 +1390,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1372,7 +1430,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1415,7 +1473,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1452,7 +1510,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1491,7 +1549,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1527,7 +1585,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 37,
             port: port_,
           );
         },
@@ -2166,8 +2224,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UserSettings dco_decode_user_settings(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return UserSettings(
       unit: dco_decode_weight_unit(arr[0]),
       bodyweightLbs: dco_decode_f_64(arr[1]),
@@ -2181,6 +2239,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       restIsolationSec: dco_decode_u_16(arr[9]),
       dialIncrementsLbs: dco_decode_list_prim_f_64_strict(arr[10]),
       sleepTargetMinutes: dco_decode_u_16(arr[11]),
+      rotationOrder: dco_decode_list_String(arr[12]),
+      includeLowerBodyDay: dco_decode_bool(arr[13]),
     );
   }
 
@@ -2220,14 +2280,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WorkoutTemplate dco_decode_workout_template(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return WorkoutTemplate(
       id: dco_decode_String(arr[0]),
       splitMode: dco_decode_split_mode(arr[1]),
       dayOrder: dco_decode_u_8(arr[2]),
       title: dco_decode_String(arr[3]),
       planned: dco_decode_list_planned_exercise(arr[4]),
+      isExtra: dco_decode_bool(arr[5]),
     );
   }
 
@@ -3049,6 +3110,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_restIsolationSec = sse_decode_u_16(deserializer);
     var var_dialIncrementsLbs = sse_decode_list_prim_f_64_strict(deserializer);
     var var_sleepTargetMinutes = sse_decode_u_16(deserializer);
+    var var_rotationOrder = sse_decode_list_String(deserializer);
+    var var_includeLowerBodyDay = sse_decode_bool(deserializer);
     return UserSettings(
       unit: var_unit,
       bodyweightLbs: var_bodyweightLbs,
@@ -3062,6 +3125,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       restIsolationSec: var_restIsolationSec,
       dialIncrementsLbs: var_dialIncrementsLbs,
       sleepTargetMinutes: var_sleepTargetMinutes,
+      rotationOrder: var_rotationOrder,
+      includeLowerBodyDay: var_includeLowerBodyDay,
     );
   }
 
@@ -3113,12 +3178,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_dayOrder = sse_decode_u_8(deserializer);
     var var_title = sse_decode_String(deserializer);
     var var_planned = sse_decode_list_planned_exercise(deserializer);
+    var var_isExtra = sse_decode_bool(deserializer);
     return WorkoutTemplate(
       id: var_id,
       splitMode: var_splitMode,
       dayOrder: var_dayOrder,
       title: var_title,
       planned: var_planned,
+      isExtra: var_isExtra,
     );
   }
 
@@ -3847,6 +3914,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_16(self.restIsolationSec, serializer);
     sse_encode_list_prim_f_64_strict(self.dialIncrementsLbs, serializer);
     sse_encode_u_16(self.sleepTargetMinutes, serializer);
+    sse_encode_list_String(self.rotationOrder, serializer);
+    sse_encode_bool(self.includeLowerBodyDay, serializer);
   }
 
   @protected
@@ -3890,6 +3959,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_8(self.dayOrder, serializer);
     sse_encode_String(self.title, serializer);
     sse_encode_list_planned_exercise(self.planned, serializer);
+    sse_encode_bool(self.isExtra, serializer);
   }
 }
 

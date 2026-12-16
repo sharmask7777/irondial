@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1360843720;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1763245753;
 
 // Section: executor
 
@@ -1305,6 +1305,65 @@ fn wire__crate__api__log_set_impl(
                     }
                     let api_state_guard = api_state_guard.unwrap();
                     let output_ok = crate::api::log_set(&*api_state_guard, api_set)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__recommendation_for_template_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "recommendation_for_template",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_state = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AppState>,
+            >>::sse_decode(&mut deserializer);
+            let api_template_id = <String>::sse_decode(&mut deserializer);
+            let api_express = <bool>::sse_decode(&mut deserializer);
+            let api_force_deload = <bool>::sse_decode(&mut deserializer);
+            let api_volume_trim = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_state_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_state, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_state_guard = Some(api_state.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_state_guard = api_state_guard.unwrap();
+                    let output_ok = crate::api::recommendation_for_template(
+                        &*api_state_guard,
+                        api_template_id,
+                        api_express,
+                        api_force_deload,
+                        api_volume_trim,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2949,18 +3008,19 @@ fn pde_ffi_dispatcher_primary_impl(
         24 => wire__crate__api__log_bodyweight_impl(port, ptr, rust_vec_len, data_len),
         25 => wire__crate__api__log_checkin_impl(port, ptr, rust_vec_len, data_len),
         26 => wire__crate__api__log_set_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__recovery_map_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__save_settings_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__should_suggest_deload_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__swap_candidates_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__todays_recommendation_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__tracker_streak_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__update_set_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__upsert_measurement_impl(port, ptr, rust_vec_len, data_len),
-        35 => {
+        27 => wire__crate__api__recommendation_for_template_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__recovery_map_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__save_settings_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__should_suggest_deload_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__swap_candidates_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__todays_recommendation_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__tracker_streak_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__update_set_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__upsert_measurement_impl(port, ptr, rust_vec_len, data_len),
+        36 => {
             wire__crate__api__warmup_sets_for_first_exercise_impl(port, ptr, rust_vec_len, data_len)
         }
-        36 => wire__crate__api__weekly_muscle_sets_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__weekly_muscle_sets_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

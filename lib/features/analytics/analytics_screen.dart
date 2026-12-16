@@ -19,7 +19,10 @@ import '../../widgets/muscle_body_svg.dart';
 /// FrontDelts/SideDelts/RearDelts = Shoulders → 12–16.
 /// Biceps/Triceps/Core → 8–12 (SPEC).
 /// Forearms/Traps/Calves → 8–12 is INFERRED (SPEC is silent on these
-/// groups; documented choice, Task 10 report).
+/// groups; documented choice, Task 10 report). Glutes/Hamstrings/Quads
+/// → 8–12 is also inferred; the knee-safe program intentionally does
+/// not load quads through range, so under-target quads is informational
+/// (shown as an on-screen note) rather than a failure.
 const volumeTargets = <rust.MuscleGroup, (int, int)>{
   rust.MuscleGroup.chestUpper: (12, 16),
   rust.MuscleGroup.chestMid: (12, 16),
@@ -35,6 +38,9 @@ const volumeTargets = <rust.MuscleGroup, (int, int)>{
   rust.MuscleGroup.forearms: (8, 12),
   rust.MuscleGroup.traps: (8, 12),
   rust.MuscleGroup.calves: (8, 12),
+  rust.MuscleGroup.glutes: (8, 12),
+  rust.MuscleGroup.hamstrings: (8, 12),
+  rust.MuscleGroup.quads: (8, 12),
 };
 
 (int, int) volumeTargetFor(rust.MuscleGroup group) =>
@@ -275,6 +281,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     Text(
                       'Weekly muscle volume',
                       style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Note: the knee-safe program intentionally does not '
+                      'load quads through range, so under-target quads is '
+                      'informational.',
+                      key: ValueKey('quads-knee-safe-note'),
+                      style: TextStyle(fontSize: 12),
                     ),
                     const SizedBox(height: 8),
                     for (final group in rust.MuscleGroup.values)

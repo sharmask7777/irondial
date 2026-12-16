@@ -73,6 +73,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   rust.SplitMode _split = rust.SplitMode.fourDay;
   bool _expressDefault = false;
   bool _includeCalves = false;
+  List<String> _rotationOrder = [];
+  bool _includeLowerBodyDay = false;
   int _deloadFrequency = 6;
   // Sleep target (minutes), edited via the stepper below
   // (360-600 in 30-minute steps, spec §Data Model).
@@ -119,6 +121,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _split = settings.splitMode;
         _expressDefault = settings.expressModeDefault;
         _includeCalves = settings.includeOptionalCalves;
+        _rotationOrder = settings.rotationOrder.toList();
+        _includeLowerBodyDay = settings.includeLowerBodyDay;
         _deloadFrequency = settings.deloadFrequencyWeeks.clamp(4, 8);
         _sleepTargetMinutes = settings.sleepTargetMinutes.clamp(360, 600);
         _restCompoundController.text = '${settings.restCompoundSec}';
@@ -216,6 +220,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       restIsolationSec: _parseRest(_restIsolationController, 60),
       dialIncrementsLbs: Float64List.fromList(dialValues),
       sleepTargetMinutes: _sleepTargetMinutes,
+      rotationOrder: _rotationOrder,
+      includeLowerBodyDay: _includeLowerBodyDay,
     );
     // Editing the bodyweight scalar logs today's entry as well
     // (spec §UI Settings): the core mirrors it into settings, and
