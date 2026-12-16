@@ -1,5 +1,11 @@
 import '../src/rust/api.dart' as rust;
 
+/// Shared disclaimer for the opt-in Lower Body (Knee-Safe) extra day,
+/// shown in the dashboard hero/picker and workout player.
+const lowerBodyDisclaimer =
+    'Avoids loaded knee flexion; does not train quads/hamstrings through '
+    'range; not a leg day or rehab substitute';
+
 /// Pure regimen helpers shared by the dashboard day picker, freshness
 /// warnings, and Settings → Regimen editor. Kept free of Flutter/state
 /// dependencies so every ordering/date rule is unit-testable and the

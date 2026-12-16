@@ -5,11 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/regimen.dart';
 import '../../src/rust/api.dart' as rust;
 
-/// Shared disclaimer for the opt-in Lower Body (Knee-Safe) extra day.
-const lowerBodyDisclaimer =
-    'Avoids loaded knee flexion; does not train quads/hamstrings through '
-    'range; not a leg day or rehab substitute';
-
 /// Freshness chip copy for the worst primary-muscle recovery zone.
 String freshnessChipLabel(rust.RecoveryZone zone) => switch (zone) {
   rust.RecoveryZone.ready => 'Fresh',
