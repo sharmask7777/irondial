@@ -1,7 +1,11 @@
 # IronDial Maestro flow 06: Change workout day picker -> pick the
 # Pull A rotation day -> hero reflects the one-session override ->
 # Start Workout -> player shows the chosen Pull A template and its
-# first exercise.
+# first exercise -> log/skip/finish the Pull A session -> Done ->
+# dashboard hero shows the advanced next-up (Push B / Day 4).
+# Completing the picker-chosen Pull A session advances the rotation
+# from Pull A to Push B, and starting cleared the ephemeral override,
+# so the settled dashboard reads "Next up: Push B" / "Day 4: Push B".
 #
 # Self-contained: `launchApp` with `clearState: true` wipes app data
 # (fresh seeded DB, same normalization as 01-05), so the default
@@ -46,3 +50,20 @@ appId: com.irondial.irondial
 - assertVisible: ".*LOG SET.*"
 - assertVisible: ".*Pull A.*"
 - assertVisible: ".*Chest-Supported DB Row.*"
+# Finish the chosen Pull A session using the 03 finish pattern; Done
+# returns to the refreshed dashboard whose next-up has advanced.
+- tapOn: ".*LOG SET.*"
+- assertVisible: ".*Next Up:.*"
+- tapOn: "Skip"
+- assertVisible: ".*LOG SET.*"
+- tapOn: "Finish/Discard"
+- tapOn: "Finish"
+- assertVisible: "Finish workout"
+- assertVisible: "Perceived fatigue (1-5)"
+- tapOn:
+    text: "^4$"
+- tapOn: "Save"
+- tapOn: "Done"
+- assertVisible: "Start Workout"
+- assertVisible: ".*Next up: Push B.*"
+- assertVisible: ".*Day 4: Push B.*"

@@ -135,7 +135,10 @@ on both platforms), driven by visible-text semantics:
   the "Day 2" Pull A (`Pull A + Core`) rotation tile → hero shows
   "Changed for today: Pull A + Core" / "Day 2: Pull A + Core" →
   Start Workout → player title shows Pull A and first exercise is
-  Chest-Supported DB Row (Neutral).
+  Chest-Supported DB Row (Neutral) → log set / Skip / Finish
+  (fatigue 4) → Done → refreshed dashboard hero shows the advanced
+  next-up ("Next up: Push B" / "Day 4: Push B"), proving the chosen
+  Pull A session advanced the rotation and the override was cleared.
 
 Selector notes (verified against the Android hierarchy, Maestro
 2.12.1): Flutter `ValueKey`s do **not** surface as Android
