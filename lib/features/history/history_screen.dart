@@ -269,6 +269,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ref.invalidate(settingsProvider);
       ref.invalidate(todaysRecommendationProvider);
       ref.invalidate(todaysRecommendationExpressProvider);
+      ref.invalidate(templatesProvider);
+      ref.invalidate(exercisesProvider);
       ref.invalidate(recoveryMapProvider);
       ref.invalidate(weeklyMuscleSetsProvider);
       // The whole DB was replaced: tracker surfaces must not serve

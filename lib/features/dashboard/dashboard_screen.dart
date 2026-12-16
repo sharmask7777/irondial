@@ -4,26 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/regimen.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/equipment_badges.dart';
 import '../../widgets/muscle_body_svg.dart';
 import '../tracker/checkin_sheet.dart';
-
-/// Calendar day label for a template id (SPEC §3.3).
-///
-/// `push_a` is Day 1 and `pull_a` Day 2, but `push_b` is **Day 4**
-/// and `pull_b` **Day 5** — the sequential `dayOrder` (3/4) must NOT
-/// be rendered as the day number for those templates. The 3-day
-/// split ids map to Days 1/2/3. Unknown ids fall back to the title.
-String? calendarDayLabel(String templateId) => switch (templateId) {
-  'push_a' || 'push_a_3day' => 'Day 1',
-  'pull_a' || 'pull_a_3day' => 'Day 2',
-  'full_upper_core' => 'Day 3',
-  'push_b' => 'Day 4',
-  'pull_b' => 'Day 5',
-  _ => null,
-};
 
 /// Approximate session duration in minutes: 10 min overhead
 /// (5 min warm-up + 5 min cooldown, SPEC §3.1) plus, per exercise,
@@ -237,6 +223,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         express,
         fetchForceDeload,
         volumeTrim,
+        null,
       )),
     );
     final sessions = ref.watch(sessionsProvider).valueOrNull ?? const [];
