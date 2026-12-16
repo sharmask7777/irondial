@@ -87,6 +87,11 @@ final Map<String, DiagramAsset> kDiagramAssets = {
   'cs_incline_curl_spider': _pair(_cc, 'cs_incline_curl_spider'),
   'seated_front_raise': _pair(_cc, 'seated_front_raise'),
   'dead_bug_bench': _pair(_orig, 'dead_bug_bench'),
+  'standing_hip_extension': _pair(_orig, 'standing_hip_extension'),
+  'side_lying_hip_abduction': _pair(_orig, 'side_lying_hip_abduction'),
+  'straight_leg_raise': _pair(_orig, 'straight_leg_raise'),
+  'quad_set': _pair(_orig, 'quad_set'),
+  'standing_calf_raise': _pair(_orig, 'standing_calf_raise'),
 };
 
 /// Diagram asset for [poseKey] (`ExerciseDefinition.svgPoseKey`),

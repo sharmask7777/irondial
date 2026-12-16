@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: side-lying straight-knee hip abduction start (side view,
+       stacked hips and shoulders, legs stacked straight, light single PowerBell resting on
+       the outer thigh of the top leg). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 330 H560" stroke-width="4"/>
+    <!-- head and torso -->
+    <circle cx="128" cy="282" r="22"/>
+    <path d="M160 298 L330 302"/>
+    <!-- bottom arm supporting the head and top arm resting in front -->
+    <path d="M175 306 L122 320 L72 322" stroke-width="9"/>
+    <path d="M175 292 L240 318 L300 324" stroke-width="9"/>
+    <!-- bottom leg straight -->
+    <path d="M330 306 L430 314 L520 322" stroke-width="9"/>
+    <path d="M520 322 L538 312" stroke-width="9"/>
+    <!-- top leg stacked straight above the bottom leg -->
+    <path d="M330 294 L430 290 L520 286" stroke-width="9"/>
+    <path d="M520 286 L538 276" stroke-width="9"/>
+    <!-- light single PowerBell resting on the outer thigh -->
+    <path d="M362 276 H406" stroke-width="7"/>
+    <circle cx="359" cy="276" r="8" stroke-width="7"/>
+    <circle cx="409" cy="276" r="8" stroke-width="7"/>
+  </g>
+</svg>
