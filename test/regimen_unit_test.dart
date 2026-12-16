@@ -881,6 +881,30 @@ void main() {
       expect(push.entries[1].recommendation.warmupSets, isEmpty);
     });
 
+    test('three-day split defaults next-up to push_a_3day and lists 3-day '
+        'templates', () async {
+      final fake = FakeIronDialRepository();
+      fake.updateSettings(splitMode: rust.SplitMode.threeDay);
+      final templates = await fake.listTemplates();
+      expect(
+        templates
+            .where(
+              (template) =>
+                  !template.isExtra &&
+                  template.splitMode == rust.SplitMode.threeDay,
+            )
+            .map((template) => template.id),
+        ['push_a_3day', 'pull_a_3day', 'full_upper_core'],
+      );
+      final nextUp = await fake.todaysRecommendation(express: false);
+      expect(nextUp.template.id, 'push_a_3day');
+      final chosen = await fake.recommendationForTemplate(
+        templateId: 'full_upper_core',
+        express: false,
+      );
+      expect(chosen.template.id, 'full_upper_core');
+    });
+
     test('props planned data onto fake rotation templates for freshness', () {
       expect(
         FakeIronDialRepository.pushATemplate.planned.first.exerciseId,

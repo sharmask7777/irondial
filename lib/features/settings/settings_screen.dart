@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/regimen.dart';
 import '../../core/tracker_dates.dart';
 import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
@@ -220,7 +221,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       restIsolationSec: _parseRest(_restIsolationController, 60),
       dialIncrementsLbs: Float64List.fromList(dialValues),
       sleepTargetMinutes: _sleepTargetMinutes,
-      rotationOrder: _rotationOrder,
+      // Defensive copy so callers can never alias the editor's mutable
+      // local list.
+      rotationOrder: List<String>.of(_rotationOrder),
       includeLowerBodyDay: _includeLowerBodyDay,
     );
     // Editing the bodyweight scalar logs today's entry as well
@@ -337,6 +340,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  void _moveRotationTemplate(
+    List<rust.WorkoutTemplate> allTemplates,
+    String templateId,
+    int delta,
+  ) {
+    final next = reorderRotationOrder(
+      allTemplates: allTemplates,
+      splitMode: _split,
+      storedOrder: _rotationOrder,
+      templateId: templateId,
+      delta: delta,
+    );
+    setState(() => _rotationOrder = next);
+  }
+
+  void _resetRotationOrder(List<rust.WorkoutTemplate> allTemplates) {
+    final next = resetRotationOrderForSplit(
+      allTemplates: allTemplates,
+      splitMode: _split,
+      storedOrder: _rotationOrder,
+    );
+    setState(() => _rotationOrder = next);
+  }
+
   void _startDeloadWeek() {
     // One-shot override: while queued, recommendation fetches pass
     // forceDeload to the bridge (real deload progression), and the
@@ -349,6 +376,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final deloadQueued = ref.watch(manualDeloadProvider);
+    final templatesAsync = ref.watch(templatesProvider);
+    final allTemplates =
+        templatesAsync.valueOrNull ?? const <rust.WorkoutTemplate>[];
+    final rotationTemplates = orderedRotationTemplates(
+      templates: allTemplates,
+      splitMode: _split,
+      rotationOrder: _rotationOrder,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: _loading
@@ -463,9 +498,111 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 SwitchListTile(
                   key: const ValueKey('include-calves-toggle'),
-                  title: const Text('Include optional Seated Calf Raise'),
+                  title: const Text(
+                    'Include optional Seated Calf Raise (knee-flexed, opt-in)',
+                  ),
                   value: _includeCalves,
                   onChanged: (value) => setState(() => _includeCalves = value),
+                ),
+                const SizedBox(height: 16),
+                _sectionTitle(context, 'Regimen'),
+                const Text(
+                  'Rotation order',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const Text(
+                  'Rotation advances when you complete a session.',
+                  style: TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Column(
+                  children: [
+                    for (var i = 0; i < rotationTemplates.length; i++)
+                      Padding(
+                        key: ValueKey(
+                          'rotation-row-${rotationTemplates[i].id}',
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            if (calendarDayLabel(rotationTemplates[i].id)
+                                case final String dayLabel)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Text(
+                                  dayLabel,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            Expanded(child: Text(rotationTemplates[i].title)),
+                            IconButton(
+                              key: ValueKey(
+                                'rotation-up-${rotationTemplates[i].id}',
+                              ),
+                              icon: const Icon(Icons.arrow_upward),
+                              tooltip: 'Move ${rotationTemplates[i].title} up',
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              onPressed: i == 0
+                                  ? null
+                                  : () => _moveRotationTemplate(
+                                      allTemplates,
+                                      rotationTemplates[i].id,
+                                      -1,
+                                    ),
+                            ),
+                            IconButton(
+                              key: ValueKey(
+                                'rotation-down-${rotationTemplates[i].id}',
+                              ),
+                              icon: const Icon(Icons.arrow_downward),
+                              tooltip:
+                                  'Move ${rotationTemplates[i].title} down',
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              onPressed: i == rotationTemplates.length - 1
+                                  ? null
+                                  : () => _moveRotationTemplate(
+                                      allTemplates,
+                                      rotationTemplates[i].id,
+                                      1,
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton(
+                    key: const ValueKey('reset-rotation'),
+                    onPressed: allTemplates.isEmpty
+                        ? null
+                        : () => _resetRotationOrder(allTemplates),
+                    child: const Text('Reset order'),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _sectionTitle(context, 'Lower Body'),
+                SwitchListTile(
+                  key: const ValueKey('lower-body-toggle'),
+                  title: const Text('Lower Body (Knee-Safe)'),
+                  subtitle: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(lowerBodyDisclaimer),
+                      SizedBox(height: 4),
+                      Text('Opt-in extra day that does not advance rotation.'),
+                    ],
+                  ),
+                  value: _includeLowerBodyDay,
+                  onChanged: (value) =>
+                      setState(() => _includeLowerBodyDay = value),
                 ),
                 const SizedBox(height: 8),
                 _sectionTitle(context, 'Deload'),

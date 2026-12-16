@@ -414,6 +414,42 @@ class FakeIronDialRepository implements IronDialRepository {
     ),
   ];
 
+  /// Subset of the canonical 3-day Full Upper + Core compounds that exist
+  /// in the fake catalog (Rust seed order: incline press, wide row,
+  /// triceps dips, underhand row, Arnold press, L-sit hold).
+  static const _fullUpperCorePlanned = <rust.PlannedExercise>[
+    rust.PlannedExercise(
+      exerciseId: 'incline_db_press',
+      targetSets: 4,
+      expressSets: 3,
+      repMin: 8,
+      repMax: 12,
+      targetRir: 1,
+      restSeconds: 120,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'cs_db_row_wide',
+      targetSets: 4,
+      expressSets: 3,
+      repMin: 10,
+      repMax: 12,
+      targetRir: 1,
+      restSeconds: 90,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'dip_bar_lsit_hold',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 20,
+      repMax: 40,
+      targetRir: 1,
+      restSeconds: 60,
+      isOptional: false,
+    ),
+  ];
+
   static const _lowerBodyPlanned = <rust.PlannedExercise>[
     rust.PlannedExercise(
       exerciseId: 'standing_hip_extension',
@@ -503,6 +539,35 @@ class FakeIronDialRepository implements IronDialRepository {
     isExtra: false,
   );
 
+  /// Canonical 3-day split templates (matching Rust seed ids/titles/
+  /// dayOrder; planned data reuses the fake 4-day lists where available).
+  static const pushA3DayTemplate = rust.WorkoutTemplate(
+    id: 'push_a_3day',
+    splitMode: rust.SplitMode.threeDay,
+    dayOrder: 1,
+    title: 'Push A',
+    planned: _pushAPlanned,
+    isExtra: false,
+  );
+
+  static const pullA3DayTemplate = rust.WorkoutTemplate(
+    id: 'pull_a_3day',
+    splitMode: rust.SplitMode.threeDay,
+    dayOrder: 2,
+    title: 'Pull A + Core',
+    planned: _pullAPlanned,
+    isExtra: false,
+  );
+
+  static const fullUpperCoreTemplate = rust.WorkoutTemplate(
+    id: 'full_upper_core',
+    splitMode: rust.SplitMode.threeDay,
+    dayOrder: 3,
+    title: 'Full Upper + Core',
+    planned: _fullUpperCorePlanned,
+    isExtra: false,
+  );
+
   /// Opt-in extra Lower Body (Knee-Safe) session; never part of the
   /// automatic rotation and hidden from the picker unless enabled.
   static const lowerBodyTemplate = rust.WorkoutTemplate(
@@ -519,6 +584,9 @@ class FakeIronDialRepository implements IronDialRepository {
     pullATemplate,
     pushBTemplate,
     pullBTemplate,
+    pushA3DayTemplate,
+    pullA3DayTemplate,
+    fullUpperCoreTemplate,
     lowerBodyTemplate,
   ];
 
@@ -802,6 +870,45 @@ class FakeIronDialRepository implements IronDialRepository {
     ];
   }
 
+  List<rust.TodayExerciseEntry> _fullUpperCoreEntries() {
+    return [
+      _entry(
+        1,
+        inclineDbPress,
+        targetSets: 4,
+        expressSets: 3,
+        repMin: 8,
+        repMax: 12,
+        restSeconds: 120,
+        suggestedWeight: 20,
+        suggestedReps: 8,
+        warmups: const [(10.0, 10), (12.5, 5)],
+      ),
+      _entry(
+        2,
+        csDbRowWide,
+        targetSets: 4,
+        expressSets: 3,
+        repMin: 10,
+        repMax: 12,
+        restSeconds: 90,
+        suggestedWeight: 22.5,
+        suggestedReps: 10,
+      ),
+      _entry(
+        3,
+        dipBarLsitHold,
+        targetSets: 3,
+        expressSets: 2,
+        repMin: 20,
+        repMax: 40,
+        restSeconds: 60,
+        suggestedWeight: 0,
+        suggestedReps: 20,
+      ),
+    ];
+  }
+
   List<rust.TodayExerciseEntry> _lowerBodyEntries() {
     return [
       _entry(
@@ -1012,6 +1119,12 @@ class FakeIronDialRepository implements IronDialRepository {
         return _applyExpress(_pullAEntries(), express);
       case 'push_b':
         return _applyExpress(_pushAEntries(), express);
+      case 'push_a_3day':
+        return _applyExpress(_pushAEntries(), express);
+      case 'pull_a_3day':
+        return _applyExpress(_pullAEntries(), express);
+      case 'full_upper_core':
+        return _applyExpress(_fullUpperCoreEntries(), express);
       case 'lower_body_kneesafe':
         return _applyExpress(_lowerBodyEntries(), express);
       default:
@@ -1085,6 +1198,13 @@ class FakeIronDialRepository implements IronDialRepository {
       );
     }
     var templateId = todayTemplateId;
+    // Without history, honor the [todayTemplateId] test hook only when it
+    // belongs to the active split's rotation; otherwise use next-up
+    // (e.g. 3-day split defaults to `push_a_3day`, not 4-day `push_a`).
+    if (rotation.isNotEmpty &&
+        rotation.every((template) => template.id != templateId)) {
+      templateId = rotation.first.id;
+    }
     final finished = sessions.where((s) => s.endedAt != null).toList()
       ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
     if (finished.isNotEmpty && rotation.isNotEmpty) {
