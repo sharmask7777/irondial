@@ -10,6 +10,7 @@ import '../../src/rust/api.dart' as rust;
 import '../../widgets/equipment_badges.dart';
 import '../../widgets/muscle_body_svg.dart';
 import '../tracker/checkin_sheet.dart';
+import 'workout_picker_sheet.dart';
 
 /// Approximate session duration in minutes: 10 min overhead
 /// (5 min warm-up + 5 min cooldown, SPEC §3.1) plus, per exercise,
@@ -78,6 +79,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// a manual toggle is never touched by apply clearing.
   bool _expressFromApply = false;
 
+  /// One-session template picked from the Change workout sheet; null
+  /// follows the next-up template from `todaysRecommendation`. Never
+  /// persisted: Reset, choosing next-up, starting, or a stale/invalid
+  /// selection clears it.
+  String? _selectedTemplateId;
+
   Future<void> _startWorkout(
     rust.TodayWorkout today,
     bool express,
@@ -122,6 +129,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     ref.read(manualDeloadProvider.notifier).state = false;
     ref.read(readinessApplyProvider.notifier).state = null;
     if (!mounted) return;
+    if (_selectedTemplateId != null) {
+      setState(() => _selectedTemplateId = null);
+    }
     await context.push(
       '/workout/$sessionId'
       '?templateId=${Uri.encodeComponent(today.template.id)}'
@@ -147,6 +157,36 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   void _openCheckinSheet() => showCheckinSheet(context);
+
+  void _resetSelection() {
+    setState(() => _selectedTemplateId = null);
+  }
+
+  Future<void> _openWorkoutPicker({
+    required List<rust.WorkoutTemplate> rotationTemplates,
+    required List<rust.WorkoutTemplate> extraTemplates,
+    required List<rust.ExerciseDefinition> exercises,
+    required List<rust.WorkoutSession> sessions,
+    required Map<rust.MuscleGroup, rust.RecoveryZone> zones,
+    required String nextUpId,
+    required String? selectedTemplateId,
+  }) async {
+    final picked = await showWorkoutPickerSheet(
+      context,
+      rotationTemplates: rotationTemplates,
+      extraTemplates: extraTemplates,
+      exercises: exercises,
+      sessions: sessions,
+      zones: zones,
+      nextUpId: nextUpId,
+      selectedTemplateId: selectedTemplateId,
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      // Picking the next-up day is the default: clear the override.
+      _selectedTemplateId = picked == nextUpId ? null : picked;
+    });
+  }
 
   void _showMuscleSheet(
     rust.MuscleGroup group,
@@ -218,7 +258,54 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final fetchForceDeload =
         forceDeload || readinessApply == ReadinessApply.deload;
     final volumeTrim = readinessApply == ReadinessApply.trim;
+    final templatesAsync = ref.watch(templatesProvider);
+    final templates =
+        templatesAsync.valueOrNull ?? const <rust.WorkoutTemplate>[];
+    final exercises =
+        ref.watch(exercisesProvider).valueOrNull ??
+        const <rust.ExerciseDefinition>[];
+    final rotationTemplates = settings == null
+        ? const <rust.WorkoutTemplate>[]
+        : orderedRotationTemplates(
+            templates: templates,
+            splitMode: settings.splitMode,
+            rotationOrder: settings.rotationOrder,
+          );
+    final extraTemplates = visibleExtraTemplates(
+      templates: templates,
+      includeLowerBodyDay: settings?.includeLowerBodyDay ?? false,
+    );
+    // Stale selections (e.g. the split or lower-body toggle changed
+    // while the dashboard was offstage) fall back to next-up instead
+    // of surfacing a stale template error.
+    var selectedTemplateId = _selectedTemplateId;
+    if (selectedTemplateId != null &&
+        templatesAsync.hasValue &&
+        settings != null) {
+      final valid =
+          rotationTemplates.any(
+            (template) => template.id == selectedTemplateId,
+          ) ||
+          extraTemplates.any((template) => template.id == selectedTemplateId);
+      if (!valid) {
+        final stale = selectedTemplateId;
+        selectedTemplateId = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _selectedTemplateId == stale) {
+            setState(() => _selectedTemplateId = null);
+          }
+        });
+      }
+    }
     final todayAsync = ref.watch(
+      todaysRecommendationExpressProvider((
+        express,
+        fetchForceDeload,
+        volumeTrim,
+        selectedTemplateId,
+      )),
+    );
+    final nextUpAsync = ref.watch(
       todaysRecommendationExpressProvider((
         express,
         fetchForceDeload,
@@ -257,6 +344,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             final heroTitle = dayLabel == null
                 ? today.template.title
                 : '$dayLabel: ${today.template.title}';
+            final nextUpTemplate =
+                nextUpAsync.valueOrNull?.template ?? today.template;
+            final isOverridden = selectedTemplateId != null;
+            final freshnessWarning = templateFreshnessWarning(
+              template: today.template,
+              exercises: exercises,
+              zones: zones,
+            );
             final benchAngles = today.entries
                 .map((e) => e.exercise.benchAngle)
                 .toSet();
@@ -296,11 +391,76 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          '~${estimateDurationMinutes(today.entries)} min '
-                          '· ${today.entries.length} exercises',
+                        Wrap(
+                          spacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '~${estimateDurationMinutes(today.entries)} min '
+                              '· ${today.entries.length} exercises',
+                            ),
+                            if (isOverridden) ...[
+                              Text(
+                                'Changed for today: '
+                                '${today.template.title} · ',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              TextButton(
+                                key: const ValueKey('regimen-reset'),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                onPressed: _resetSelection,
+                                child: const Text('Reset'),
+                              ),
+                            ] else
+                              Text(
+                                'Next up: ${nextUpTemplate.title}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
+                        if (freshnessWarning != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            key: const ValueKey('freshness-warning'),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.info_outline,
+                                size: 16,
+                                color: Color(0xFFF59E0B),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${muscleGroupLabel(freshnessWarning.muscle)} '
+                                  'trained '
+                                  '${freshnessWarning.zone == rust.RecoveryZone.fatigued ? "<24h" : "<48h"} '
+                                  'ago — ${today.template.title} may '
+                                  'recover better. You can still start.',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: const Color(0xFFF59E0B),
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (today.template.isExtra) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            lowerBodyDisclaimer,
+                            key: const ValueKey('lower-body-disclaimer'),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                        const SizedBox(height: 4),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -334,6 +494,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ],
                         SwitchListTile(
                           key: const ValueKey('express-toggle'),
+                          dense: true,
                           title: const Text(
                             'Express 25-Min',
                             key: ValueKey('express-label'),
@@ -345,10 +506,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             _expressFromApply = false;
                           }),
                         ),
-                        FilledButton(
-                          key: const ValueKey('start-workout'),
-                          onPressed: () => _startWorkout(today, express, now),
-                          child: const Text('Start Workout'),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton(
+                                key: const ValueKey('start-workout'),
+                                onPressed: () =>
+                                    _startWorkout(today, express, now),
+                                child: const Text('Start Workout'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              key: const ValueKey('change-workout'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                              ),
+                              onPressed: () => _openWorkoutPicker(
+                                rotationTemplates: rotationTemplates,
+                                extraTemplates: extraTemplates,
+                                exercises: exercises,
+                                sessions: sessions,
+                                zones: zones,
+                                nextUpId: nextUpTemplate.id,
+                                selectedTemplateId: selectedTemplateId,
+                              ),
+                              child: const Text('Change workout'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
