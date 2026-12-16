@@ -38,7 +38,7 @@ use std::collections::HashMap;
 
 /// Every `MuscleGroup` variant, in declaration order. Recovery and
 /// weekly-volume results always contain an entry for each of these.
-pub const ALL_MUSCLE_GROUPS: [MuscleGroup; 14] = [
+pub const ALL_MUSCLE_GROUPS: [MuscleGroup; 17] = [
     MuscleGroup::ChestUpper,
     MuscleGroup::ChestMid,
     MuscleGroup::ChestLower,
@@ -53,6 +53,9 @@ pub const ALL_MUSCLE_GROUPS: [MuscleGroup; 14] = [
     MuscleGroup::Forearms,
     MuscleGroup::Core,
     MuscleGroup::Calves,
+    MuscleGroup::Glutes,
+    MuscleGroup::Hamstrings,
+    MuscleGroup::Quads,
 ];
 
 /// Primary sets weigh 1.0, secondary sets 0.5 (SPEC §5.3.3). A muscle

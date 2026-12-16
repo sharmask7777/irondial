@@ -4,6 +4,7 @@ import 'package:irondial/features/analytics/analytics_screen.dart';
 import 'package:irondial/features/history/history_screen.dart';
 import 'package:irondial/features/settings/settings_screen.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
+import 'package:irondial/widgets/muscle_body_svg.dart';
 import 'package:irondial/widgets/powerbell_dial.dart';
 
 rust.LoggedSet _set({
@@ -176,7 +177,23 @@ void main() {
       expect(volumeTargetFor(rust.MuscleGroup.forearms), (8, 12));
       expect(volumeTargetFor(rust.MuscleGroup.traps), (8, 12));
       expect(volumeTargetFor(rust.MuscleGroup.calves), (8, 12));
-      expect(volumeTargets.length, 14);
+      // Inferred (regimen extension): glutes/hamstrings/quads.
+      expect(volumeTargetFor(rust.MuscleGroup.glutes), (8, 12));
+      expect(volumeTargetFor(rust.MuscleGroup.hamstrings), (8, 12));
+      expect(volumeTargetFor(rust.MuscleGroup.quads), (8, 12));
+      expect(volumeTargets.length, 17);
+    });
+
+    test('new lower-body muscle labels map for all 17 groups', () {
+      expect(muscleGroupLabel(rust.MuscleGroup.glutes), 'Glutes');
+      expect(muscleGroupLabel(rust.MuscleGroup.hamstrings), 'Hamstrings');
+      expect(muscleGroupLabel(rust.MuscleGroup.quads), 'Quads');
+      expect(
+        rust.MuscleGroup.values
+            .map(muscleGroupLabel)
+            .every((l) => l.isNotEmpty),
+        isTrue,
+      );
     });
   });
 

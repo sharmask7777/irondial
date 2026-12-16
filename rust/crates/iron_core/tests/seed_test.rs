@@ -29,27 +29,28 @@ fn test_seed_catalog_deterministic() {
     let first_exercises = all_exercises();
     let second_exercises = all_exercises();
     // SPEC §3.3 tables list 23 programmed rows: 22 non-optional exercises plus
-    // the optional seated_db_calf_raise. With the 5 swap-pool exercises the
-    // catalog therefore holds 28 unique definitions (see task report).
-    assert_eq!(first_exercises.len(), 28);
-    assert_eq!(second_exercises.len(), 28);
+    // the optional seated_db_calf_raise. With the 5 swap-pool exercises and
+    // the 5 knee-safe lower-body exercises the catalog therefore holds 33
+    // unique definitions.
+    assert_eq!(first_exercises.len(), 33);
+    assert_eq!(second_exercises.len(), 33);
     let first_ids: Vec<&str> = first_exercises.iter().map(|e| e.id.as_str()).collect();
     let second_ids: Vec<&str> = second_exercises.iter().map(|e| e.id.as_str()).collect();
     assert_eq!(first_ids, second_ids);
     let unique: HashSet<&str> = first_ids.iter().copied().collect();
-    assert_eq!(unique.len(), 28, "exercise ids must be unique");
+    assert_eq!(unique.len(), 33, "exercise ids must be unique");
 
     let first_templates = templates();
     let second_templates = templates();
-    assert_eq!(first_templates.len(), 7);
-    assert_eq!(second_templates.len(), 7);
+    assert_eq!(first_templates.len(), 8);
+    assert_eq!(second_templates.len(), 8);
     assert_eq!(
         serde_json::to_string(&first_templates).unwrap(),
         serde_json::to_string(&second_templates).unwrap()
     );
     let template_ids: Vec<&str> = first_templates.iter().map(|t| t.id.as_str()).collect();
     let unique_templates: HashSet<&str> = template_ids.iter().copied().collect();
-    assert_eq!(unique_templates.len(), 7, "template ids must be unique");
+    assert_eq!(unique_templates.len(), 8, "template ids must be unique");
 }
 
 #[test]
@@ -134,6 +135,12 @@ fn test_all_spec_exercise_ids_exist() {
         "cs_incline_curl_spider",
         "seated_front_raise",
         "dead_bug_bench",
+        // lower body (knee-safe) extra template
+        "standing_hip_extension",
+        "side_lying_hip_abduction",
+        "straight_leg_raise",
+        "quad_set",
+        "standing_calf_raise",
     ];
     let actual_ids: HashSet<&str> = exercises.iter().map(|e| e.id.as_str()).collect();
     let expected_set: HashSet<&str> = expected_ids.iter().copied().collect();
@@ -172,15 +179,104 @@ fn test_swap_groups_match_spec() {
         ("cs_incline_curl_spider", "bi_iso"),
         ("seated_front_raise", "vert_push"),
         ("dead_bug_bench", "core_dyn"),
+        ("standing_hip_extension", "hip_extension"),
+        ("side_lying_hip_abduction", "hip_abduction"),
+        ("straight_leg_raise", "quad_activation"),
+        ("quad_set", "quad_activation"),
+        ("standing_calf_raise", "standing_calf_iso"),
     ]
     .into_iter()
     .collect();
-    assert_eq!(expected.len(), 28);
+    assert_eq!(expected.len(), 33);
     for (id, group) in expected {
         assert_eq!(
             by_id(&exercises, id).swap_group_id,
             group,
             "swap group for {id}"
+        );
+    }
+}
+
+#[test]
+fn test_swap_groups_fresh_for_knee_safe_lower_body() {
+    let exercises = all_exercises();
+    // The seated (knee-flexed) calf raise stays in its old group and the
+    // standing straight-knee calf raise never shares it.
+    assert_eq!(
+        by_id(&exercises, "seated_db_calf_raise").swap_group_id,
+        "calf_iso"
+    );
+    assert_ne!(
+        by_id(&exercises, "standing_calf_raise").swap_group_id,
+        "calf_iso"
+    );
+    assert_eq!(
+        by_id(&exercises, "standing_hip_extension").swap_group_id,
+        "hip_extension"
+    );
+    assert_eq!(
+        by_id(&exercises, "side_lying_hip_abduction").swap_group_id,
+        "hip_abduction"
+    );
+    // SLR and quad set intentionally swap with each other.
+    assert_eq!(
+        by_id(&exercises, "straight_leg_raise").swap_group_id,
+        "quad_activation"
+    );
+    assert_eq!(
+        by_id(&exercises, "quad_set").swap_group_id,
+        "quad_activation"
+    );
+}
+
+#[test]
+fn test_knee_safe_lower_body_exercises_match_spec() {
+    use BenchAngle::{Flat0, None};
+    use LoadType::*;
+    use MuscleGroup::*;
+    const STOP_PAIN_CUE: &str =
+        "Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.";
+    // (id, name, uses_powerbells, bench, dip, load, primary, secondary, tempo, primary_cue, swap_group)
+    #[allow(clippy::type_complexity)]
+    let expected: Vec<(
+        &str,
+        &str,
+        bool,
+        BenchAngle,
+        DipBarHeight,
+        LoadType,
+        Vec<MuscleGroup>,
+        Vec<MuscleGroup>,
+        &str,
+        &str,
+        &str,
+    )> = vec![
+        ("standing_hip_extension", "Standing Straight-Leg Hip Extension", true, BenchAngle::None, DipBarHeight::None, SingleDumbbell, vec![Glutes], vec![Hamstrings], "2-1-1-0", "Knee stays straight, move at the hip not the low back, squeeze glute without arching.", "hip_extension"),
+        ("side_lying_hip_abduction", "Side-Lying Straight-Knee Hip Abduction", true, None, DipBarHeight::None, SingleDumbbell, vec![Glutes], vec![], "2-1-1-0", "Working knee straight, pelvis stacked, no trunk lean/rolling back.", "hip_abduction"),
+        ("straight_leg_raise", "Straight-Leg Raise", false, Flat0, DipBarHeight::None, Bodyweight, vec![Quads], vec![Core], "2-1-1-0", "Knee locked straight, lift from hip, slow lower, keep lower back neutral.", "quad_activation"),
+        ("quad_set", "Quad Set (Isometric)", false, None, DipBarHeight::None, IsometricSeconds, vec![Quads], vec![], "Isometric", "Press knee down toward surface, hold 5–10s at submaximal effort, knee fully straight, no breath-hold.", "quad_activation"),
+        ("standing_calf_raise", "Standing Straight-Knee Calf Raise", true, None, DipBarHeight::None, DumbbellPerHand, vec![Calves], vec![], "2-1-1-0", "Knees straight (micro-bend only), rise onto balls of feet, brief top squeeze, no bouncing.", "standing_calf_iso"),
+    ];
+    assert_eq!(expected.len(), 5);
+    let exercises = all_exercises();
+    for (id, name, uses, bench, dip, load, primary, secondary, tempo, cue, swap) in expected {
+        let e = by_id(&exercises, id);
+        assert_eq!(e.name, name, "name for {id}");
+        assert_eq!(e.uses_powerbells, uses, "uses_powerbells for {id}");
+        assert_eq!(e.bench_angle, bench, "bench_angle for {id}");
+        assert_eq!(e.dip_bar_height, dip, "dip_bar_height for {id}");
+        assert_eq!(e.load_type, load, "load_type for {id}");
+        assert_eq!(e.knee_load, KneeLoad::None, "knee_load for {id}");
+        assert!(!e.is_compound, "is_compound for {id}");
+        assert_eq!(e.primary_muscles, primary, "primary_muscles for {id}");
+        assert_eq!(e.secondary_muscles, secondary, "secondary_muscles for {id}");
+        assert_eq!(e.tempo, tempo, "tempo for {id}");
+        assert_eq!(e.swap_group_id, swap, "swap_group_id for {id}");
+        assert_eq!(e.svg_pose_key, id, "svg_pose_key for {id}");
+        assert_eq!(
+            e.form_cues,
+            vec![cue.to_string(), STOP_PAIN_CUE.to_string()],
+            "form_cues for {id}"
         );
     }
 }
@@ -385,6 +481,62 @@ fn test_seated_calf_raise_is_optional() {
 }
 
 #[test]
+fn test_lower_body_kneesafe_template_matches_spec() {
+    type PlannedRow<'a> = (&'a str, u8, u8, u16, u16, u8, u16, bool);
+    let all = templates();
+    let template = template_by_id(&all, "lower_body_kneesafe");
+    assert_eq!(template.title, "Lower Body (Knee-Safe)");
+    assert!(template.is_extra);
+    assert_eq!(template.split_mode, SplitMode::FourDay);
+    assert_eq!(template.day_order, 1);
+
+    // (exercise_id, target_sets, express_sets, rep_min, rep_max, target_rir, rest_seconds, is_optional)
+    let expected: Vec<PlannedRow> = vec![
+        ("standing_hip_extension", 3, 2, 10, 15, 2, 75, false),
+        ("side_lying_hip_abduction", 3, 2, 12, 15, 2, 60, false),
+        ("straight_leg_raise", 2, 2, 8, 12, 2, 45, false),
+        ("quad_set", 2, 2, 5, 10, 2, 45, false),
+        ("standing_calf_raise", 3, 2, 10, 15, 2, 60, false),
+    ];
+    let actual: Vec<PlannedRow> = template
+        .planned
+        .iter()
+        .map(|p| {
+            (
+                p.exercise_id.as_str(),
+                p.target_sets,
+                p.express_sets,
+                p.rep_min,
+                p.rep_max,
+                p.target_rir,
+                p.rest_seconds,
+                p.is_optional,
+            )
+        })
+        .collect();
+    assert_eq!(actual, expected);
+
+    // The optional seated (knee-flexed) calf raise stays out of this template.
+    assert!(
+        !template
+            .planned
+            .iter()
+            .any(|p| p.exercise_id == "seated_db_calf_raise"),
+        "seated_db_calf_raise must not be in lower_body_kneesafe"
+    );
+
+    // All seven existing templates remain non-extra; only Lower Body is extra.
+    for t in &all {
+        assert_eq!(
+            t.is_extra,
+            t.id == "lower_body_kneesafe",
+            "is_extra for {}",
+            t.id
+        );
+    }
+}
+
+#[test]
 fn test_template_day_orders_and_split_modes() {
     let all = templates();
     let ids: Vec<&str> = all.iter().map(|t| t.id.as_str()).collect();
@@ -397,13 +549,14 @@ fn test_template_day_orders_and_split_modes() {
             "pull_b",
             "push_a_3day",
             "pull_a_3day",
-            "full_upper_core"
+            "full_upper_core",
+            "lower_body_kneesafe"
         ]
     );
 
     let four_day: Vec<(&str, u8, &str)> = all
         .iter()
-        .filter(|t| t.split_mode == SplitMode::FourDay)
+        .filter(|t| t.split_mode == SplitMode::FourDay && !t.is_extra)
         .map(|t| (t.id.as_str(), t.day_order, t.title.as_str()))
         .collect();
     assert_eq!(
@@ -418,7 +571,7 @@ fn test_template_day_orders_and_split_modes() {
 
     let three_day: Vec<(&str, u8, &str)> = all
         .iter()
-        .filter(|t| t.split_mode == SplitMode::ThreeDay)
+        .filter(|t| t.split_mode == SplitMode::ThreeDay && !t.is_extra)
         .map(|t| (t.id.as_str(), t.day_order, t.title.as_str()))
         .collect();
     assert_eq!(
@@ -559,5 +712,6 @@ fn test_workout_template_serde_roundtrip() {
         assert_eq!(decoded.day_order, template.day_order);
         assert_eq!(decoded.title, template.title);
         assert_eq!(decoded.planned.len(), template.planned.len());
+        assert_eq!(decoded.is_extra, template.is_extra);
     }
 }

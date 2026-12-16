@@ -65,6 +65,9 @@ pub enum MuscleGroup {
     Forearms,
     Core,
     Calves,
+    Glutes,
+    Hamstrings,
+    Quads,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,9 +83,9 @@ pub enum RecoveryZone {
 // that lacks newer fields must still load. Container-level `default` fills
 // any missing field from `UserSettings::default()` instead of failing.
 #[serde(default)]
-// Four independent user toggles, persisted by name in the JSON settings
-// blob (and mirrored to Dart by FRB); grouping them into enums/bitflags
-// would break stored-blob compatibility for no behavior gain.
+// User toggles and persisted regimen preferences, stored by name in the
+// settings JSON blob (and mirrored to Dart by FRB); grouping booleans into
+// enums/bitflags would break stored-blob compatibility for no behavior gain.
 #[allow(clippy::struct_excessive_bools)]
 pub struct UserSettings {
     pub unit: WeightUnit,
@@ -97,6 +100,12 @@ pub struct UserSettings {
     pub rest_isolation_sec: u16,       // default: 60
     pub dial_increments_lbs: Vec<f64>, // default: DEFAULT_POWERBELL_INCREMENTS_LBS
     pub sleep_target_minutes: u16,     // default: 450
+    /// Canonical preference order of non-extra rotation template IDs;
+    /// empty means seed order.
+    pub rotation_order: Vec<String>, // default: []
+    /// Opt-in Lower Body (Knee-Safe) extra day selectable from the
+    /// dashboard picker; never part of the automatic rotation.
+    pub include_lower_body_day: bool, // default: false
 }
 
 impl Default for UserSettings {
@@ -114,6 +123,8 @@ impl Default for UserSettings {
             rest_isolation_sec: 60,
             dial_increments_lbs: DEFAULT_POWERBELL_INCREMENTS_LBS.to_vec(),
             sleep_target_minutes: 450,
+            rotation_order: Vec::new(),
+            include_lower_body_day: false,
         }
     }
 }
@@ -161,6 +172,11 @@ pub struct WorkoutTemplate {
     pub day_order: u8,
     pub title: String,
     pub planned: Vec<PlannedExercise>,
+    /// Opt-in extra template (e.g. Lower Body (Knee-Safe)): never part of
+    /// the automatic rotation or split-derived day list. `#[serde(default)]`
+    /// so template blobs persisted before this field existed load as false.
+    #[serde(default)]
+    pub is_extra: bool,
 }
 
 /// A single workout session (SPEC §5.2 `workout_sessions` row).

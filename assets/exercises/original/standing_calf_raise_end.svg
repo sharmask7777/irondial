@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: standing straight-knee calf raise peak (side view,
+       risen onto the balls of the feet with heels off the floor, knees straight,
+       brief top squeeze, holding a PowerBell pair at the sides). -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 345 H560" stroke-width="4"/>
+    <!-- head and torso, risen with the calf squeeze -->
+    <circle cx="300" cy="59" r="22"/>
+    <path d="M300 96 L300 196"/>
+    <!-- straight supporting leg on the balls of the foot, heel lifted -->
+    <path d="M300 196 L300 260 L300 318" stroke-width="9"/>
+    <path d="M300 318 L340 341" stroke-width="9"/>
+    <!-- near and far arms at the sides -->
+    <path d="M302 106 L312 166 L312 228" stroke-width="9"/>
+    <path d="M298 106 L272 166 L260 228" stroke-width="9"/>
+    <!-- PowerBell pair held at the sides -->
+    <path d="M290 228 H334" stroke-width="7"/>
+    <circle cx="289" cy="228" r="9" stroke-width="7"/>
+    <circle cx="335" cy="228" r="9" stroke-width="7"/>
+    <path d="M236 228 H280" stroke-width="7"/>
+    <circle cx="235" cy="228" r="9" stroke-width="7"/>
+    <circle cx="281" cy="228" r="9" stroke-width="7"/>
+  </g>
+</svg>

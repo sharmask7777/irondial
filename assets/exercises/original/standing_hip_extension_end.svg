@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: standing straight-leg hip extension peak (side view,
+       bench-supported, single PowerBell hooked behind the working knee, working leg
+       extended straight back from the hip with the glute squeezed and no back arch). -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor and flat bench -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <rect x="50" y="222" width="200" height="14" fill="#ffffff" stroke-width="8"/>
+    <path d="M80 236 V345 M220 236 V345" stroke-width="8"/>
+    <!-- standing leg and foot -->
+    <path d="M365 214 L365 276 L365 340" stroke-width="9"/>
+    <path d="M365 340 L332 340" stroke-width="9"/>
+    <!-- torso and head -->
+    <path d="M365 214 L365 112"/>
+    <circle cx="363" cy="82" r="22"/>
+    <!-- support arm reaching to the bench -->
+    <path d="M365 124 L315 170 L252 214" stroke-width="9"/>
+    <!-- working leg extended straight back from the hip -->
+    <path d="M365 214 L458 238 L545 260" stroke-width="9"/>
+    <path d="M545 260 L556 282" stroke-width="9"/>
+    <!-- single PowerBell carried behind the knee -->
+    <path d="M465 224 L503 234" stroke-width="7"/>
+    <circle cx="462" cy="223" r="8" stroke-width="7"/>
+    <circle cx="506" cy="235" r="8" stroke-width="7"/>
+  </g>
+</svg>

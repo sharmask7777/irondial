@@ -27,12 +27,30 @@
 //!
 //! # Bridge-owned decisions (documented for Dart callers)
 //!
-//! - **Next workout** ([`todays_recommendation`]): templates for the
-//!   current `split_mode` are ordered by `day_order`. The next template
+//! - **Next workout** ([`todays_recommendation`]): effective rotation is
+//!   the non-extra templates for the current `split_mode`: when
+//!   `settings.rotation_order` is non-empty, its IDs are filtered to the
+//!   active split (unknown IDs and duplicates ignored) and any missing
+//!   active-split templates are appended in seed `(day_order, id)` order;
+//!   otherwise seed `(day_order, id)` order is used. The next template
 //!   follows the most recently *started completed* (`ended_at.is_some()`)
-//!   session whose template belongs to the current split; with no such
-//!   history it is the first template of the split. The cycle wraps
-//!   around (Pull B -> Push A).
+//!   session whose template belongs to that effective rotation; with no
+//!   such history it is the first template of the rotation. The cycle
+//!   wraps around (Pull B -> Push A). Opt-in extra templates (the Lower
+//!   Body (Knee-Safe) day) are never part of this automatic rotation, and
+//!   completed extra sessions never advance it. Unfinished/abandoned
+//!   sessions (`ended_at == None`) never advance it either.
+//! - **Selected template** ([`recommendation_for_template`]): resolves the
+//!   requested template and runs the same entry builder as
+//!   [`todays_recommendation`] (progression history, deload, express set
+//!   mapping, optional-calf filtering, order-1 warm-up gating, readiness
+//!   volume trim). Unknown IDs, non-extra templates of a split other than
+//!   the active `settings.split_mode`, and extra templates while
+//!   `settings.include_lower_body_day == false` unless an existing session
+//!   already uses that template ID (resuming a started Lower Body session
+//!   after toggling the option off) are rejected with
+//!   [`BridgeError::InvalidInput`]. Enabled extra templates are accepted in
+//!   either split.
 //! - **Optional calf raise**: planned exercises flagged `is_optional`
 //!   are skipped entirely unless `settings.include_optional_calves`.
 //! - **Express**: when the caller passes `express = true`, the bridge
@@ -204,6 +222,9 @@ pub enum _MuscleGroupMirror {
     Forearms,
     Core,
     Calves,
+    Glutes,
+    Hamstrings,
+    Quads,
 }
 
 #[frb(mirror(RecoveryZone))]
@@ -227,6 +248,8 @@ pub struct _UserSettingsMirror {
     pub rest_isolation_sec: u16,
     pub dial_increments_lbs: Vec<f64>,
     pub sleep_target_minutes: u16,
+    pub rotation_order: Vec<String>,
+    pub include_lower_body_day: bool,
 }
 
 #[frb(mirror(ExerciseDefinition))]
@@ -266,6 +289,7 @@ pub struct _WorkoutTemplateMirror {
     pub day_order: u8,
     pub title: String,
     pub planned: Vec<PlannedExercise>,
+    pub is_extra: bool,
 }
 
 #[frb(mirror(WorkoutSession))]
@@ -501,8 +525,9 @@ pub struct TodayExerciseEntry {
     pub recommendation: NextTargetRecommendation,
 }
 
-/// Result of [`todays_recommendation`]: the next template for the
-/// user's split plus per-exercise recommendations.
+/// Result of [`todays_recommendation`] or
+/// [`recommendation_for_template`]: the chosen template plus
+/// per-exercise recommendations.
 #[derive(Debug, Clone)]
 pub struct TodayWorkout {
     pub template: WorkoutTemplate,
@@ -526,17 +551,34 @@ fn load_all_session_details(db: &IronDb) -> BridgeResult<Vec<SessionDetail>> {
     Ok(details)
 }
 
+/// Non-extra templates of the active split in effective rotation order:
+/// IDs from `settings.rotation_order` (filtered to the active split,
+/// unknown IDs and duplicates ignored) followed by any active-split
+/// templates missing from it in seed `(day_order, id)` order; seed order
+/// when `rotation_order` is empty.
+fn effective_rotation(db: &IronDb, settings: &UserSettings) -> BridgeResult<Vec<WorkoutTemplate>> {
+    let mut active: Vec<WorkoutTemplate> = db
+        .list_templates()?
+        .into_iter()
+        .filter(|template| !template.is_extra && template.split_mode == settings.split_mode)
+        .collect();
+    active.sort_by(|a, b| a.day_order.cmp(&b.day_order).then_with(|| a.id.cmp(&b.id)));
+    let mut rotation = Vec::with_capacity(active.len());
+    for id in &settings.rotation_order {
+        if let Some(index) = active.iter().position(|template| template.id == *id) {
+            rotation.push(active.remove(index));
+        }
+    }
+    rotation.extend(active);
+    Ok(rotation)
+}
+
 fn next_template(
     db: &IronDb,
     settings: &UserSettings,
     sessions: &[WorkoutSession],
 ) -> BridgeResult<WorkoutTemplate> {
-    let mut templates: Vec<WorkoutTemplate> = db
-        .list_templates()?
-        .into_iter()
-        .filter(|template| template.split_mode == settings.split_mode)
-        .collect();
-    templates.sort_by(|a, b| a.day_order.cmp(&b.day_order).then_with(|| a.id.cmp(&b.id)));
+    let templates = effective_rotation(db, settings)?;
     if templates.is_empty() {
         return Err(BridgeError::invalid_input(format!(
             "no templates seeded for split mode {:?}",
@@ -544,6 +586,8 @@ fn next_template(
         )));
     }
     // Sessions arrive most-recently-started first (list_sessions order).
+    // Match against the effective rotation, so completed extra sessions and
+    // abandoned (`ended_at == None`) sessions never advance the pointer.
     let latest_completed = sessions
         .iter()
         .filter(|session| session.ended_at.is_some())
@@ -558,6 +602,35 @@ fn next_template(
             templates[(index + 1) % templates.len()].clone()
         }
     };
+    Ok(template)
+}
+
+fn resolve_template(
+    db: &IronDb,
+    settings: &UserSettings,
+    sessions: &[WorkoutSession],
+    template_id: &str,
+) -> BridgeResult<WorkoutTemplate> {
+    let template = db
+        .list_templates()?
+        .into_iter()
+        .find(|template| template.id == template_id)
+        .ok_or_else(|| BridgeError::invalid_input(format!("unknown template id {template_id}")))?;
+    if template.is_extra {
+        let has_existing_session = sessions
+            .iter()
+            .any(|session| session.template_id == template_id);
+        if !settings.include_lower_body_day && !has_existing_session {
+            return Err(BridgeError::invalid_input(format!(
+                "extra template {template_id} is disabled: enable the Lower Body day or resume an existing session"
+            )));
+        }
+    } else if template.split_mode != settings.split_mode {
+        return Err(BridgeError::invalid_input(format!(
+            "template {template_id} belongs to split mode {:?}, not active split mode {:?}",
+            template.split_mode, settings.split_mode
+        )));
+    }
     Ok(template)
 }
 
@@ -587,13 +660,54 @@ fn todays_recommendation_impl(
     volume_trim: bool,
 ) -> BridgeResult<TodayWorkout> {
     let settings = db.get_settings()?;
-    let catalog = db.list_exercises()?;
     let sessions = db.list_sessions()?;
+    let template = next_template(db, &settings, &sessions)?;
+    build_recommendation(
+        db,
+        &settings,
+        &sessions,
+        template,
+        express,
+        force_deload,
+        volume_trim,
+    )
+}
+
+fn recommendation_for_template_impl(
+    db: &IronDb,
+    template_id: &str,
+    express: bool,
+    force_deload: bool,
+    volume_trim: bool,
+) -> BridgeResult<TodayWorkout> {
+    let settings = db.get_settings()?;
+    let sessions = db.list_sessions()?;
+    let template = resolve_template(db, &settings, &sessions, template_id)?;
+    build_recommendation(
+        db,
+        &settings,
+        &sessions,
+        template,
+        express,
+        force_deload,
+        volume_trim,
+    )
+}
+
+fn build_recommendation(
+    db: &IronDb,
+    settings: &UserSettings,
+    sessions: &[WorkoutSession],
+    template: WorkoutTemplate,
+    express: bool,
+    force_deload: bool,
+    volume_trim: bool,
+) -> BridgeResult<TodayWorkout> {
+    let catalog = db.list_exercises()?;
     let details = load_all_session_details(db)?;
     // Effective deload: the scheduled suggestion OR the caller's
     // manual override (Settings "Start Deload Week").
-    let is_deload_suggested = core_should_suggest_deload(&sessions, &settings) || force_deload;
-    let template = next_template(db, &settings, &sessions)?;
+    let is_deload_suggested = core_should_suggest_deload(sessions, settings) || force_deload;
 
     let mut entries = Vec::new();
     for (index, planned) in template.planned.iter().enumerate() {
@@ -624,7 +738,7 @@ fn todays_recommendation_impl(
             &effective_planned,
             &history,
             is_deload_suggested,
-            &settings,
+            settings,
         );
         // Warm-ups exist only for the first planned exercise (SPEC §3.2).
         if exercise_order != 1 {
@@ -757,6 +871,33 @@ pub fn todays_recommendation(
 ) -> BridgeResult<TodayWorkout> {
     let db = state.lock_db()?;
     todays_recommendation_impl(&db, express, force_deload, volume_trim)
+}
+
+/// Recommendation for an explicitly selected template (dashboard day
+/// picker). Rejects unknown IDs, non-extra templates of a split other
+/// than the active `settings.split_mode`, and extra templates unless
+/// `settings.include_lower_body_day` is true or an existing session
+/// already uses that template ID (see module docs). Uses the same
+/// progression-history, deload, express, trim, optional-calf, and
+/// warm-up-gating behavior as [`todays_recommendation`].
+///
+/// # Errors
+///
+/// Returns [`BridgeError::InvalidInput`] for an unknown, other-split, or
+/// disabled extra template; other failures surface like
+/// [`todays_recommendation`].
+// FRB entry point: generated glue passes owned values, so
+// taking references would break the generated bindings.
+#[allow(clippy::needless_pass_by_value)]
+pub fn recommendation_for_template(
+    state: &AppState,
+    template_id: String,
+    express: bool,
+    force_deload: bool,
+    volume_trim: bool,
+) -> BridgeResult<TodayWorkout> {
+    let db = state.lock_db()?;
+    recommendation_for_template_impl(&db, &template_id, express, force_deload, volume_trim)
 }
 
 /// Stored check-in for `date`, with the mismatch guard: a check-in
