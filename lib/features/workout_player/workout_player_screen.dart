@@ -749,9 +749,21 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     );
     if (confirmed != true || !mounted) return;
     try {
-      await ref
-          .read(ironDialRepositoryProvider)
-          .updateSet(setId: set.id, weightLbs: weight, reps: reps, rir: rir);
+      await ref.read(ironDialRepositoryProvider).updateSet(
+            setId: set.id,
+            repSegments: [
+              rust.RepSegment(
+                weightLbs: weight,
+                addedWeightLbs: set.addedWeightLbs,
+                reps: reps,
+                failedReps: 0,
+                breakAfterSec: null,
+              ),
+            ],
+            addedWeightLbs: set.addedWeightLbs,
+            setType: set.setType,
+            rir: rir,
+          );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

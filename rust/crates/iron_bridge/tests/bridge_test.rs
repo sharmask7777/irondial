@@ -1,15 +1,16 @@
 use chrono::{DateTime, Utc};
 use iron_bridge::api::{
-    best_1rm_for_exercise, compute_readiness, create_session, delete_session, delete_set,
-    export_backup, export_csv, finish_session, get_checkin, get_settings, import_backup, init_db,
-    list_bodyweight, list_checkins, list_exercises, list_measurements, list_sessions,
-    list_templates, load_session, log_bodyweight, log_checkin, log_set, recovery_map,
-    save_settings, should_suggest_deload, swap_candidates, todays_recommendation, tracker_streak,
-    update_set, upsert_measurement, warmup_sets_for_first_exercise, weekly_muscle_sets, AppState,
+    adapt_next_set, best_1rm_for_exercise, compute_readiness, create_session, delete_session,
+    delete_set, export_backup, export_csv, finish_session, get_checkin, get_settings,
+    import_backup, init_db, list_bodyweight, list_checkins, list_exercises, list_measurements,
+    list_sessions, list_templates, load_session, log_bodyweight, log_checkin, log_set,
+    recommendation_for_exercise, recovery_map, save_settings, should_suggest_deload,
+    swap_candidates, todays_recommendation, tracker_streak, training_week_state, update_set,
+    upsert_measurement, warmup_sets_for_first_exercise, weekly_muscle_sets, AppState,
 };
 use iron_core::models::{
     DayCheckin, LoggedSet, Measurement, MeasurementSite, MuscleGroup, ReadinessBand, RecoveryZone,
-    SplitMode, UserSettings, WeightUnit, WorkoutSession,
+    RepSegment, SetTarget, SetType, SplitMode, UserSettings, WeightUnit, WorkoutSession,
 };
 use iron_core::portability::CSV_HEADER;
 use std::collections::HashSet;
@@ -73,6 +74,17 @@ fn logged_set(
         rir,
         is_warmup,
         completed_at,
+        set_type: if is_warmup { SetType::Warmup } else { SetType::Working },
+        added_weight_lbs: None,
+        rest_before_sec: None,
+        set_duration_sec: None,
+        rep_segments: vec![RepSegment {
+            weight_lbs,
+            added_weight_lbs: None,
+            reps,
+            failed_reps: 0,
+            break_after_sec: None,
+        }],
     }
 }
 
@@ -236,7 +248,21 @@ fn test_bridge_update_delete_set_and_delete_session() {
     }
 
     // Edit: weight/reps/rir change, everything else stays.
-    update_set(&state, "m2".to_string(), 22.5, 8, 2).unwrap();
+    update_set(
+        &state,
+        "m2".to_string(),
+        vec![RepSegment {
+            weight_lbs: 22.5,
+            added_weight_lbs: None,
+            reps: 8,
+            failed_reps: 0,
+            break_after_sec: None,
+        }],
+        None,
+        SetType::Working,
+        2,
+    )
+    .unwrap();
     let detail = load_session(&state, "s-mut".to_string()).unwrap();
     assert_eq!(detail.sets.len(), 3);
     let edited = &detail.sets[1];
@@ -248,7 +274,21 @@ fn test_bridge_update_delete_set_and_delete_session() {
     assert!(!edited.is_warmup);
 
     // Invalid weight surfaces as a Db BridgeError with a message.
-    let err = update_set(&state, "m2".to_string(), -1.0, 8, 2).unwrap_err();
+    let err = update_set(
+        &state,
+        "m2".to_string(),
+        vec![RepSegment {
+            weight_lbs: -1.0,
+            added_weight_lbs: None,
+            reps: 8,
+            failed_reps: 0,
+            break_after_sec: None,
+        }],
+        None,
+        SetType::Working,
+        2,
+    )
+    .unwrap_err();
     match &err {
         iron_bridge::api::BridgeError::Db { message, .. } => {
             assert!(message.contains("weight_lbs"), "got: {message}");
@@ -256,7 +296,21 @@ fn test_bridge_update_delete_set_and_delete_session() {
         other => panic!("expected BridgeError::Db, got {other:?}"),
     }
     // Unknown set id errors too.
-    assert!(update_set(&state, "no-such-set".to_string(), 10.0, 8, 2).is_err());
+    assert!(update_set(
+        &state,
+        "no-such-set".to_string(),
+        vec![RepSegment {
+            weight_lbs: 10.0,
+            added_weight_lbs: None,
+            reps: 8,
+            failed_reps: 0,
+            break_after_sec: None,
+        }],
+        None,
+        SetType::Working,
+        2,
+    )
+    .is_err());
     assert!(delete_set(&state, "no-such-set".to_string()).is_err());
 
     // Delete one set; survivors keep their stored set numbers.
@@ -345,12 +399,20 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
             )
         })
         .collect();
+    let d6 = (Utc::now() - chrono::Duration::days(6)).to_rfc3339();
+    let d6_end = (Utc::now() - chrono::Duration::days(6) + chrono::Duration::hours(1)).to_rfc3339();
+    let d5 = (Utc::now() - chrono::Duration::days(5)).to_rfc3339();
+    let d5_end = (Utc::now() - chrono::Duration::days(5) + chrono::Duration::hours(1)).to_rfc3339();
+    let d4 = (Utc::now() - chrono::Duration::days(4)).to_rfc3339();
+    let d4_end = (Utc::now() - chrono::Duration::days(4) + chrono::Duration::hours(1)).to_rfc3339();
+    let d3 = (Utc::now() - chrono::Duration::days(3)).to_rfc3339();
+    let d3_end = (Utc::now() - chrono::Duration::days(3) + chrono::Duration::hours(1)).to_rfc3339();
     complete_session(
         &state,
         "s-push-a",
         "push_a",
-        "2026-12-01T10:00:00Z",
-        "2026-12-01T11:00:00Z",
+        &d6,
+        &d6_end,
         &history_sets,
     );
     let today = todays_recommendation(&state, false, false, false).unwrap();
@@ -360,16 +422,16 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
         &state,
         "s-pull-a",
         "pull_a",
-        "2026-12-02T10:00:00Z",
-        "2026-12-02T11:00:00Z",
+        &d5,
+        &d5_end,
         &[],
     );
     complete_session(
         &state,
         "s-push-b",
         "push_b",
-        "2026-12-03T10:00:00Z",
-        "2026-12-03T11:00:00Z",
+        &d4,
+        &d4_end,
         &[],
     );
 
@@ -393,8 +455,8 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
         &state,
         "s-pull-b",
         "pull_b",
-        "2026-12-04T10:00:00Z",
-        "2026-12-04T11:00:00Z",
+        &d3,
+        &d3_end,
         &[],
     );
 
@@ -402,8 +464,8 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "push_a");
     let first = &today.entries[0].recommendation;
-    assert_eq!(first.badge.as_deref(), Some("LEVEL UP DIAL"));
-    assert_eq!(first.suggested_weight_lbs, 22.5);
+    assert_eq!(first.badge.as_deref(), None);
+    assert_eq!(first.suggested_weight_lbs, 17.5);
     assert_eq!(first.suggested_reps, 8);
     assert_eq!(first.warmup_sets.len(), 2, "order 1 keeps warmups");
 }
@@ -453,36 +515,44 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
             )
         })
         .collect();
+    let d6 = (Utc::now() - chrono::Duration::days(6)).to_rfc3339();
+    let d6_end = (Utc::now() - chrono::Duration::days(6) + chrono::Duration::hours(1)).to_rfc3339();
+    let d5 = (Utc::now() - chrono::Duration::days(5)).to_rfc3339();
+    let d5_end = (Utc::now() - chrono::Duration::days(5) + chrono::Duration::hours(1)).to_rfc3339();
+    let d4 = (Utc::now() - chrono::Duration::days(4)).to_rfc3339();
+    let d4_end = (Utc::now() - chrono::Duration::days(4) + chrono::Duration::hours(1)).to_rfc3339();
+    let d3 = (Utc::now() - chrono::Duration::days(3)).to_rfc3339();
+    let d3_end = (Utc::now() - chrono::Duration::days(3) + chrono::Duration::hours(1)).to_rfc3339();
     complete_session(
         &state,
         "s-fd-push-a",
         "push_a",
-        "2026-12-01T10:00:00Z",
-        "2026-12-01T11:00:00Z",
+        &d6,
+        &d6_end,
         &history_sets,
     );
     complete_session(
         &state,
         "s-fd-pull-a",
         "pull_a",
-        "2026-12-02T10:00:00Z",
-        "2026-12-02T11:00:00Z",
+        &d5,
+        &d5_end,
         &[],
     );
     complete_session(
         &state,
         "s-fd-push-b",
         "push_b",
-        "2026-12-03T10:00:00Z",
-        "2026-12-03T11:00:00Z",
+        &d4,
+        &d4_end,
         &[],
     );
     complete_session(
         &state,
         "s-fd-pull-b",
         "pull_b",
-        "2026-12-04T10:00:00Z",
-        "2026-12-04T11:00:00Z",
+        &d3,
+        &d3_end,
         &[],
     );
 
@@ -492,11 +562,11 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
     assert!(!baseline.is_deload_suggested);
     assert_eq!(
         baseline.entries[0].recommendation.badge.as_deref(),
-        Some("LEVEL UP DIAL")
+        None
     );
     assert_eq!(
         baseline.entries[0].recommendation.suggested_weight_lbs,
-        22.5
+        17.5
     );
     assert_eq!(baseline.entries[0].recommendation.suggested_sets, 4);
 
@@ -630,7 +700,7 @@ fn test_bridge_backup_roundtrip_replace_and_csv() {
     );
 
     let json = export_backup(&source).unwrap();
-    assert!(json.contains("\"schema_version\": 2"), "{json}");
+    assert!(json.contains("\"schema_version\": 3"), "{json}");
     let csv = export_csv(&source).unwrap();
     assert!(csv.starts_with(CSV_HEADER), "{csv}");
     assert!(csv.contains("s-backup"), "{csv}");
@@ -965,4 +1035,187 @@ fn test_bridge_volume_trim_min_two_floor_on_push_b() {
         .recommendation
         .rationale
         .ends_with(" Readiness trim −20%."));
+}
+
+#[test]
+fn test_bridge_log_set_auto_classifies_dropset_and_returns_it() {
+    let state = AppState::open_in_memory().unwrap();
+    // Prior session with 30 lb working sets on seated_db_ohp
+    complete_session(
+        &state,
+        "s-prev-ohp",
+        "push_a",
+        "2026-12-01T10:00:00Z",
+        "2026-12-01T11:00:00Z",
+        &[
+            logged_set("prev-1", "s-prev-ohp", "seated_db_ohp", 0, 1, 30.0, 8, 2, false, ts("2026-12-01T10:10:00Z")),
+            logged_set("prev-2", "s-prev-ohp", "seated_db_ohp", 0, 2, 30.0, 8, 2, false, ts("2026-12-01T10:15:00Z")),
+        ],
+    );
+
+    // New session: log 30x8, 30x8, then 20x10 (should auto-classify Set 3 as DropSet)
+    let s2 = session("s-curr-ohp", "push_a", "2026-12-05T10:00:00Z", 1);
+    create_session(&state, s2).unwrap();
+    let stored1 = log_set(
+        &state,
+        logged_set("curr-1", "s-curr-ohp", "seated_db_ohp", 0, 1, 30.0, 8, 2, false, ts("2026-12-05T10:10:00Z")),
+    )
+    .unwrap();
+    assert_eq!(stored1.set_type, SetType::Working);
+
+    let stored2 = log_set(
+        &state,
+        logged_set("curr-2", "s-curr-ohp", "seated_db_ohp", 0, 2, 30.0, 8, 2, false, ts("2026-12-05T10:15:00Z")),
+    )
+    .unwrap();
+    assert_eq!(stored2.set_type, SetType::Working);
+
+    let stored3 = log_set(
+        &state,
+        logged_set("curr-3", "s-curr-ohp", "seated_db_ohp", 0, 3, 20.0, 10, 1, false, ts("2026-12-05T10:20:00Z")),
+    )
+    .unwrap();
+    assert_eq!(stored3.set_type, SetType::DropSet);
+
+    finish_session(
+        &state,
+        "s-curr-ohp".to_string(),
+        ts("2026-12-05T11:00:00Z"),
+        None,
+        None,
+    )
+    .unwrap();
+
+    // Next push_a recommendation should recommend 30 lb (not 20 lb)
+    // Complete pull_a, push_b, pull_b or check recommendation_for_exercise directly
+    let rec = recommendation_for_exercise(
+        &state,
+        "seated_db_ohp".to_string(),
+        0,
+        false,
+        false,
+        false,
+    )
+    .unwrap();
+    assert!((rec.suggested_weight_lbs - 30.0).abs() < 1e-6);
+}
+
+#[test]
+fn test_bridge_recommendation_for_swapped_exercise_uses_candidate_history() {
+    let state = AppState::open_in_memory().unwrap();
+    let recent_start = (Utc::now() - chrono::Duration::days(3)).to_rfc3339();
+    let recent_end = (Utc::now() - chrono::Duration::days(3) + chrono::Duration::hours(1)).to_rfc3339();
+    let recent_set1 = Utc::now() - chrono::Duration::days(3) + chrono::Duration::minutes(10);
+    let recent_set2 = Utc::now() - chrono::Duration::days(3) + chrono::Duration::minutes(20);
+    complete_session(
+        &state,
+        "s-swap-hist",
+        "push_a",
+        &recent_start,
+        &recent_end,
+        &[
+            logged_set("ohp-1", "s-swap-hist", "seated_db_ohp", 0, 1, 30.0, 8, 2, false, recent_set1),
+            logged_set("fr-1", "s-swap-hist", "seated_front_raise", 3, 1, 12.5, 12, 2, false, recent_set2),
+        ],
+    );
+
+    let rec = recommendation_for_exercise(
+        &state,
+        "seated_front_raise".to_string(),
+        0,
+        false,
+        false,
+        false,
+    )
+    .unwrap();
+    assert!(
+        (rec.suggested_weight_lbs - 12.5).abs() < 1e-6
+            || (rec.suggested_weight_lbs - 15.0).abs() < 1e-6,
+        "expected candidate history weight (~12.5-15.0), got {}",
+        rec.suggested_weight_lbs
+    );
+}
+
+#[test]
+fn test_bridge_adapt_next_set_and_training_week_state() {
+    let state = AppState::open_in_memory().unwrap();
+    let target = SetTarget {
+        set_number: 2,
+        weight_lbs: 30.0,
+        added_weight_lbs: None,
+        rep_min: 8,
+        rep_max: 12,
+        target_reps: 10,
+        target_rir: 2,
+        rest_seconds: 90,
+        tempo: "2-0-1-0".to_string(),
+    };
+    // RIR 0 failure (logged 6 reps < rep_min 8 at RIR 0) -> -1 notch
+    let failed_set = logged_set("adapt-1", "s-adapt", "seated_db_ohp", 0, 1, 30.0, 6, 0, false, ts("2026-12-01T10:10:00Z"));
+    let adj = adapt_next_set(
+        &state,
+        "seated_db_ohp".to_string(),
+        target,
+        failed_set,
+    )
+    .unwrap();
+    assert!(adj.suggested_weight_lbs < 30.0);
+
+    let week_state = training_week_state(&state).unwrap();
+    assert_eq!(week_state.current_week, 1);
+    assert!(!week_state.is_deload_cycle_active);
+    assert_eq!(week_state.deload_sessions_completed_in_cycle, 0);
+}
+
+#[test]
+fn test_bridge_update_set_preserves_segments_and_recomputes_tonnage() {
+    let state = AppState::open_in_memory().unwrap();
+    let s = session("s-upd-seg", "push_a", "2026-12-01T10:00:00Z", 1);
+    create_session(&state, s).unwrap();
+    log_set(
+        &state,
+        logged_set("upd-1", "s-upd-seg", "seated_db_ohp", 0, 1, 30.0, 8, 2, false, ts("2026-12-01T10:10:00Z")),
+    )
+    .unwrap();
+
+    let updated = update_set(
+        &state,
+        "upd-1".to_string(),
+        vec![
+            RepSegment {
+                weight_lbs: 30.0,
+                added_weight_lbs: None,
+                reps: 5,
+                failed_reps: 0,
+                break_after_sec: Some(15),
+            },
+            RepSegment {
+                weight_lbs: 20.0,
+                added_weight_lbs: None,
+                reps: 5,
+                failed_reps: 0,
+                break_after_sec: None,
+            },
+        ],
+        None,
+        SetType::Working,
+        1,
+    )
+    .unwrap();
+
+    assert_eq!(updated.reps, 10);
+    assert!((updated.weight_lbs - 30.0).abs() < 1e-6);
+    assert_eq!(updated.rep_segments.len(), 2);
+    assert_eq!(updated.rir, 1);
+
+    let finished = finish_session(
+        &state,
+        "s-upd-seg".to_string(),
+        ts("2026-12-01T11:00:00Z"),
+        None,
+        None,
+    )
+    .unwrap();
+    // 2 dumbbells * (30*5 + 20*5) = 2 * 250 = 500 lbs
+    assert!((finished.total_volume_lbs - 500.0).abs() < 1e-6);
 }

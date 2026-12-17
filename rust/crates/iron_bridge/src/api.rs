@@ -112,18 +112,20 @@ use flutter_rust_bridge::frb;
 pub use iron_core::db::SessionDetail;
 pub use iron_core::models::{
     BenchAngle, BodyweightLog, BodyweightTrendPoint, DayCheckin, DipBarHeight, ExerciseDefinition,
-    KneeLoad, LoadType, LoggedSet, Measurement, MeasurementSite, MuscleGroup,
+    KneeLoad, LoadType, LoggedSet, Measurement, MeasurementSite, MuscleGroup, NextSetAdjustment,
     NextTargetRecommendation, PlannedExercise, ReadinessBand, ReadinessContributor,
-    ReadinessReport, RecoveryZone, SplitMode, UserSettings, WeightUnit, WorkoutSession,
-    WorkoutTemplate,
+    ReadinessReport, RecoveryZone, RepSegment, SetTarget, SetType, SplitMode, UserSettings,
+    WeightUnit, WorkoutSession, WorkoutTemplate,
 };
 use iron_core::portability::{
     export_backup as core_export_backup, export_csv as core_export_csv,
     import_backup as core_import_backup, PortabilityError,
 };
+pub use iron_core::progression::TrainingWeekState;
 use iron_core::progression::{
-    recommend_next_target, should_suggest_deload as core_should_suggest_deload,
-    warmup_sets_for as core_warmup_sets_for,
+    adapt_next_set as core_adapt_next_set, auto_classify_set, recommend_next_target,
+    should_suggest_deload as core_should_suggest_deload,
+    training_week_state as core_training_week_state, warmup_sets_for as core_warmup_sets_for,
 };
 use iron_core::recovery::compute_muscle_recovery;
 use iron_core::tracker::{
@@ -282,6 +284,22 @@ pub struct _WorkoutSessionMirror {
     pub notes: Option<String>,
 }
 
+#[frb(mirror(SetType))]
+pub enum _SetTypeMirror {
+    Warmup,
+    Working,
+    DropSet,
+}
+
+#[frb(mirror(RepSegment))]
+pub struct _RepSegmentMirror {
+    pub weight_lbs: f64,
+    pub added_weight_lbs: Option<f64>,
+    pub reps: u32,
+    pub failed_reps: u32,
+    pub break_after_sec: Option<u32>,
+}
+
 #[frb(mirror(LoggedSet))]
 pub struct _LoggedSetMirror {
     pub id: String,
@@ -295,6 +313,41 @@ pub struct _LoggedSetMirror {
     pub rir: u8,
     pub is_warmup: bool,
     pub completed_at: DateTime<Utc>,
+    pub set_type: SetType,
+    pub added_weight_lbs: Option<f64>,
+    pub rest_before_sec: Option<u32>,
+    pub set_duration_sec: Option<u32>,
+    pub rep_segments: Vec<RepSegment>,
+}
+
+#[frb(mirror(SetTarget))]
+pub struct _SetTargetMirror {
+    pub set_number: u8,
+    pub weight_lbs: f64,
+    pub added_weight_lbs: Option<f64>,
+    pub rep_min: u16,
+    pub rep_max: u16,
+    pub target_reps: u16,
+    pub target_rir: u8,
+    pub rest_seconds: u32,
+    pub tempo: String,
+}
+
+#[frb(mirror(NextSetAdjustment))]
+pub struct _NextSetAdjustmentMirror {
+    pub suggested_weight_lbs: f64,
+    pub suggested_added_weight_lbs: Option<f64>,
+    pub suggested_reps: u16,
+    pub suggested_rest_sec: u32,
+    pub advice: String,
+}
+
+#[frb(mirror(TrainingWeekState))]
+pub struct _TrainingWeekStateMirror {
+    pub current_week: u32,
+    pub is_deload_cycle_active: bool,
+    pub deload_sessions_completed_in_cycle: u32,
+    pub rotation_length: u32,
 }
 
 #[frb(mirror(NextTargetRecommendation))]
@@ -305,6 +358,9 @@ pub struct _NextTargetRecommendationMirror {
     pub badge: Option<String>,
     pub rationale: String,
     pub warmup_sets: Vec<(f64, u16)>,
+    pub suggested_added_weight_lbs: Option<f64>,
+    pub advice: String,
+    pub set_targets: Vec<SetTarget>,
 }
 
 #[frb(mirror(MeasurementSite))]
@@ -561,23 +617,21 @@ fn next_template(
     Ok(template)
 }
 
-/// Logged-order sets of the most recent completed non-deload session
-/// (details are most-recently-started first) with a working set for
-/// the exercise; empty when there is no such history.
-fn history_sets_for(details: &[SessionDetail], exercise_id: &str) -> Vec<LoggedSet> {
-    for detail in details {
-        if detail.session.ended_at.is_none() || detail.session.is_deload {
-            continue;
-        }
-        let has_working = detail
-            .sets
-            .iter()
-            .any(|set| !set.is_warmup && set.exercise_id == exercise_id);
-        if has_working {
-            return detail.sets.clone();
-        }
-    }
-    Vec::new()
+/// All completed non-deload sessions (details are most-recently-started
+/// first) containing a working set for `exercise_id`, newest first.
+fn history_sessions_for(details: &[SessionDetail], exercise_id: &str) -> Vec<Vec<LoggedSet>> {
+    details
+        .iter()
+        .filter(|detail| {
+            detail.session.ended_at.is_some()
+                && !detail.session.is_deload
+                && detail
+                    .sets
+                    .iter()
+                    .any(|set| !set.is_warmup && set.exercise_id == exercise_id)
+        })
+        .map(|detail| detail.sets.clone())
+        .collect()
 }
 
 fn todays_recommendation_impl(
@@ -614,7 +668,7 @@ fn todays_recommendation_impl(
                     template.id, planned.exercise_id
                 ))
             })?;
-        let history = history_sets_for(&details, &planned.exercise_id);
+        let history = history_sessions_for(&details, &planned.exercise_id);
         let mut effective_planned = planned.clone();
         if express {
             effective_planned.target_sets = planned.express_sets;
@@ -625,6 +679,7 @@ fn todays_recommendation_impl(
             &history,
             is_deload_suggested,
             &settings,
+            Utc::now(),
         );
         // Warm-ups exist only for the first planned exercise (SPEC §3.2).
         if exercise_order != 1 {
@@ -637,7 +692,11 @@ fn todays_recommendation_impl(
         // max(2, floor(suggested_sets × 0.8)); badge unchanged.
         if volume_trim && !is_deload_suggested {
             let trimmed = (u16::from(recommendation.suggested_sets) * 4 / 5).max(2);
-            recommendation.suggested_sets = u8::try_from(trimmed).unwrap_or(u8::MAX);
+            let trimmed_u8 = u8::try_from(trimmed).unwrap_or(u8::MAX);
+            recommendation.suggested_sets = trimmed_u8;
+            recommendation
+                .set_targets
+                .truncate(usize::from(trimmed_u8));
             recommendation.rationale.push_str(" Readiness trim −20%.");
         }
         entries.push(TodayExerciseEntry {
@@ -962,11 +1021,22 @@ pub fn create_session(state: &AppState, session: WorkoutSession) -> BridgeResult
 // FRB entry point: generated glue passes owned values, so
 // taking references would break the generated bindings.
 #[allow(clippy::needless_pass_by_value)]
-pub fn log_set(state: &AppState, set: LoggedSet) -> BridgeResult<()> {
-    Ok(state.lock_db()?.log_set(&set)?)
+pub fn log_set(state: &AppState, mut set: LoggedSet) -> BridgeResult<LoggedSet> {
+    let db = state.lock_db()?;
+    let detail = db.load_session(&set.session_id)?;
+    let prior_working: Vec<LoggedSet> = detail
+        .sets
+        .into_iter()
+        .filter(|s| {
+            s.exercise_id == set.exercise_id && !s.is_warmup && s.set_type == SetType::Working
+        })
+        .collect();
+    auto_classify_set(&mut set, &prior_working);
+    db.log_set(&set)?;
+    Ok(set)
 }
 
-/// Edit one logged set's weight/reps/RIR (SPEC §6.2 "1-tap edit").
+/// Edit one logged set's segments, added weight, set type, and RIR.
 /// Exercise, warmup flag, and set number are immutable (enforced in
 /// core). Core validation errors (non-finite/negative weight,
 /// unknown set id) surface as [`BridgeError::Db`] with the message.
@@ -981,13 +1051,134 @@ pub fn log_set(state: &AppState, set: LoggedSet) -> BridgeResult<()> {
 pub fn update_set(
     state: &AppState,
     set_id: String,
-    weight_lbs: f64,
-    reps: u32,
+    rep_segments: Vec<RepSegment>,
+    added_weight_lbs: Option<f64>,
+    set_type: SetType,
     rir: u8,
-) -> BridgeResult<()> {
+) -> BridgeResult<LoggedSet> {
     Ok(state
         .lock_db()?
-        .update_set(&set_id, weight_lbs, reps, rir)?)
+        .update_set_segments(&set_id, &rep_segments, added_weight_lbs, set_type, rir)?)
+}
+
+/// Compute a fresh [`NextTargetRecommendation`] for a specific exercise
+/// (e.g., when swapping an exercise mid-workout) using its own history.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState` lock,
+/// unknown exercise, or underlying `iron_core` failure).
+#[allow(clippy::needless_pass_by_value)]
+pub fn recommendation_for_exercise(
+    state: &AppState,
+    exercise_id: String,
+    exercise_order: u32,
+    express: bool,
+    force_deload: bool,
+    volume_trim: bool,
+) -> BridgeResult<NextTargetRecommendation> {
+    let db = state.lock_db()?;
+    let settings = db.get_settings()?;
+    let catalog = db.list_exercises()?;
+    let sessions = db.list_sessions()?;
+    let details = load_all_session_details(&db)?;
+    let is_deload_suggested = core_should_suggest_deload(&sessions, &settings) || force_deload;
+    let template = next_template(&db, &settings, &sessions)?;
+
+    let exercise = catalog
+        .iter()
+        .find(|e| e.id == exercise_id)
+        .cloned()
+        .ok_or_else(|| {
+            BridgeError::invalid_input(format!("exercise {exercise_id} is not in the catalog"))
+        })?;
+
+    let planned = template
+        .planned
+        .iter()
+        .find(|p| p.exercise_id == exercise_id)
+        .cloned()
+        .unwrap_or_else(|| PlannedExercise {
+            exercise_id: exercise.id.clone(),
+            target_sets: 3,
+            express_sets: 2,
+            rep_min: 8,
+            rep_max: 12,
+            rest_seconds: 90,
+            target_rir: 2,
+            is_optional: false,
+        });
+
+    let mut effective_planned = planned;
+    if express {
+        effective_planned.target_sets = effective_planned.express_sets;
+    }
+    let history = history_sessions_for(&details, &exercise_id);
+    let mut recommendation = recommend_next_target(
+        &exercise,
+        &effective_planned,
+        &history,
+        is_deload_suggested,
+        &settings,
+        Utc::now(),
+    );
+    if exercise_order != 1 {
+        recommendation.warmup_sets.clear();
+    }
+    if volume_trim && !is_deload_suggested {
+        let trimmed = (u16::from(recommendation.suggested_sets) * 4 / 5).max(2);
+        let trimmed_u8 = u8::try_from(trimmed).unwrap_or(u8::MAX);
+        recommendation.suggested_sets = trimmed_u8;
+        recommendation
+            .set_targets
+            .truncate(usize::from(trimmed_u8));
+        recommendation.rationale.push_str(" Readiness trim −20%.");
+    }
+    Ok(recommendation)
+}
+
+/// Adapt the next set's target weight/reps/rest based on the just-logged set.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState` lock,
+/// unknown exercise, or underlying `iron_core` failure).
+#[allow(clippy::needless_pass_by_value)]
+pub fn adapt_next_set(
+    state: &AppState,
+    exercise_id: String,
+    next_target: SetTarget,
+    logged_set: LoggedSet,
+) -> BridgeResult<NextSetAdjustment> {
+    let db = state.lock_db()?;
+    let settings = db.get_settings()?;
+    let catalog = db.list_exercises()?;
+    let exercise = catalog
+        .iter()
+        .find(|e| e.id == exercise_id)
+        .cloned()
+        .ok_or_else(|| {
+            BridgeError::invalid_input(format!("exercise {exercise_id} is not in the catalog"))
+        })?;
+    Ok(core_adapt_next_set(
+        &exercise,
+        &next_target,
+        &logged_set,
+        &settings,
+    ))
+}
+
+/// Compute the current training-week and deload-rotation state.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState` lock or
+/// underlying `iron_core` failure).
+pub fn training_week_state(state: &AppState) -> BridgeResult<TrainingWeekState> {
+    let db = state.lock_db()?;
+    let settings = db.get_settings()?;
+    let sessions = db.list_sessions()?;
+    Ok(core_training_week_state(&sessions, &settings))
 }
 
 /// Delete one logged set (SPEC §6.2 "1-tap delete"). Surviving sets

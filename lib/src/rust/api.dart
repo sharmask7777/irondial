@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'api.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `checkin_for_date`, `history_sets_for`, `invalid_input`, `load_all_session_details`, `lock_db`, `lock_poisoned`, `next_template`, `todays_recommendation_impl`
+// These functions are ignored because they are not marked as `pub`: `checkin_for_date`, `history_sessions_for`, `invalid_input`, `load_all_session_details`, `lock_db`, `lock_poisoned`, `next_template`, `todays_recommendation_impl`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// Open (creating + seeding if needed) the database at `path` and
@@ -272,10 +272,10 @@ Future<void> createSession({
 ///
 /// Returns a [`BridgeError`] on failure (a poisoned `AppState`
 /// lock, or the underlying `iron_core` operation failed).
-Future<void> logSet({required AppState state, required LoggedSet set_}) =>
+Future<LoggedSet> logSet({required AppState state, required LoggedSet set_}) =>
     RustLib.instance.api.crateApiLogSet(state: state, set_: set_);
 
-/// Edit one logged set's weight/reps/RIR (SPEC §6.2 "1-tap edit").
+/// Edit one logged set's segments, added weight, set type, and RIR.
 /// Exercise, warmup flag, and set number are immutable (enforced in
 /// core). Core validation errors (non-finite/negative weight,
 /// unknown set id) surface as [`BridgeError::Db`] with the message.
@@ -284,19 +284,71 @@ Future<void> logSet({required AppState state, required LoggedSet set_}) =>
 ///
 /// Returns a [`BridgeError`] on failure (a poisoned `AppState`
 /// lock, or the underlying `iron_core` operation failed).
-Future<void> updateSet({
+Future<LoggedSet> updateSet({
   required AppState state,
   required String setId,
-  required double weightLbs,
-  required int reps,
+  required List<RepSegment> repSegments,
+  double? addedWeightLbs,
+  required SetType setType,
   required int rir,
 }) => RustLib.instance.api.crateApiUpdateSet(
   state: state,
   setId: setId,
-  weightLbs: weightLbs,
-  reps: reps,
+  repSegments: repSegments,
+  addedWeightLbs: addedWeightLbs,
+  setType: setType,
   rir: rir,
 );
+
+/// Compute a fresh [`NextTargetRecommendation`] for a specific exercise
+/// (e.g., when swapping an exercise mid-workout) using its own history.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState` lock,
+/// unknown exercise, or underlying `iron_core` failure).
+Future<NextTargetRecommendation> recommendationForExercise({
+  required AppState state,
+  required String exerciseId,
+  required int exerciseOrder,
+  required bool express,
+  required bool forceDeload,
+  required bool volumeTrim,
+}) => RustLib.instance.api.crateApiRecommendationForExercise(
+  state: state,
+  exerciseId: exerciseId,
+  exerciseOrder: exerciseOrder,
+  express: express,
+  forceDeload: forceDeload,
+  volumeTrim: volumeTrim,
+);
+
+/// Adapt the next set's target weight/reps/rest based on the just-logged set.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState` lock,
+/// unknown exercise, or underlying `iron_core` failure).
+Future<NextSetAdjustment> adaptNextSet({
+  required AppState state,
+  required String exerciseId,
+  required SetTarget nextTarget,
+  required LoggedSet loggedSet,
+}) => RustLib.instance.api.crateApiAdaptNextSet(
+  state: state,
+  exerciseId: exerciseId,
+  nextTarget: nextTarget,
+  loggedSet: loggedSet,
+);
+
+/// Compute the current training-week and deload-rotation state.
+///
+/// # Errors
+///
+/// Returns a [`BridgeError`] on failure (a poisoned `AppState` lock or
+/// underlying `iron_core` failure).
+Future<TrainingWeekState> trainingWeekState({required AppState state}) =>
+    RustLib.instance.api.crateApiTrainingWeekState(state: state);
 
 /// Delete one logged set (SPEC §6.2 "1-tap delete"). Surviving sets
 /// keep their stored `set_number` values (no renumbering in the DB).
@@ -707,6 +759,11 @@ class LoggedSet {
   final int rir;
   final bool isWarmup;
   final DateTime completedAt;
+  final SetType setType;
+  final double? addedWeightLbs;
+  final int? restBeforeSec;
+  final int? setDurationSec;
+  final List<RepSegment> repSegments;
 
   const LoggedSet({
     required this.id,
@@ -720,6 +777,11 @@ class LoggedSet {
     required this.rir,
     required this.isWarmup,
     required this.completedAt,
+    required this.setType,
+    this.addedWeightLbs,
+    this.restBeforeSec,
+    this.setDurationSec,
+    required this.repSegments,
   });
 
   @override
@@ -734,7 +796,12 @@ class LoggedSet {
       reps.hashCode ^
       rir.hashCode ^
       isWarmup.hashCode ^
-      completedAt.hashCode;
+      completedAt.hashCode ^
+      setType.hashCode ^
+      addedWeightLbs.hashCode ^
+      restBeforeSec.hashCode ^
+      setDurationSec.hashCode ^
+      repSegments.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -751,7 +818,12 @@ class LoggedSet {
           reps == other.reps &&
           rir == other.rir &&
           isWarmup == other.isWarmup &&
-          completedAt == other.completedAt;
+          completedAt == other.completedAt &&
+          setType == other.setType &&
+          addedWeightLbs == other.addedWeightLbs &&
+          restBeforeSec == other.restBeforeSec &&
+          setDurationSec == other.setDurationSec &&
+          repSegments == other.repSegments;
 }
 
 class Measurement {
@@ -801,6 +873,41 @@ enum MuscleGroup {
   calves,
 }
 
+class NextSetAdjustment {
+  final double suggestedWeightLbs;
+  final double? suggestedAddedWeightLbs;
+  final int suggestedReps;
+  final int suggestedRestSec;
+  final String advice;
+
+  const NextSetAdjustment({
+    required this.suggestedWeightLbs,
+    this.suggestedAddedWeightLbs,
+    required this.suggestedReps,
+    required this.suggestedRestSec,
+    required this.advice,
+  });
+
+  @override
+  int get hashCode =>
+      suggestedWeightLbs.hashCode ^
+      suggestedAddedWeightLbs.hashCode ^
+      suggestedReps.hashCode ^
+      suggestedRestSec.hashCode ^
+      advice.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NextSetAdjustment &&
+          runtimeType == other.runtimeType &&
+          suggestedWeightLbs == other.suggestedWeightLbs &&
+          suggestedAddedWeightLbs == other.suggestedAddedWeightLbs &&
+          suggestedReps == other.suggestedReps &&
+          suggestedRestSec == other.suggestedRestSec &&
+          advice == other.advice;
+}
+
 class NextTargetRecommendation {
   final double suggestedWeightLbs;
   final int suggestedReps;
@@ -808,6 +915,9 @@ class NextTargetRecommendation {
   final String? badge;
   final String rationale;
   final List<(double, int)> warmupSets;
+  final double? suggestedAddedWeightLbs;
+  final String advice;
+  final List<SetTarget> setTargets;
 
   const NextTargetRecommendation({
     required this.suggestedWeightLbs,
@@ -816,6 +926,9 @@ class NextTargetRecommendation {
     this.badge,
     required this.rationale,
     required this.warmupSets,
+    this.suggestedAddedWeightLbs,
+    required this.advice,
+    required this.setTargets,
   });
 
   @override
@@ -825,7 +938,10 @@ class NextTargetRecommendation {
       suggestedSets.hashCode ^
       badge.hashCode ^
       rationale.hashCode ^
-      warmupSets.hashCode;
+      warmupSets.hashCode ^
+      suggestedAddedWeightLbs.hashCode ^
+      advice.hashCode ^
+      setTargets.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -837,7 +953,10 @@ class NextTargetRecommendation {
           suggestedSets == other.suggestedSets &&
           badge == other.badge &&
           rationale == other.rationale &&
-          warmupSets == other.warmupSets;
+          warmupSets == other.warmupSets &&
+          suggestedAddedWeightLbs == other.suggestedAddedWeightLbs &&
+          advice == other.advice &&
+          setTargets == other.setTargets;
 }
 
 class PlannedExercise {
@@ -946,6 +1065,41 @@ class ReadinessReport {
 
 enum RecoveryZone { fatigued, recovering, ready }
 
+class RepSegment {
+  final double weightLbs;
+  final double? addedWeightLbs;
+  final int reps;
+  final int failedReps;
+  final int? breakAfterSec;
+
+  const RepSegment({
+    required this.weightLbs,
+    this.addedWeightLbs,
+    required this.reps,
+    required this.failedReps,
+    this.breakAfterSec,
+  });
+
+  @override
+  int get hashCode =>
+      weightLbs.hashCode ^
+      addedWeightLbs.hashCode ^
+      reps.hashCode ^
+      failedReps.hashCode ^
+      breakAfterSec.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RepSegment &&
+          runtimeType == other.runtimeType &&
+          weightLbs == other.weightLbs &&
+          addedWeightLbs == other.addedWeightLbs &&
+          reps == other.reps &&
+          failedReps == other.failedReps &&
+          breakAfterSec == other.breakAfterSec;
+}
+
 class SessionDetail {
   final WorkoutSession session;
   final List<LoggedSet> sets;
@@ -963,6 +1117,59 @@ class SessionDetail {
           session == other.session &&
           sets == other.sets;
 }
+
+class SetTarget {
+  final int setNumber;
+  final double weightLbs;
+  final double? addedWeightLbs;
+  final int repMin;
+  final int repMax;
+  final int targetReps;
+  final int targetRir;
+  final int restSeconds;
+  final String tempo;
+
+  const SetTarget({
+    required this.setNumber,
+    required this.weightLbs,
+    this.addedWeightLbs,
+    required this.repMin,
+    required this.repMax,
+    required this.targetReps,
+    required this.targetRir,
+    required this.restSeconds,
+    required this.tempo,
+  });
+
+  @override
+  int get hashCode =>
+      setNumber.hashCode ^
+      weightLbs.hashCode ^
+      addedWeightLbs.hashCode ^
+      repMin.hashCode ^
+      repMax.hashCode ^
+      targetReps.hashCode ^
+      targetRir.hashCode ^
+      restSeconds.hashCode ^
+      tempo.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetTarget &&
+          runtimeType == other.runtimeType &&
+          setNumber == other.setNumber &&
+          weightLbs == other.weightLbs &&
+          addedWeightLbs == other.addedWeightLbs &&
+          repMin == other.repMin &&
+          repMax == other.repMax &&
+          targetReps == other.targetReps &&
+          targetRir == other.targetRir &&
+          restSeconds == other.restSeconds &&
+          tempo == other.tempo;
+}
+
+enum SetType { warmup, working, dropSet }
 
 enum SplitMode { fourDay, threeDay }
 
@@ -1042,6 +1249,38 @@ class TodayWorkout {
           isExpress == other.isExpress &&
           isDeloadSuggested == other.isDeloadSuggested &&
           entries == other.entries;
+}
+
+class TrainingWeekState {
+  final int currentWeek;
+  final bool isDeloadCycleActive;
+  final int deloadSessionsCompletedInCycle;
+  final int rotationLength;
+
+  const TrainingWeekState({
+    required this.currentWeek,
+    required this.isDeloadCycleActive,
+    required this.deloadSessionsCompletedInCycle,
+    required this.rotationLength,
+  });
+
+  @override
+  int get hashCode =>
+      currentWeek.hashCode ^
+      isDeloadCycleActive.hashCode ^
+      deloadSessionsCompletedInCycle.hashCode ^
+      rotationLength.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TrainingWeekState &&
+          runtimeType == other.runtimeType &&
+          currentWeek == other.currentWeek &&
+          isDeloadCycleActive == other.isDeloadCycleActive &&
+          deloadSessionsCompletedInCycle ==
+              other.deloadSessionsCompletedInCycle &&
+          rotationLength == other.rotationLength;
 }
 
 class UserSettings {

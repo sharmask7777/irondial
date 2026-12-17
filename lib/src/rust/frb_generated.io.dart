@@ -85,6 +85,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Measurement dco_decode_box_autoadd_measurement(dynamic raw);
 
   @protected
+  SetTarget dco_decode_box_autoadd_set_target(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_8(dynamic raw);
 
   @protected
@@ -165,6 +171,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_list_record_muscle_group_recovery_zone(dynamic raw);
 
   @protected
+  List<RepSegment> dco_decode_list_rep_segment(dynamic raw);
+
+  @protected
+  List<SetTarget> dco_decode_list_set_target(dynamic raw);
+
+  @protected
   List<TodayExerciseEntry> dco_decode_list_today_exercise_entry(dynamic raw);
 
   @protected
@@ -189,6 +201,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MuscleGroup dco_decode_muscle_group(dynamic raw);
 
   @protected
+  NextSetAdjustment dco_decode_next_set_adjustment(dynamic raw);
+
+  @protected
   NextTargetRecommendation dco_decode_next_target_recommendation(dynamic raw);
 
   @protected
@@ -202,6 +217,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
@@ -233,7 +251,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RecoveryZone dco_decode_recovery_zone(dynamic raw);
 
   @protected
+  RepSegment dco_decode_rep_segment(dynamic raw);
+
+  @protected
   SessionDetail dco_decode_session_detail(dynamic raw);
+
+  @protected
+  SetTarget dco_decode_set_target(dynamic raw);
+
+  @protected
+  SetType dco_decode_set_type(dynamic raw);
 
   @protected
   SplitMode dco_decode_split_mode(dynamic raw);
@@ -243,6 +270,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TodayWorkout dco_decode_today_workout(dynamic raw);
+
+  @protected
+  TrainingWeekState dco_decode_training_week_state(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -333,6 +363,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Measurement sse_decode_box_autoadd_measurement(SseDeserializer deserializer);
+
+  @protected
+  SetTarget sse_decode_box_autoadd_set_target(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
@@ -431,6 +467,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RepSegment> sse_decode_list_rep_segment(SseDeserializer deserializer);
+
+  @protected
+  List<SetTarget> sse_decode_list_set_target(SseDeserializer deserializer);
+
+  @protected
   List<TodayExerciseEntry> sse_decode_list_today_exercise_entry(
     SseDeserializer deserializer,
   );
@@ -461,6 +503,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MuscleGroup sse_decode_muscle_group(SseDeserializer deserializer);
 
   @protected
+  NextSetAdjustment sse_decode_next_set_adjustment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   NextTargetRecommendation sse_decode_next_target_recommendation(
     SseDeserializer deserializer,
   );
@@ -478,6 +525,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
@@ -513,7 +563,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RecoveryZone sse_decode_recovery_zone(SseDeserializer deserializer);
 
   @protected
+  RepSegment sse_decode_rep_segment(SseDeserializer deserializer);
+
+  @protected
   SessionDetail sse_decode_session_detail(SseDeserializer deserializer);
+
+  @protected
+  SetTarget sse_decode_set_target(SseDeserializer deserializer);
+
+  @protected
+  SetType sse_decode_set_type(SseDeserializer deserializer);
 
   @protected
   SplitMode sse_decode_split_mode(SseDeserializer deserializer);
@@ -525,6 +584,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TodayWorkout sse_decode_today_workout(SseDeserializer deserializer);
+
+  @protected
+  TrainingWeekState sse_decode_training_week_state(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -633,6 +697,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Measurement self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_set_target(
+    SetTarget self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
@@ -758,6 +831,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_rep_segment(
+    List<RepSegment> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_set_target(
+    List<SetTarget> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_today_exercise_entry(
     List<TodayExerciseEntry> self,
     SseSerializer serializer,
@@ -794,6 +879,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_muscle_group(MuscleGroup self, SseSerializer serializer);
 
   @protected
+  void sse_encode_next_set_adjustment(
+    NextSetAdjustment self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_next_target_recommendation(
     NextTargetRecommendation self,
     SseSerializer serializer,
@@ -816,6 +907,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
@@ -863,7 +957,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_recovery_zone(RecoveryZone self, SseSerializer serializer);
 
   @protected
+  void sse_encode_rep_segment(RepSegment self, SseSerializer serializer);
+
+  @protected
   void sse_encode_session_detail(SessionDetail self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_set_target(SetTarget self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_set_type(SetType self, SseSerializer serializer);
 
   @protected
   void sse_encode_split_mode(SplitMode self, SseSerializer serializer);
@@ -876,6 +979,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_today_workout(TodayWorkout self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_training_week_state(
+    TrainingWeekState self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

@@ -392,6 +392,8 @@ class FakeIronDialRepository implements IronDialRepository {
         badge: badge,
         rationale: rationale,
         warmupSets: warmups,
+        advice: '',
+        setTargets: const [],
       ),
     );
   }
@@ -449,6 +451,8 @@ class FakeIronDialRepository implements IronDialRepository {
             badge: e.recommendation.badge,
             rationale: e.recommendation.rationale,
             warmupSets: e.recommendation.warmupSets,
+            advice: e.recommendation.advice,
+            setTargets: e.recommendation.setTargets,
           ),
         ),
     ];
@@ -598,6 +602,8 @@ class FakeIronDialRepository implements IronDialRepository {
             ? 'Deload — dropped two dial notches and reduced sets by 40% (minimum 2 sets).'
             : 'Deload — reduced sets by 40% (minimum 2 sets); bodyweight load unchanged.',
         warmupSets: warmups,
+        advice: '',
+        setTargets: const [],
       ),
     );
   }
@@ -621,6 +627,8 @@ class FakeIronDialRepository implements IronDialRepository {
         badge: entry.recommendation.badge,
         rationale: '${entry.recommendation.rationale} Readiness trim −20%.',
         warmupSets: entry.recommendation.warmupSets,
+        advice: entry.recommendation.advice,
+        setTargets: entry.recommendation.setTargets,
       ),
     );
   }
@@ -722,35 +730,91 @@ class FakeIronDialRepository implements IronDialRepository {
   }
 
   @override
-  Future<void> logSet(rust.LoggedSet set) async {
+  Future<rust.LoggedSet> logSet(rust.LoggedSet set) async {
     loggedSets.add(set);
+    return set;
   }
 
   @override
-  Future<void> updateSet({
+  Future<rust.LoggedSet> updateSet({
     required String setId,
-    required double weightLbs,
-    required int reps,
+    required List<rust.RepSegment> repSegments,
+    double? addedWeightLbs,
+    required rust.SetType setType,
     required int rir,
   }) async {
-    if (!weightLbs.isFinite || weightLbs < 0 || reps < 0) {
-      throw ArgumentError('invalid weight/reps for set edit');
+    if (repSegments.isEmpty) {
+      throw ArgumentError('repSegments must not be empty');
     }
     final index = loggedSets.indexWhere((s) => s.id == setId);
     if (index < 0) throw StateError('logged set not found: $setId');
     final old = loggedSets[index];
-    loggedSets[index] = rust.LoggedSet(
+    final totalReps = repSegments.fold<int>(0, (sum, s) => sum + s.reps);
+    final updated = rust.LoggedSet(
       id: old.id,
       sessionId: old.sessionId,
       exerciseId: old.exerciseId,
       swappedFromId: old.swappedFromId,
       exerciseOrder: old.exerciseOrder,
       setNumber: old.setNumber,
-      weightLbs: weightLbs,
-      reps: reps,
+      weightLbs: repSegments.first.weightLbs,
+      reps: totalReps,
       rir: rir,
       isWarmup: old.isWarmup,
       completedAt: old.completedAt,
+      setType: setType,
+      addedWeightLbs: addedWeightLbs,
+      restBeforeSec: old.restBeforeSec,
+      setDurationSec: old.setDurationSec,
+      repSegments: repSegments,
+    );
+    loggedSets[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<rust.NextTargetRecommendation> recommendationForExercise({
+    required String exerciseId,
+    required int exerciseOrder,
+    required bool express,
+    required bool forceDeload,
+    required bool volumeTrim,
+  }) async {
+    return rust.NextTargetRecommendation(
+      suggestedWeightLbs: 25.0,
+      suggestedReps: 10,
+      suggestedSets: express ? 2 : 3,
+      badge: null,
+      rationale: 'Fake recommendation for $exerciseId',
+      warmupSets: exerciseOrder == 1 ? [(10.0, 10), (17.5, 5)] : const [],
+      suggestedAddedWeightLbs: null,
+      advice: '',
+      setTargets: const [],
+    );
+  }
+
+  @override
+  Future<rust.NextSetAdjustment> adaptNextSet({
+    required String exerciseId,
+    required rust.SetTarget nextTarget,
+    required rust.LoggedSet loggedSet,
+  }) async {
+    return rust.NextSetAdjustment(
+      suggestedWeightLbs: nextTarget.weightLbs,
+      suggestedAddedWeightLbs: nextTarget.addedWeightLbs,
+      suggestedReps: nextTarget.targetReps,
+      suggestedRestSec: nextTarget.restSeconds,
+      advice: '',
+    );
+  }
+
+  @override
+  Future<rust.TrainingWeekState> trainingWeekState() async {
+    return const rust.TrainingWeekState(
+      currentWeek: 1,
+      isDeloadCycleActive: false,
+      deloadSessionsCompletedInCycle: 0,
+      rotationLength: 4,
     );
   }
 

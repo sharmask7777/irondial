@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1360843720;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 619016671;
 
 // Section: executor
 
@@ -107,6 +107,63 @@ fn wire__crate__api__AppState_open_in_memory_impl(
             move |context| {
                 transform_result_sse::<_, crate::api::BridgeError>((move || {
                     let output_ok = crate::api::AppState::open_in_memory()?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__adapt_next_set_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "adapt_next_set",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_state = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AppState>,
+            >>::sse_decode(&mut deserializer);
+            let api_exercise_id = <String>::sse_decode(&mut deserializer);
+            let api_next_target = <crate::api::SetTarget>::sse_decode(&mut deserializer);
+            let api_logged_set = <crate::api::LoggedSet>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_state_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_state, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_state_guard = Some(api_state.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_state_guard = api_state_guard.unwrap();
+                    let output_ok = crate::api::adapt_next_set(
+                        &*api_state_guard,
+                        api_exercise_id,
+                        api_next_target,
+                        api_logged_set,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1311,6 +1368,67 @@ fn wire__crate__api__log_set_impl(
         },
     )
 }
+fn wire__crate__api__recommendation_for_exercise_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "recommendation_for_exercise",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_state = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AppState>,
+            >>::sse_decode(&mut deserializer);
+            let api_exercise_id = <String>::sse_decode(&mut deserializer);
+            let api_exercise_order = <u32>::sse_decode(&mut deserializer);
+            let api_express = <bool>::sse_decode(&mut deserializer);
+            let api_force_deload = <bool>::sse_decode(&mut deserializer);
+            let api_volume_trim = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_state_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_state, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_state_guard = Some(api_state.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_state_guard = api_state_guard.unwrap();
+                    let output_ok = crate::api::recommendation_for_exercise(
+                        &*api_state_guard,
+                        api_exercise_id,
+                        api_exercise_order,
+                        api_express,
+                        api_force_deload,
+                        api_volume_trim,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__recovery_map_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1619,6 +1737,55 @@ fn wire__crate__api__tracker_streak_impl(
         },
     )
 }
+fn wire__crate__api__training_week_state_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "training_week_state",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_state = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AppState>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_state_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_state, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_state_guard = Some(api_state.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_state_guard = api_state_guard.unwrap();
+                    let output_ok = crate::api::training_week_state(&*api_state_guard)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__update_set_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1645,8 +1812,9 @@ fn wire__crate__api__update_set_impl(
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AppState>,
             >>::sse_decode(&mut deserializer);
             let api_set_id = <String>::sse_decode(&mut deserializer);
-            let api_weight_lbs = <f64>::sse_decode(&mut deserializer);
-            let api_reps = <u32>::sse_decode(&mut deserializer);
+            let api_rep_segments = <Vec<crate::api::RepSegment>>::sse_decode(&mut deserializer);
+            let api_added_weight_lbs = <Option<f64>>::sse_decode(&mut deserializer);
+            let api_set_type = <crate::api::SetType>::sse_decode(&mut deserializer);
             let api_rir = <u8>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
@@ -1668,8 +1836,9 @@ fn wire__crate__api__update_set_impl(
                     let output_ok = crate::api::update_set(
                         &*api_state_guard,
                         api_set_id,
-                        api_weight_lbs,
-                        api_reps,
+                        api_rep_segments,
+                        api_added_weight_lbs,
+                        api_set_type,
                         api_rir,
                     )?;
                     std::result::Result::Ok(output_ok)
@@ -1891,6 +2060,11 @@ const _: fn() = || {
         let _: u8 = LoggedSet.rir;
         let _: bool = LoggedSet.is_warmup;
         let _: chrono::DateTime<chrono::Utc> = LoggedSet.completed_at;
+        let _: crate::api::SetType = LoggedSet.set_type;
+        let _: Option<f64> = LoggedSet.added_weight_lbs;
+        let _: Option<u32> = LoggedSet.rest_before_sec;
+        let _: Option<u32> = LoggedSet.set_duration_sec;
+        let _: Vec<crate::api::RepSegment> = LoggedSet.rep_segments;
     }
     {
         let Measurement = None::<crate::api::Measurement>.unwrap();
@@ -1900,6 +2074,14 @@ const _: fn() = || {
         let _: chrono::DateTime<chrono::Utc> = Measurement.created_at;
     }
     {
+        let NextSetAdjustment = None::<crate::api::NextSetAdjustment>.unwrap();
+        let _: f64 = NextSetAdjustment.suggested_weight_lbs;
+        let _: Option<f64> = NextSetAdjustment.suggested_added_weight_lbs;
+        let _: u16 = NextSetAdjustment.suggested_reps;
+        let _: u32 = NextSetAdjustment.suggested_rest_sec;
+        let _: String = NextSetAdjustment.advice;
+    }
+    {
         let NextTargetRecommendation = None::<crate::api::NextTargetRecommendation>.unwrap();
         let _: f64 = NextTargetRecommendation.suggested_weight_lbs;
         let _: u16 = NextTargetRecommendation.suggested_reps;
@@ -1907,6 +2089,9 @@ const _: fn() = || {
         let _: Option<String> = NextTargetRecommendation.badge;
         let _: String = NextTargetRecommendation.rationale;
         let _: Vec<(f64, u16)> = NextTargetRecommendation.warmup_sets;
+        let _: Option<f64> = NextTargetRecommendation.suggested_added_weight_lbs;
+        let _: String = NextTargetRecommendation.advice;
+        let _: Vec<crate::api::SetTarget> = NextTargetRecommendation.set_targets;
     }
     {
         let PlannedExercise = None::<crate::api::PlannedExercise>.unwrap();
@@ -1933,9 +2118,36 @@ const _: fn() = || {
         let _: bool = ReadinessReport.has_checkin;
     }
     {
+        let RepSegment = None::<crate::api::RepSegment>.unwrap();
+        let _: f64 = RepSegment.weight_lbs;
+        let _: Option<f64> = RepSegment.added_weight_lbs;
+        let _: u32 = RepSegment.reps;
+        let _: u32 = RepSegment.failed_reps;
+        let _: Option<u32> = RepSegment.break_after_sec;
+    }
+    {
         let SessionDetail = None::<crate::api::SessionDetail>.unwrap();
         let _: crate::api::WorkoutSession = SessionDetail.session;
         let _: Vec<crate::api::LoggedSet> = SessionDetail.sets;
+    }
+    {
+        let SetTarget = None::<crate::api::SetTarget>.unwrap();
+        let _: u8 = SetTarget.set_number;
+        let _: f64 = SetTarget.weight_lbs;
+        let _: Option<f64> = SetTarget.added_weight_lbs;
+        let _: u16 = SetTarget.rep_min;
+        let _: u16 = SetTarget.rep_max;
+        let _: u16 = SetTarget.target_reps;
+        let _: u8 = SetTarget.target_rir;
+        let _: u32 = SetTarget.rest_seconds;
+        let _: String = SetTarget.tempo;
+    }
+    {
+        let TrainingWeekState = None::<crate::api::TrainingWeekState>.unwrap();
+        let _: u32 = TrainingWeekState.current_week;
+        let _: bool = TrainingWeekState.is_deload_cycle_active;
+        let _: u32 = TrainingWeekState.deload_sessions_completed_in_cycle;
+        let _: u32 = TrainingWeekState.rotation_length;
     }
     {
         let UserSettings = None::<crate::api::UserSettings>.unwrap();
@@ -2403,6 +2615,30 @@ impl SseDecode for Vec<(crate::api::MuscleGroup, crate::api::RecoveryZone)> {
     }
 }
 
+impl SseDecode for Vec<crate::api::RepSegment> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::RepSegment>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::SetTarget> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::SetTarget>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::TodayExerciseEntry> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2467,6 +2703,11 @@ impl SseDecode for crate::api::LoggedSet {
         let mut var_rir = <u8>::sse_decode(deserializer);
         let mut var_isWarmup = <bool>::sse_decode(deserializer);
         let mut var_completedAt = <chrono::DateTime<chrono::Utc>>::sse_decode(deserializer);
+        let mut var_setType = <crate::api::SetType>::sse_decode(deserializer);
+        let mut var_addedWeightLbs = <Option<f64>>::sse_decode(deserializer);
+        let mut var_restBeforeSec = <Option<u32>>::sse_decode(deserializer);
+        let mut var_setDurationSec = <Option<u32>>::sse_decode(deserializer);
+        let mut var_repSegments = <Vec<crate::api::RepSegment>>::sse_decode(deserializer);
         return crate::api::LoggedSet {
             id: var_id,
             session_id: var_sessionId,
@@ -2479,6 +2720,11 @@ impl SseDecode for crate::api::LoggedSet {
             rir: var_rir,
             is_warmup: var_isWarmup,
             completed_at: var_completedAt,
+            set_type: var_setType,
+            added_weight_lbs: var_addedWeightLbs,
+            rest_before_sec: var_restBeforeSec,
+            set_duration_sec: var_setDurationSec,
+            rep_segments: var_repSegments,
         };
     }
 }
@@ -2539,6 +2785,24 @@ impl SseDecode for crate::api::MuscleGroup {
     }
 }
 
+impl SseDecode for crate::api::NextSetAdjustment {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_suggestedWeightLbs = <f64>::sse_decode(deserializer);
+        let mut var_suggestedAddedWeightLbs = <Option<f64>>::sse_decode(deserializer);
+        let mut var_suggestedReps = <u16>::sse_decode(deserializer);
+        let mut var_suggestedRestSec = <u32>::sse_decode(deserializer);
+        let mut var_advice = <String>::sse_decode(deserializer);
+        return crate::api::NextSetAdjustment {
+            suggested_weight_lbs: var_suggestedWeightLbs,
+            suggested_added_weight_lbs: var_suggestedAddedWeightLbs,
+            suggested_reps: var_suggestedReps,
+            suggested_rest_sec: var_suggestedRestSec,
+            advice: var_advice,
+        };
+    }
+}
+
 impl SseDecode for crate::api::NextTargetRecommendation {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2548,6 +2812,9 @@ impl SseDecode for crate::api::NextTargetRecommendation {
         let mut var_badge = <Option<String>>::sse_decode(deserializer);
         let mut var_rationale = <String>::sse_decode(deserializer);
         let mut var_warmupSets = <Vec<(f64, u16)>>::sse_decode(deserializer);
+        let mut var_suggestedAddedWeightLbs = <Option<f64>>::sse_decode(deserializer);
+        let mut var_advice = <String>::sse_decode(deserializer);
+        let mut var_setTargets = <Vec<crate::api::SetTarget>>::sse_decode(deserializer);
         return crate::api::NextTargetRecommendation {
             suggested_weight_lbs: var_suggestedWeightLbs,
             suggested_reps: var_suggestedReps,
@@ -2555,6 +2822,9 @@ impl SseDecode for crate::api::NextTargetRecommendation {
             badge: var_badge,
             rationale: var_rationale,
             warmup_sets: var_warmupSets,
+            suggested_added_weight_lbs: var_suggestedAddedWeightLbs,
+            advice: var_advice,
+            set_targets: var_setTargets,
         };
     }
 }
@@ -2597,6 +2867,17 @@ impl SseDecode for Option<f64> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<f64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u32>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -2722,6 +3003,24 @@ impl SseDecode for crate::api::RecoveryZone {
     }
 }
 
+impl SseDecode for crate::api::RepSegment {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_weightLbs = <f64>::sse_decode(deserializer);
+        let mut var_addedWeightLbs = <Option<f64>>::sse_decode(deserializer);
+        let mut var_reps = <u32>::sse_decode(deserializer);
+        let mut var_failedReps = <u32>::sse_decode(deserializer);
+        let mut var_breakAfterSec = <Option<u32>>::sse_decode(deserializer);
+        return crate::api::RepSegment {
+            weight_lbs: var_weightLbs,
+            added_weight_lbs: var_addedWeightLbs,
+            reps: var_reps,
+            failed_reps: var_failedReps,
+            break_after_sec: var_breakAfterSec,
+        };
+    }
+}
+
 impl SseDecode for crate::api::SessionDetail {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2730,6 +3029,45 @@ impl SseDecode for crate::api::SessionDetail {
         return crate::api::SessionDetail {
             session: var_session,
             sets: var_sets,
+        };
+    }
+}
+
+impl SseDecode for crate::api::SetTarget {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_setNumber = <u8>::sse_decode(deserializer);
+        let mut var_weightLbs = <f64>::sse_decode(deserializer);
+        let mut var_addedWeightLbs = <Option<f64>>::sse_decode(deserializer);
+        let mut var_repMin = <u16>::sse_decode(deserializer);
+        let mut var_repMax = <u16>::sse_decode(deserializer);
+        let mut var_targetReps = <u16>::sse_decode(deserializer);
+        let mut var_targetRir = <u8>::sse_decode(deserializer);
+        let mut var_restSeconds = <u32>::sse_decode(deserializer);
+        let mut var_tempo = <String>::sse_decode(deserializer);
+        return crate::api::SetTarget {
+            set_number: var_setNumber,
+            weight_lbs: var_weightLbs,
+            added_weight_lbs: var_addedWeightLbs,
+            rep_min: var_repMin,
+            rep_max: var_repMax,
+            target_reps: var_targetReps,
+            target_rir: var_targetRir,
+            rest_seconds: var_restSeconds,
+            tempo: var_tempo,
+        };
+    }
+}
+
+impl SseDecode for crate::api::SetType {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::SetType::Warmup,
+            1 => crate::api::SetType::Working,
+            2 => crate::api::SetType::DropSet,
+            _ => unreachable!("Invalid variant for SetType: {}", inner),
         };
     }
 }
@@ -2775,6 +3113,22 @@ impl SseDecode for crate::api::TodayWorkout {
             is_express: var_isExpress,
             is_deload_suggested: var_isDeloadSuggested,
             entries: var_entries,
+        };
+    }
+}
+
+impl SseDecode for crate::api::TrainingWeekState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_currentWeek = <u32>::sse_decode(deserializer);
+        let mut var_isDeloadCycleActive = <bool>::sse_decode(deserializer);
+        let mut var_deloadSessionsCompletedInCycle = <u32>::sse_decode(deserializer);
+        let mut var_rotationLength = <u32>::sse_decode(deserializer);
+        return crate::api::TrainingWeekState {
+            current_week: var_currentWeek,
+            is_deload_cycle_active: var_isDeloadCycleActive,
+            deload_sessions_completed_in_cycle: var_deloadSessionsCompletedInCycle,
+            rotation_length: var_rotationLength,
         };
     }
 }
@@ -2913,42 +3267,45 @@ fn pde_ffi_dispatcher_primary_impl(
     match func_id {
         1 => wire__crate__api__AppState_open_impl(port, ptr, rust_vec_len, data_len),
         2 => wire__crate__api__AppState_open_in_memory_impl(port, ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__best_1rm_for_exercise_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__compute_readiness_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__create_session_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__delete_session_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__delete_set_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__export_backup_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__export_csv_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__finish_session_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__get_checkin_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__get_exercise_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__get_settings_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__get_template_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__import_backup_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__init_db_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__list_bodyweight_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__list_checkins_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__list_exercises_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__list_measurements_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__list_sessions_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__list_templates_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__load_session_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__log_bodyweight_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__log_checkin_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__log_set_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__recovery_map_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__save_settings_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__should_suggest_deload_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__swap_candidates_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__todays_recommendation_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__tracker_streak_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__update_set_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__upsert_measurement_impl(port, ptr, rust_vec_len, data_len),
-        35 => {
+        3 => wire__crate__api__adapt_next_set_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__best_1rm_for_exercise_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__compute_readiness_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__create_session_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__delete_session_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__delete_set_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__export_backup_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__export_csv_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__finish_session_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__get_checkin_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__get_exercise_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__get_settings_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__get_template_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__import_backup_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__init_db_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__list_bodyweight_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__list_checkins_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__list_exercises_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__list_measurements_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__list_sessions_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__list_templates_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__load_session_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__log_bodyweight_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__log_checkin_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__log_set_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__recommendation_for_exercise_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__recovery_map_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__save_settings_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__should_suggest_deload_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__swap_candidates_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__todays_recommendation_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__tracker_streak_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__training_week_state_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__update_set_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__upsert_measurement_impl(port, ptr, rust_vec_len, data_len),
+        38 => {
             wire__crate__api__warmup_sets_for_first_exercise_impl(port, ptr, rust_vec_len, data_len)
         }
-        36 => wire__crate__api__weekly_muscle_sets_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__weekly_muscle_sets_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3215,6 +3572,11 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::LoggedSet> {
             self.0.rir.into_into_dart().into_dart(),
             self.0.is_warmup.into_into_dart().into_dart(),
             self.0.completed_at.into_into_dart().into_dart(),
+            self.0.set_type.into_into_dart().into_dart(),
+            self.0.added_weight_lbs.into_into_dart().into_dart(),
+            self.0.rest_before_sec.into_into_dart().into_dart(),
+            self.0.set_duration_sec.into_into_dart().into_dart(),
+            self.0.rep_segments.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3312,6 +3674,33 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::MuscleGroup>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::NextSetAdjustment> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.suggested_weight_lbs.into_into_dart().into_dart(),
+            self.0
+                .suggested_added_weight_lbs
+                .into_into_dart()
+                .into_dart(),
+            self.0.suggested_reps.into_into_dart().into_dart(),
+            self.0.suggested_rest_sec.into_into_dart().into_dart(),
+            self.0.advice.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::NextSetAdjustment>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::NextSetAdjustment>>
+    for crate::api::NextSetAdjustment
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::NextSetAdjustment> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::NextTargetRecommendation> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3321,6 +3710,12 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::NextTargetRecommen
             self.0.badge.into_into_dart().into_dart(),
             self.0.rationale.into_into_dart().into_dart(),
             self.0.warmup_sets.into_into_dart().into_dart(),
+            self.0
+                .suggested_added_weight_lbs
+                .into_into_dart()
+                .into_dart(),
+            self.0.advice.into_into_dart().into_dart(),
+            self.0.set_targets.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3453,6 +3848,30 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::RecoveryZone>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::RepSegment> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.weight_lbs.into_into_dart().into_dart(),
+            self.0.added_weight_lbs.into_into_dart().into_dart(),
+            self.0.reps.into_into_dart().into_dart(),
+            self.0.failed_reps.into_into_dart().into_dart(),
+            self.0.break_after_sec.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::RepSegment>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::RepSegment>>
+    for crate::api::RepSegment
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::RepSegment> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::SessionDetail> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3470,6 +3889,54 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::SessionDetail>>
     for crate::api::SessionDetail
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::SessionDetail> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::SetTarget> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.set_number.into_into_dart().into_dart(),
+            self.0.weight_lbs.into_into_dart().into_dart(),
+            self.0.added_weight_lbs.into_into_dart().into_dart(),
+            self.0.rep_min.into_into_dart().into_dart(),
+            self.0.rep_max.into_into_dart().into_dart(),
+            self.0.target_reps.into_into_dart().into_dart(),
+            self.0.target_rir.into_into_dart().into_dart(),
+            self.0.rest_seconds.into_into_dart().into_dart(),
+            self.0.tempo.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::SetTarget>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::SetTarget>>
+    for crate::api::SetTarget
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::SetTarget> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::SetType> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::SetType::Warmup => 0.into_dart(),
+            crate::api::SetType::Working => 1.into_dart(),
+            crate::api::SetType::DropSet => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::SetType>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::SetType>> for crate::api::SetType {
+    fn into_into_dart(self) -> FrbWrapper<crate::api::SetType> {
         self.into()
     }
 }
@@ -3533,6 +4000,32 @@ impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api:
 impl flutter_rust_bridge::IntoIntoDart<crate::api::TodayWorkout> for crate::api::TodayWorkout {
     fn into_into_dart(self) -> crate::api::TodayWorkout {
         self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::TrainingWeekState> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.current_week.into_into_dart().into_dart(),
+            self.0.is_deload_cycle_active.into_into_dart().into_dart(),
+            self.0
+                .deload_sessions_completed_in_cycle
+                .into_into_dart()
+                .into_dart(),
+            self.0.rotation_length.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::TrainingWeekState>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::TrainingWeekState>>
+    for crate::api::TrainingWeekState
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::TrainingWeekState> {
+        self.into()
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -3989,6 +4482,26 @@ impl SseEncode for Vec<(crate::api::MuscleGroup, crate::api::RecoveryZone)> {
     }
 }
 
+impl SseEncode for Vec<crate::api::RepSegment> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::RepSegment>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::SetTarget> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::SetTarget>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::TodayExerciseEntry> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4051,6 +4564,11 @@ impl SseEncode for crate::api::LoggedSet {
         <u8>::sse_encode(self.rir, serializer);
         <bool>::sse_encode(self.is_warmup, serializer);
         <chrono::DateTime<chrono::Utc>>::sse_encode(self.completed_at, serializer);
+        <crate::api::SetType>::sse_encode(self.set_type, serializer);
+        <Option<f64>>::sse_encode(self.added_weight_lbs, serializer);
+        <Option<u32>>::sse_encode(self.rest_before_sec, serializer);
+        <Option<u32>>::sse_encode(self.set_duration_sec, serializer);
+        <Vec<crate::api::RepSegment>>::sse_encode(self.rep_segments, serializer);
     }
 }
 
@@ -4112,6 +4630,17 @@ impl SseEncode for crate::api::MuscleGroup {
     }
 }
 
+impl SseEncode for crate::api::NextSetAdjustment {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f64>::sse_encode(self.suggested_weight_lbs, serializer);
+        <Option<f64>>::sse_encode(self.suggested_added_weight_lbs, serializer);
+        <u16>::sse_encode(self.suggested_reps, serializer);
+        <u32>::sse_encode(self.suggested_rest_sec, serializer);
+        <String>::sse_encode(self.advice, serializer);
+    }
+}
+
 impl SseEncode for crate::api::NextTargetRecommendation {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4121,6 +4650,9 @@ impl SseEncode for crate::api::NextTargetRecommendation {
         <Option<String>>::sse_encode(self.badge, serializer);
         <String>::sse_encode(self.rationale, serializer);
         <Vec<(f64, u16)>>::sse_encode(self.warmup_sets, serializer);
+        <Option<f64>>::sse_encode(self.suggested_added_weight_lbs, serializer);
+        <String>::sse_encode(self.advice, serializer);
+        <Vec<crate::api::SetTarget>>::sse_encode(self.set_targets, serializer);
     }
 }
 
@@ -4160,6 +4692,16 @@ impl SseEncode for Option<f64> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <f64>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u32>::sse_encode(value, serializer);
         }
     }
 }
@@ -4265,11 +4807,54 @@ impl SseEncode for crate::api::RecoveryZone {
     }
 }
 
+impl SseEncode for crate::api::RepSegment {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f64>::sse_encode(self.weight_lbs, serializer);
+        <Option<f64>>::sse_encode(self.added_weight_lbs, serializer);
+        <u32>::sse_encode(self.reps, serializer);
+        <u32>::sse_encode(self.failed_reps, serializer);
+        <Option<u32>>::sse_encode(self.break_after_sec, serializer);
+    }
+}
+
 impl SseEncode for crate::api::SessionDetail {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <crate::api::WorkoutSession>::sse_encode(self.session, serializer);
         <Vec<crate::api::LoggedSet>>::sse_encode(self.sets, serializer);
+    }
+}
+
+impl SseEncode for crate::api::SetTarget {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u8>::sse_encode(self.set_number, serializer);
+        <f64>::sse_encode(self.weight_lbs, serializer);
+        <Option<f64>>::sse_encode(self.added_weight_lbs, serializer);
+        <u16>::sse_encode(self.rep_min, serializer);
+        <u16>::sse_encode(self.rep_max, serializer);
+        <u16>::sse_encode(self.target_reps, serializer);
+        <u8>::sse_encode(self.target_rir, serializer);
+        <u32>::sse_encode(self.rest_seconds, serializer);
+        <String>::sse_encode(self.tempo, serializer);
+    }
+}
+
+impl SseEncode for crate::api::SetType {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::SetType::Warmup => 0,
+                crate::api::SetType::Working => 1,
+                crate::api::SetType::DropSet => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -4306,6 +4891,16 @@ impl SseEncode for crate::api::TodayWorkout {
         <bool>::sse_encode(self.is_express, serializer);
         <bool>::sse_encode(self.is_deload_suggested, serializer);
         <Vec<crate::api::TodayExerciseEntry>>::sse_encode(self.entries, serializer);
+    }
+}
+
+impl SseEncode for crate::api::TrainingWeekState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.current_week, serializer);
+        <bool>::sse_encode(self.is_deload_cycle_active, serializer);
+        <u32>::sse_encode(self.deload_sessions_completed_in_cycle, serializer);
+        <u32>::sse_encode(self.rotation_length, serializer);
     }
 }
 
