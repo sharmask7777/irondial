@@ -251,6 +251,9 @@ jobs:
             echo "[$(date '+%Y-%m-%d %H:%M:%S %z')] ANR pre-dismiss bound reached (10 attempts); proceeding to Maestro regardless"
             return 0
           }
+          # Suppress new system ANR/crash dialogs (Pixel Launcher / System UI
+          # "isn't responding") so they cannot occlude the app mid-flow.
+          adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
           dismiss_anr_before_maestro || true
           set +e
           maestro test .maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml .maestro/05_howto.yaml .maestro/06_regimen.yaml
@@ -272,13 +275,15 @@ jobs:
             flutter pub get
             flutter build apk --debug
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
-            # Cold-booted emulators can raise a "System UI isn't
-            # responding" ANR dialog that occludes the app from
-            # Maestro (seen locally on API 37); tap "Wait" if present.
+            # Cold-booted emulators can raise "System UI"/"Pixel Launcher
+            # isn't responding" ANR dialogs that occlude the app from
+            # Maestro (seen on API 35/37). Suppress future dialogs and
+            # tap "Wait" on any already visible one.
+            adb shell settings put global hide_error_dialogs 1 || true
             # NOTE: android-emulator-runner executes this script
             # line-by-line via `sh -c` (dash), so the loop must be a
             # single line and dash-safe (no herestrings).
-            for i in 1 2 3 4 5; do adb shell uiautomator dump /sdcard/irondial-ui.xml >/dev/null 2>&1 || break; XML="$(adb shell cat /sdcard/irondial-ui.xml)"; case "$XML" in *"isn't responding"*) ;; *) break ;; esac; BOUNDS="$(printf '%s' "$XML" | grep -o 'text="Wait"[^>]*' | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')"; [ -z "$BOUNDS" ] && break; set -- $BOUNDS; echo "dismissing System UI ANR dialog (tap Wait)"; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2; done
+            for i in 1 2 3 4 5; do adb shell uiautomator dump /sdcard/irondial-ui.xml >/dev/null 2>&1 || break; XML="$(adb shell cat /sdcard/irondial-ui.xml)"; case "$XML" in *"isn't responding"*) ;; *) break ;; esac; BOUNDS="$(printf '%s' "$XML" | grep -o 'text="Wait"[^>]*' | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')"; [ -z "$BOUNDS" ] && break; set -- $BOUNDS; echo "dismissing system ANR dialog (tap Wait)"; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2; done
             # Run Maestro via the bash helper written above: it polls
             # the ANR dialog away before Maestro starts (dump-safe
             # pre-driver), then runs Maestro and propagates its RC.
