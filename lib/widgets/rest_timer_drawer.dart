@@ -34,6 +34,8 @@ class RestTimerDrawer extends StatefulWidget {
     required this.onComplete,
     required this.onSkip,
     this.onNext,
+    this.showNextExerciseButton = false,
+    this.compact = false,
     this.soundEnabled = true,
     this.hapticsEnabled = true,
     this.audioPlayer,
@@ -45,6 +47,8 @@ class RestTimerDrawer extends StatefulWidget {
   final VoidCallback onComplete;
   final VoidCallback onSkip;
   final VoidCallback? onNext;
+  final bool showNextExerciseButton;
+  final bool compact;
   final bool soundEnabled;
   final bool hapticsEnabled;
 
@@ -54,13 +58,17 @@ class RestTimerDrawer extends StatefulWidget {
   final AudioPlayer? audioPlayer;
 
   @override
-  State<RestTimerDrawer> createState() => _RestTimerDrawerState();
+  State<RestTimerDrawer> createState() => RestTimerDrawerState();
 }
 
-class _RestTimerDrawerState extends State<RestTimerDrawer> {
+class RestTimerDrawerState extends State<RestTimerDrawer> {
   late int _remaining;
+  int _overtimeSeconds = 0;
+  int _elapsedSeconds = 0;
   Timer? _timer;
   bool _completed = false;
+
+  int get elapsedRestSeconds => _elapsedSeconds;
 
   @override
   void initState() {
@@ -75,6 +83,8 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
     if (oldWidget.durationSeconds != widget.durationSeconds) {
       _timer?.cancel();
       _remaining = widget.durationSeconds;
+      _overtimeSeconds = 0;
+      _elapsedSeconds = 0;
       _completed = false;
       _startTimer();
     }
@@ -82,20 +92,27 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
 
   void _startTimer() {
     if (_remaining <= 0) {
-      _finish();
-      return;
+      _onHitZero();
     }
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() => _remaining -= 1);
-      if (_remaining <= 0) _finish();
+      setState(() {
+        _elapsedSeconds += 1;
+        if (_remaining > 0) {
+          _remaining -= 1;
+          if (_remaining == 0) {
+            _onHitZero();
+          }
+        } else {
+          _overtimeSeconds += 1;
+        }
+      });
     });
   }
 
-  void _finish() {
+  void _onHitZero() {
     if (_completed) return;
     _completed = true;
-    _timer?.cancel();
     _remaining = 0;
     unawaited(_playEffects());
     widget.onComplete();
@@ -152,9 +169,17 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
 
   void _adjust(int delta) {
     setState(() {
-      _remaining = (_remaining + delta).clamp(0, 9999);
+      if (_overtimeSeconds > 0 && delta > 0) {
+        _remaining = delta;
+        _overtimeSeconds = 0;
+        _completed = false;
+      } else {
+        _remaining = (_remaining + delta).clamp(0, 9999);
+        if (_remaining == 0) {
+          _onHitZero();
+        }
+      }
     });
-    if (_remaining == 0) _finish();
   }
 
   @override
@@ -172,6 +197,94 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
   Widget build(BuildContext context) {
     final total = widget.durationSeconds == 0 ? 1 : widget.durationSeconds;
     final progress = (_remaining / total).clamp(0.0, 1.0);
+    final clockText = _overtimeSeconds > 0
+        ? '+${formatRestClock(_overtimeSeconds)}'
+        : formatRestClock(_remaining);
+    final showNext = widget.showNextExerciseButton && widget.onNext != null;
+
+    if (widget.compact) {
+      return Card(
+        key: const ValueKey('rest-timer-bar'),
+        margin: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: CircularProgressIndicator(
+                      value: progress,
+                      strokeWidth: 4,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    clockText,
+                    key: const ValueKey('rest-clock-text'),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: _overtimeSeconds > 0
+                              ? Theme.of(context).colorScheme.error
+                              : null,
+                        ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      widget.nextUpText,
+                      key: const ValueKey('rest-next-up'),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  OutlinedButton(
+                    key: const ValueKey('rest-minus-15'),
+                    onPressed: () => _adjust(-15),
+                    child: const Text('-15s'),
+                  ),
+                  OutlinedButton(
+                    key: const ValueKey('rest-plus-15'),
+                    onPressed: () => _adjust(15),
+                    child: const Text('+15s'),
+                  ),
+                  TextButton(
+                    key: const ValueKey('rest-skip'),
+                    onPressed: () {
+                      _timer?.cancel();
+                      widget.onSkip();
+                    },
+                    child: const Text('Skip'),
+                  ),
+                  if (showNext)
+                    FilledButton(
+                      key: const ValueKey('rest-next'),
+                      onPressed: () {
+                        _timer?.cancel();
+                        widget.onNext!.call();
+                      },
+                      child: const Text('Next Exercise'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Card(
       key: const ValueKey('rest-timer-drawer'),
       margin: const EdgeInsets.all(8),
@@ -200,7 +313,7 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
                     ),
                   ),
                   Text(
-                    formatRestClock(_remaining),
+                    clockText,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                 ],
@@ -228,7 +341,7 @@ class _RestTimerDrawerState extends State<RestTimerDrawer> {
                   },
                   child: const Text('Skip'),
                 ),
-                if (widget.onNext != null)
+                if (showNext)
                   FilledButton(
                     key: const ValueKey('rest-next'),
                     onPressed: () {

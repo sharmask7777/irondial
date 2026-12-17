@@ -74,6 +74,20 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   final Map<int, String> _swappedFromByIndex = {};
   late List<List<rust.LoggedSet>> _loggedByIndex = [];
 
+  // Option A intra-set rep/break segments & live coaching state.
+  final Map<int, List<rust.RepSegment>> _activeSegmentsByIndex = {};
+  final Map<int, DateTime> _intraBreakStartedAtByIndex = {};
+  final Map<int, int> _intraBreakElapsedByIndex = {};
+  Timer? _intraBreakTimer;
+  final Map<int, String> _adviceByIndex = {};
+  final Map<int, List<rust.SetTarget>> _setTargetsByIndex = {};
+  DateTime? _restStartedAt;
+  final GlobalKey<RestTimerDrawerState> _restDrawerKey =
+      GlobalKey<RestTimerDrawerState>();
+  DateTime? _liveHoldStartedAt;
+  int _liveHoldSeconds = 0;
+  Timer? _liveHoldTimer;
+
   /// Cached "Last:" ghost lines per exercise id, built once in
   /// [_load] from completed-session history (never refetched per
   /// rebuild/render).
@@ -93,7 +107,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
 
   bool _showRest = false;
   int _restSeconds = 0;
-  int _restRunId = 0;
   String _nextUpText = '';
   bool _logging = false;
 
@@ -194,23 +207,22 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         for (final set in detail.sets) {
           if (set.isWarmup) continue;
           keys.add(set.exerciseId);
-          final swapped = set.swappedFromId;
-          if (swapped != null) keys.add(swapped);
         }
       }
       final result = <String, String>{};
       for (final key in keys) {
         for (final detail in details) {
           final matching = detail.sets
-              .where(
-                (s) =>
-                    !s.isWarmup &&
-                    (s.exerciseId == key || s.swappedFromId == key),
-              )
+              .where((s) => !s.isWarmup && s.exerciseId == key)
               .toList();
           if (matching.isEmpty) continue;
           final first = matching.first;
-          result[key] = first.weightLbs == 0
+          final isIso = _entries.any(
+            (e) =>
+                e.exercise.id == key &&
+                e.exercise.loadType == rust.LoadType.isometricSeconds,
+          );
+          result[key] = isIso
               ? 'Last: ${matching.map((s) => '${s.reps}s').join(', ')}'
               : 'Last: ${formatWeight(first.weightLbs, unit)} '
                     '× ${matching.map((s) => '${s.reps}').join(', ')}';
@@ -252,6 +264,8 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   @override
   void dispose() {
     _elapsedTimer?.cancel();
+    _intraBreakTimer?.cancel();
+    _liveHoldTimer?.cancel();
     final chimePlayer = _chimePlayer;
     _chimePlayer = null;
     if (chimePlayer != null) unawaited(chimePlayer.dispose());
@@ -399,6 +413,8 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             suggestedSets: express ? planned.expressSets : planned.targetSets,
             rationale: 'Template plan (no progression history).',
             warmupSets: warmups,
+            setTargets: const [],
+            advice: '',
           ),
         ),
       );
@@ -430,6 +446,22 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   }
 
   String _nextUpTextFor(int fromIndex) {
+    final loggedWorking = _loggedByIndex[fromIndex]
+        .where((s) => !s.isWarmup)
+        .length;
+    final suggestedSets = _entries[fromIndex].recommendation.suggestedSets;
+    if (loggedWorking < suggestedSets) {
+      final nextSetNum = loggedWorking + 1;
+      final ex = _effectiveExercise(fromIndex);
+      final w =
+          _weightByIndex[fromIndex] ??
+          _entries[fromIndex].recommendation.suggestedWeightLbs;
+      final r =
+          _repsByIndex[fromIndex] ??
+          _entries[fromIndex].recommendation.suggestedReps;
+      return 'Next Up: Set $nextSetNum of $suggestedSets · ${ex.name} · '
+          '${formatWeight(_snap(w), _unit)} × $r';
+    }
     if (fromIndex + 1 >= _entries.length) {
       return 'Next Up: Finish workout';
     }
@@ -449,15 +481,55 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     return 'Next Up: ${parts.join(' · ')}';
   }
 
-  Future<void> _logCurrentSet() async {
-    // A finished (e.g. resumed) session is view-only.
+  void _cancelIntraBreakTimer() {
+    _intraBreakTimer?.cancel();
+    _intraBreakTimer = null;
+    _intraBreakStartedAtByIndex.remove(_index);
+    _intraBreakElapsedByIndex.remove(_index);
+  }
+
+  void _cancelLiveHoldTimer() {
+    _liveHoldTimer?.cancel();
+    _liveHoldTimer = null;
+    _liveHoldStartedAt = null;
+  }
+
+  void _toggleLiveHold(int targetSeconds) {
+    if (_liveHoldStartedAt != null) {
+      final elapsed = DateTime.now()
+          .difference(_liveHoldStartedAt!)
+          .inSeconds
+          .clamp(1, 3600);
+      _cancelLiveHoldTimer();
+      setState(() {
+        _liveHoldSeconds = elapsed;
+        _repsByIndex[_index] = elapsed;
+      });
+      return;
+    }
+    _liveHoldStartedAt = DateTime.now();
+    _liveHoldSeconds = 0;
+    _liveHoldTimer?.cancel();
+    _liveHoldTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _liveHoldStartedAt == null) return;
+      final elapsed = DateTime.now().difference(_liveHoldStartedAt!).inSeconds;
+      setState(() {
+        _liveHoldSeconds = elapsed;
+        _repsByIndex[_index] = elapsed;
+      });
+    });
+    setState(() {});
+  }
+
+  void _logRepSegment() {
     if (_finished || _logging || _entries.isEmpty) return;
     final entry = _entries[_index];
     final exercise = _effectiveExercise(_index);
     final settings = _settings;
     final double weightLbs;
+    final double addedLbs = _addedByIndex[_index] ?? 0;
     if (exercise.loadType == rust.LoadType.bodyweight) {
-      weightLbs = (settings?.bodyweightLbs ?? 0) + (_addedByIndex[_index] ?? 0);
+      weightLbs = (settings?.bodyweightLbs ?? 0) + addedLbs;
     } else if (exercise.loadType == rust.LoadType.isometricSeconds) {
       weightLbs = 0;
     } else {
@@ -465,6 +537,103 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
           _weightByIndex[_index] ??
           _snap(entry.recommendation.suggestedWeightLbs);
     }
+    final reps = _repsByIndex[_index] ?? entry.planned.repMin;
+    final list = _activeSegmentsByIndex.putIfAbsent(_index, () => []);
+    final startedAt = _intraBreakStartedAtByIndex[_index];
+    if (list.isNotEmpty && startedAt != null) {
+      final elapsedTick = _intraBreakElapsedByIndex[_index] ?? 0;
+      final wallSec = DateTime.now().difference(startedAt).inSeconds;
+      final breakSec = (elapsedTick > wallSec ? elapsedTick : wallSec).clamp(
+        1,
+        3600,
+      );
+      final prev = list.removeLast();
+      list.add(
+        rust.RepSegment(
+          weightLbs: prev.weightLbs,
+          addedWeightLbs: prev.addedWeightLbs,
+          reps: prev.reps,
+          failedReps: prev.failedReps,
+          breakAfterSec: breakSec,
+        ),
+      );
+    }
+    list.add(
+      rust.RepSegment(
+        weightLbs: weightLbs,
+        addedWeightLbs: addedLbs,
+        reps: reps,
+        failedReps: 0,
+      ),
+    );
+    _intraBreakTimer?.cancel();
+    _intraBreakStartedAtByIndex[_index] = DateTime.now();
+    _intraBreakElapsedByIndex[_index] = 0;
+    _intraBreakTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final s = _intraBreakStartedAtByIndex[_index];
+      if (s == null) return;
+      setState(() {
+        _intraBreakElapsedByIndex[_index] =
+            (_intraBreakElapsedByIndex[_index] ?? 0) + 1;
+      });
+    });
+    setState(() {});
+  }
+
+  Future<void> _logCurrentSet() async {
+    // A finished (e.g. resumed) session is view-only.
+    if (_finished || _logging || _entries.isEmpty) return;
+    final entry = _entries[_index];
+    final exercise = _effectiveExercise(_index);
+    final settings = _settings;
+    final double addedLbs = _addedByIndex[_index] ?? 0;
+    final double weightLbs;
+    if (exercise.loadType == rust.LoadType.bodyweight) {
+      weightLbs = (settings?.bodyweightLbs ?? 0) + addedLbs;
+    } else if (exercise.loadType == rust.LoadType.isometricSeconds) {
+      weightLbs = 0;
+    } else {
+      weightLbs =
+          _weightByIndex[_index] ??
+          _snap(entry.recommendation.suggestedWeightLbs);
+    }
+
+    _cancelIntraBreakTimer();
+    final activeSegs = _activeSegmentsByIndex.remove(_index);
+    final isIso = exercise.loadType == rust.LoadType.isometricSeconds;
+    final int? holdDuration = isIso && _liveHoldSeconds > 0
+        ? _liveHoldSeconds
+        : null;
+    if (_liveHoldStartedAt != null) {
+      _cancelLiveHoldTimer();
+    }
+    final int defaultReps =
+        holdDuration ?? (_repsByIndex[_index] ?? entry.planned.repMin);
+    final List<rust.RepSegment> segments =
+        (activeSegs != null && activeSegs.isNotEmpty)
+        ? activeSegs
+        : [
+            rust.RepSegment(
+              weightLbs: weightLbs,
+              addedWeightLbs: addedLbs,
+              reps: defaultReps,
+              failedReps: 0,
+            ),
+          ];
+    final totalReps = segments.fold<int>(0, (sum, s) => sum + s.reps);
+    final topWeight = segments.first.weightLbs;
+    final isDropSet = segments.any((s) => s.weightLbs < topWeight);
+    final int? restBeforeSec = _showRest
+        ? (_restDrawerKey.currentState?.elapsedRestSeconds ??
+              (_restStartedAt != null
+                  ? DateTime.now()
+                      .difference(_restStartedAt!)
+                      .inSeconds
+                      .clamp(0, 3600)
+                  : null))
+        : null;
+
     final set = rust.LoggedSet(
       id: 'set-${DateTime.now().microsecondsSinceEpoch}',
       sessionId: widget.sessionId,
@@ -472,15 +641,20 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       swappedFromId: _swappedFromByIndex[_index],
       exerciseOrder: entry.exerciseOrder,
       setNumber: _nextSetNumber(_index),
-      weightLbs: weightLbs,
-      reps: _repsByIndex[_index] ?? entry.planned.repMin,
+      weightLbs: topWeight,
+      reps: totalReps,
       rir: _rirByIndex[_index] ?? 1,
       isWarmup: false,
+      setType: isDropSet ? rust.SetType.dropSet : rust.SetType.working,
+      repSegments: segments,
+      restBeforeSec: restBeforeSec,
+      setDurationSec: holdDuration,
       completedAt: DateTime.now().toUtc(),
     );
     setState(() => _logging = true);
+    final repo = ref.read(ironDialRepositoryProvider);
     try {
-      await ref.read(ironDialRepositoryProvider).logSet(set);
+      await repo.logSet(set);
     } catch (error) {
       if (!mounted) return;
       setState(() => _logging = false);
@@ -488,13 +662,49 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
           .showSnackBar(SnackBar(content: Text('Could not log set: $error')));
       return;
     }
+    rust.NextSetAdjustment? adjustment;
+    try {
+      final loggedCount = _loggedByIndex[_index]
+          .where((s) => !s.isWarmup)
+          .length;
+      final targets =
+          _setTargetsByIndex[_index] ?? entry.recommendation.setTargets;
+      final nextTarget = loggedCount < targets.length
+          ? targets[loggedCount]
+          : rust.SetTarget(
+              setNumber: loggedCount + 1,
+              weightLbs: entry.recommendation.suggestedWeightLbs,
+              targetReps: entry.recommendation.suggestedReps,
+              repMin: entry.planned.repMin,
+              repMax: entry.planned.repMax,
+              targetRir: entry.planned.targetRir,
+              restSeconds: _restSecondsFor(entry, exercise),
+              tempo: '',
+            );
+      adjustment = await repo.adaptNextSet(
+        exerciseId: exercise.id,
+        loggedSet: set,
+        nextTarget: nextTarget,
+      );
+    } catch (_) {
+      // Best-effort live adaptation.
+    }
     if (!mounted) return;
     setState(() {
       _logging = false;
       _loggedByIndex[_index].add(set);
+      if (adjustment != null) {
+        _weightByIndex[_index] = adjustment.suggestedWeightLbs;
+        if (adjustment.suggestedAddedWeightLbs != null) {
+          _addedByIndex[_index] = adjustment.suggestedAddedWeightLbs!;
+        }
+        _repsByIndex[_index] = adjustment.suggestedReps;
+        _adviceByIndex[_index] = adjustment.advice;
+      }
+      _liveHoldSeconds = 0;
       _restSeconds = _restSecondsFor(entry, exercise);
       _nextUpText = _nextUpTextFor(_index);
-      _restRunId++;
+      _restStartedAt = DateTime.now();
       _showRest = true;
     });
     if ((_settings?.hapticsEnabled ?? true)) {
@@ -521,6 +731,15 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       reps: warmup.$2,
       rir: 2,
       isWarmup: true,
+      setType: rust.SetType.warmup,
+      repSegments: [
+        rust.RepSegment(
+          weightLbs: warmup.$1,
+          addedWeightLbs: 0,
+          reps: warmup.$2,
+          failedReps: 0,
+        ),
+      ],
       completedAt: DateTime.now().toUtc(),
     );
     try {
@@ -589,7 +808,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                             ),
                             onTap: () {
                               Navigator.of(context).pop();
-                              _applySwap(candidate);
+                              unawaited(_applySwap(candidate));
                             },
                           ),
                       ],
@@ -603,15 +822,39 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     );
   }
 
-  void _applySwap(rust.ExerciseDefinition candidate) {
+  Future<void> _applySwap(rust.ExerciseDefinition candidate) async {
     final entry = _entries[_index];
+    _cancelIntraBreakTimer();
+    _cancelLiveHoldTimer();
+    _activeSegmentsByIndex.remove(_index);
+    rust.NextTargetRecommendation? rec;
+    try {
+      rec = await ref
+          .read(ironDialRepositoryProvider)
+          .recommendationForExercise(
+            exerciseId: candidate.id,
+            exerciseOrder: entry.exerciseOrder,
+            express: _isExpress,
+            forceDeload: _isDeload,
+            volumeTrim: false,
+          );
+    } catch (_) {
+      // Fall back to template defaults if recommendation lookup fails.
+    }
+    if (!mounted) return;
     setState(() {
       _swappedFromByIndex[_index] = entry.exercise.id;
       _exerciseByIndex[_index] = candidate;
-      _weightByIndex[_index] = _snap(entry.recommendation.suggestedWeightLbs);
-      _repsByIndex[_index] = entry.planned.repMin;
+      _weightByIndex[_index] = _snap(
+        rec?.suggestedWeightLbs ?? entry.recommendation.suggestedWeightLbs,
+      );
+      _repsByIndex[_index] = rec?.suggestedReps ?? entry.planned.repMin;
       _rirByIndex[_index] = entry.planned.targetRir.clamp(0, 3);
       _addedByIndex[_index] = 0;
+      if (rec != null) {
+        _adviceByIndex[_index] = rec.advice;
+        _setTargetsByIndex[_index] = rec.setTargets;
+      }
       _showRest = false;
     });
   }
@@ -751,15 +994,17 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     try {
       await ref.read(ironDialRepositoryProvider).updateSet(
             setId: set.id,
-            repSegments: [
-              rust.RepSegment(
-                weightLbs: weight,
-                addedWeightLbs: set.addedWeightLbs,
-                reps: reps,
-                failedReps: 0,
-                breakAfterSec: null,
-              ),
-            ],
+            repSegments: set.repSegments.length > 1
+                ? set.repSegments
+                : [
+                    rust.RepSegment(
+                      weightLbs: weight,
+                      addedWeightLbs: set.addedWeightLbs,
+                      reps: reps,
+                      failedReps: 0,
+                      breakAfterSec: null,
+                    ),
+                  ],
             addedWeightLbs: set.addedWeightLbs,
             setType: set.setType,
             rir: rir,
@@ -786,6 +1031,20 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
           reps: reps,
           rir: rir,
           isWarmup: set.isWarmup,
+          setType: set.setType,
+          repSegments: set.repSegments.length > 1
+              ? set.repSegments
+              : [
+                  rust.RepSegment(
+                    weightLbs: weight,
+                    addedWeightLbs: set.addedWeightLbs,
+                    reps: reps,
+                    failedReps: 0,
+                  ),
+                ],
+          addedWeightLbs: set.addedWeightLbs,
+          restBeforeSec: set.restBeforeSec,
+          setDurationSec: set.setDurationSec,
           completedAt: set.completedAt,
         );
       }
@@ -1406,34 +1665,43 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             ],
           ),
         ),
-        if (_showRest)
-          RestTimerDrawer(
-            key: ValueKey('rest-run-$_restRunId'),
-            durationSeconds: _restSeconds,
-            nextUpText: _nextUpText,
-            soundEnabled: settings?.soundEnabled ?? true,
-            hapticsEnabled: settings?.hapticsEnabled ?? true,
-            audioPlayer: _ownedChimePlayer,
-            onComplete: () {
-              if (mounted) setState(() => _showRest = false);
-            },
-            onSkip: () {
-              if (mounted) setState(() => _showRest = false);
-            },
-            onNext: () {
-              if (!mounted) return;
-              setState(() {
-                _showRest = false;
-                if (_index + 1 < _entries.length) _index++;
-              });
-            },
-          ),
-        // Thumb-zone logger. Hidden while the rest drawer is open
-        // (Skip/complete/Next closes the drawer and brings it back)
-        // and on a finished session (view-only: no LOG controls);
-        // this also keeps small screens within the viewport.
-        if (!_showRest && !_finished)
-          Card(
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_showRest)
+                  RestTimerDrawer(
+                    key: _restDrawerKey,
+                    durationSeconds: _restSeconds,
+                    nextUpText: _nextUpText,
+                    compact: true,
+                    showNextExerciseButton:
+                        _loggedByIndex[_index]
+                            .where((s) => !s.isWarmup)
+                            .length >=
+                        rec.suggestedSets,
+                    soundEnabled: settings?.soundEnabled ?? true,
+                    hapticsEnabled: settings?.hapticsEnabled ?? true,
+                    audioPlayer: _ownedChimePlayer,
+                    onComplete: () {},
+                    onSkip: () {
+                      if (mounted) setState(() => _showRest = false);
+                    },
+                    onNext: () {
+                      if (!mounted) return;
+                      _cancelIntraBreakTimer();
+                      _cancelLiveHoldTimer();
+                      setState(() {
+                        _showRest = false;
+                        if (_index + 1 < _entries.length) _index++;
+                      });
+                    },
+                  ),
+                // Thumb-zone logger: stays visible during non-blocking rest,
+                // hidden only on a finished session (view-only).
+                if (!_finished)
+                  Card(
             margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -1541,15 +1809,121 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  FilledButton(
-                    key: const ValueKey('log-set-button'),
-                    onPressed: _logging ? null : _logCurrentSet,
-                    child: const Text('✓ LOG SET'),
+                  if ((_adviceByIndex[_index] ?? rec.advice).isNotEmpty)
+                    Container(
+                      key: const ValueKey('trainer-advice-banner'),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _adviceByIndex[_index] ?? rec.advice,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  if ((_activeSegmentsByIndex[_index] ?? const []).isNotEmpty)
+                    Padding(
+                      key: const ValueKey('in-set-timeline'),
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final seg
+                              in _activeSegmentsByIndex[_index]!) ...[
+                            Chip(
+                              label: Text(
+                                '${formatWeight(seg.weightLbs, _unit)} × ${seg.reps}',
+                              ),
+                            ),
+                            if (seg.breakAfterSec != null)
+                              Chip(
+                                label: Text('⏱ ${seg.breakAfterSec}s'),
+                              ),
+                          ],
+                          if (_intraBreakStartedAtByIndex[_index] != null)
+                            Chip(
+                              label: Text(
+                                'Break: ${formatRestClock(_intraBreakElapsedByIndex[_index] ?? 0)}',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (exercise.loadType == rust.LoadType.isometricSeconds)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: OutlinedButton.icon(
+                        key: _liveHoldStartedAt == null
+                            ? const ValueKey('hold-start-button')
+                            : const ValueKey('hold-stop-button'),
+                        onPressed: () =>
+                            _toggleLiveHold(entry.planned.repMin),
+                        icon: Icon(
+                          _liveHoldStartedAt == null
+                              ? Icons.play_arrow
+                              : Icons.stop,
+                        ),
+                        label: Text(
+                          _liveHoldStartedAt == null
+                              ? 'Start Hold (${_liveHoldSeconds > 0 ? '${_liveHoldSeconds}s' : '${entry.planned.repMin}s'})'
+                              : 'Stop (${_liveHoldSeconds}s)',
+                        ),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final preset in const [1, 2, 3, 5])
+                            ActionChip(
+                              key: ValueKey('rep-preset-$preset'),
+                              label: Text('$preset ${preset == 1 ? 'rep' : 'reps'}'),
+                              onPressed: () =>
+                                  setState(() => _repsByIndex[_index] = preset),
+                            ),
+                        ],
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      if (exercise.loadType !=
+                          rust.LoadType.isometricSeconds) ...[
+                        Expanded(
+                          child: FilledButton.tonal(
+                            key: const ValueKey('log-rep-break-button'),
+                            onPressed: _logging ? null : _logRepSegment,
+                            child: const Text('LOG REP(S) & START BREAK'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: FilledButton(
+                          key: const ValueKey('log-set-button'),
+                          onPressed: _logging ? null : _logCurrentSet,
+                          child: const Text('FINISH SET → NEXT SET'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
