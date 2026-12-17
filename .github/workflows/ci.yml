@@ -255,7 +255,8 @@ jobs:
           set +e
           maestro test .maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml .maestro/05_howto.yaml .maestro/06_regimen.yaml
           RC=$?
-          adb logcat -d > maestro-logcat.txt 2>/dev/null || true
+          # Bounded diagnostics dump: adb can hang when the emulator is gone.
+          timeout 20 adb logcat -d > maestro-logcat.txt 2>/dev/null || true
           echo "Maestro exited with code $RC"
           exit "$RC"
           EOS
@@ -290,8 +291,10 @@ jobs:
           # so this usually captures nothing; the Maestro runner already
           # dumped logcat while the emulator was up. Only dump here if
           # that file is missing/empty, and never fail the job on it.
+          # Bound adb: if the emulator runner failed before starting the
+          # emulator, `adb logcat -d` can block forever and strand the job.
           if [ ! -s maestro-logcat.txt ]; then
-            adb logcat -d > maestro-logcat.txt 2>/dev/null || true
+            timeout 20 adb logcat -d > maestro-logcat.txt 2>/dev/null || true
           fi
       - name: Upload Maestro Android diagnostics
         if: always()
