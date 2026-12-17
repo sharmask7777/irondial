@@ -268,29 +268,30 @@ jobs:
             done
             return 1
           }
-          # Run each flow in its own invocation and retry a failed flow once
-          # after waiting for the device to recover. A single adb transport
-          # hiccup then cannot fail every remaining flow in milliseconds,
-          # and the one retry absorbs transient emulator/adb offline races
-          # while a real assertion failure still fails both attempts.
+          # Run each flow in its own invocation and retry a failed flow up to
+          # two times after waiting for the device to recover. A single adb
+          # transport hiccup then cannot fail every remaining flow in
+          # milliseconds, and the retries absorb transient emulator/adb
+          # offline races while a real assertion failure still fails all
+          # attempts.
           run_flow() {
             local flow="$1"
             local name attempt rc
             name="$(basename "$flow" .yaml)"
-            for attempt in 1 2; do
-              wait_for_device_online || echo "[maestro] device still offline before $name (attempt $attempt/2)"
-              echo "[maestro] running $name (attempt $attempt/2)"
+            for attempt in 1 2 3; do
+              wait_for_device_online || echo "[maestro] device still offline before $name (attempt $attempt/3)"
+              echo "[maestro] running $name (attempt $attempt/3)"
               timeout 240 maestro test "$flow"
               rc=$?
               if [ "$rc" -eq 0 ]; then
                 return 0
               fi
-              if [ "$attempt" -lt 2 ]; then
-                echo "[maestro] $name failed (rc=$rc); waiting for device and retrying once"
+              if [ "$attempt" -lt 3 ]; then
+                echo "[maestro] $name failed (rc=$rc); waiting for device and retrying"
                 sleep 2
               fi
             done
-            echo "[maestro] $name failed after 2 attempts"
+            echo "[maestro] $name failed after 3 attempts"
             return 1
           }
           # Suppress new system ANR/crash dialogs (Pixel Launcher / System UI
