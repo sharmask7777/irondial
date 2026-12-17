@@ -281,8 +281,11 @@ void main() {
     };
     fake.best1RmByExercise['flat_db_press'] = 27.5;
 
-    final now = DateTime.now();
-    final weekAgo = now.subtract(const Duration(days: 7));
+    final today = DateTime.now();
+    // Pin session times to local noon so endedAt can never roll into
+    // tomorrow (and shift the heatmap day) when tests run near midnight.
+    final noonToday = DateTime(today.year, today.month, today.day, 12);
+    final weekAgo = noonToday.subtract(const Duration(days: 7));
     fake.sessions.addAll([
       _session(
         id: 'hist-a1',
@@ -291,8 +294,8 @@ void main() {
       ),
       _session(
         id: 'hist-a2',
-        startedAt: now,
-        endedAt: now.add(const Duration(minutes: 30)),
+        startedAt: noonToday,
+        endedAt: noonToday.add(const Duration(minutes: 30)),
       ),
     ]);
     fake.loggedSets.addAll([
@@ -335,9 +338,9 @@ void main() {
 
     // Heatmap: today's seeded session shades today; tapping shows it.
     final todayKey =
-        'heatmap-day-${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
+        'heatmap-day-${today.year.toString().padLeft(4, '0')}-'
+        '${today.month.toString().padLeft(2, '0')}-'
+        '${today.day.toString().padLeft(2, '0')}';
     await _scrollUntilFound(
       tester,
       find.byKey(const ValueKey('heatmap-month-label')),
