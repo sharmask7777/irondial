@@ -96,9 +96,10 @@ use std::collections::HashSet;
 /// Backup format version written by `export_backup`. Import additionally
 /// accepts version 1 (tracker sections optional, settings without
 /// `sleep_target_minutes` allowed — see module docs).
-pub const BACKUP_SCHEMA_VERSION: u32 = 2;
+pub const BACKUP_SCHEMA_VERSION: u32 = 3;
 
-/// The older backup version still accepted by `import_backup`.
+/// Older backup versions still accepted by `import_backup`.
+const BACKUP_SCHEMA_VERSION_V2: u32 = 2;
 const BACKUP_SCHEMA_VERSION_V1: u32 = 1;
 
 /// Accepted range for `UserSettings.sleep_target_minutes` in a backup:
@@ -117,7 +118,8 @@ const SLEEP_TARGET_MAX_MINUTES: u16 = 1440;
 /// for spreadsheet pivots.
 pub const CSV_HEADER: &str = "session_id,started_at,ended_at,template_id,exercise_id,\
      swapped_from_id,exercise_order,set_number,weight_lbs,reps,rir,is_warmup,\
-     completed_at,is_deload,is_express,perceived_fatigue";
+     completed_at,is_deload,is_express,perceived_fatigue,\
+     set_type,added_weight_lbs,rest_before_sec,set_duration_sec,rep_segments";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PortabilityError {
@@ -498,6 +500,7 @@ fn backup_schema_version(top: &Map<String, Value>) -> PortabilityResult<u64> {
     match top["schema_version"].as_u64() {
         Some(version)
             if version == u64::from(BACKUP_SCHEMA_VERSION_V1)
+                || version == u64::from(BACKUP_SCHEMA_VERSION_V2)
                 || version == u64::from(BACKUP_SCHEMA_VERSION) =>
         {
             Ok(version)
@@ -518,7 +521,7 @@ fn validate_tracker_sections_present(
     top: &Map<String, Value>,
     version: u64,
 ) -> PortabilityResult<()> {
-    if version == u64::from(BACKUP_SCHEMA_VERSION) {
+    if version >= u64::from(BACKUP_SCHEMA_VERSION_V2) {
         let missing_tracker: Vec<&str> = TRACKER_TOP_LEVEL_FIELDS
             .iter()
             .filter(|field| !top.contains_key(**field))
@@ -526,7 +529,7 @@ fn validate_tracker_sections_present(
             .collect();
         if !missing_tracker.is_empty() {
             return Err(invalid(format!(
-                "backup schema_version 2 missing required section(s): {}",
+                "backup schema_version {version} missing required section(s): {}",
                 missing_tracker.join(", ")
             )));
         }
@@ -636,11 +639,35 @@ fn validate_contents(backup: &Backup) -> PortabilityResult<()> {
             )));
         }
         for set in &entry.sets {
-            if !set.weight_lbs.is_finite() {
+            if !set.weight_lbs.is_finite() || set.weight_lbs < 0.0 {
                 return Err(invalid(format!(
-                    "set {} has a non-finite weight_lbs",
+                    "set {} has an invalid weight_lbs",
                     set.id
                 )));
+            }
+            if let Some(added) = set.added_weight_lbs {
+                if !added.is_finite() || added < 0.0 {
+                    return Err(invalid(format!(
+                        "set {} has an invalid added_weight_lbs",
+                        set.id
+                    )));
+                }
+            }
+            for seg in &set.rep_segments {
+                if !seg.weight_lbs.is_finite() || seg.weight_lbs < 0.0 {
+                    return Err(invalid(format!(
+                        "set {} has a rep_segment with invalid weight_lbs",
+                        set.id
+                    )));
+                }
+                if let Some(added) = seg.added_weight_lbs {
+                    if !added.is_finite() || added < 0.0 {
+                        return Err(invalid(format!(
+                            "set {} has a rep_segment with invalid added_weight_lbs",
+                            set.id
+                        )));
+                    }
+                }
             }
             if set.session_id != session.id {
                 return Err(invalid(format!(
@@ -810,6 +837,18 @@ pub fn export_csv(db: &IronDb) -> PortabilityResult<String> {
                 session
                     .perceived_fatigue
                     .map_or_default(|fatigue| fatigue.to_string()),
+                match set.set_type {
+                    crate::models::SetType::Warmup => "warmup".to_string(),
+                    crate::models::SetType::Working => "working".to_string(),
+                    crate::models::SetType::DropSet => "drop_set".to_string(),
+                },
+                set.added_weight_lbs
+                    .map_or_default(format_weight),
+                set.rest_before_sec
+                    .map_or_default(|sec| sec.to_string()),
+                set.set_duration_sec
+                    .map_or_default(|sec| sec.to_string()),
+                serde_json::to_string(&set.rep_segments).unwrap_or_default(),
             ];
             out.push('\n');
             out.push_str(

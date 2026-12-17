@@ -75,6 +75,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             rir: 1,
             is_warmup: false,
             completed_at: ts(10, 5),
+        set_type: iron_core::models::SetType::Working,
+        added_weight_lbs: None,
+        rest_before_sec: None,
+        set_duration_sec: None,
+        rep_segments: Vec::new(),
         },
         LoggedSet {
             id: "cli-harness-set-2".to_string(),
@@ -88,6 +93,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             rir: 2,
             is_warmup: false,
             completed_at: ts(10, 10),
+        set_type: iron_core::models::SetType::Working,
+        added_weight_lbs: None,
+        rest_before_sec: None,
+        set_duration_sec: None,
+        rep_segments: Vec::new(),
         },
     ];
     for set in &sets {

@@ -67,6 +67,11 @@ fn logged(
         rir,
         is_warmup,
         completed_at: ts(7),
+        set_type: iron_core::models::SetType::Working,
+        added_weight_lbs: None,
+        rest_before_sec: None,
+        set_duration_sec: None,
+        rep_segments: Vec::new(),
     }
 }
 

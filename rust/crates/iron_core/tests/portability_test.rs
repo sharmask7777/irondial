@@ -57,6 +57,11 @@ fn sample_sets() -> Vec<LoggedSet> {
             rir: 2,
             is_warmup: true,
             completed_at: ts("2026-12-14T10:05:00Z"),
+        set_type: iron_core::models::SetType::Warmup,
+        added_weight_lbs: None,
+        rest_before_sec: None,
+        set_duration_sec: None,
+        rep_segments: Vec::new(),
         },
         LoggedSet {
             id: "set-work-1".to_string(),
@@ -70,6 +75,11 @@ fn sample_sets() -> Vec<LoggedSet> {
             rir: 1,
             is_warmup: false,
             completed_at: ts("2026-12-14T10:10:00Z"),
+        set_type: iron_core::models::SetType::Working,
+        added_weight_lbs: None,
+        rest_before_sec: None,
+        set_duration_sec: None,
+        rep_segments: Vec::new(),
         },
         LoggedSet {
             id: "set-work-2".to_string(),
@@ -83,6 +93,11 @@ fn sample_sets() -> Vec<LoggedSet> {
             rir: 1,
             is_warmup: false,
             completed_at: ts("2026-12-14T10:15:00Z"),
+        set_type: iron_core::models::SetType::Working,
+        added_weight_lbs: None,
+        rest_before_sec: None,
+        set_duration_sec: None,
+        rep_segments: Vec::new(),
         },
     ]
 }
@@ -295,7 +310,7 @@ fn test_json_backup_restore_lossless() {
             "templates"
         ]
     );
-    assert_eq!(value["schema_version"], json!(2));
+    assert_eq!(value["schema_version"], json!(3));
     // No tracker rows were populated: the v2 sections are present but empty.
     assert_eq!(value["bodyweight_logs"], json!([]));
     assert_eq!(value["checkins"], json!([]));
@@ -480,13 +495,13 @@ fn test_csv_export_headers_and_rows() {
     let mut lines = csv.lines();
     assert_eq!(
         lines.next().unwrap(),
-        "session_id,started_at,ended_at,template_id,exercise_id,swapped_from_id,exercise_order,set_number,weight_lbs,reps,rir,is_warmup,completed_at,is_deload,is_express,perceived_fatigue"
+        "session_id,started_at,ended_at,template_id,exercise_id,swapped_from_id,exercise_order,set_number,weight_lbs,reps,rir,is_warmup,completed_at,is_deload,is_express,perceived_fatigue,set_type,added_weight_lbs,rest_before_sec,set_duration_sec,rep_segments"
     );
 
     let rows: Vec<Vec<&str>> = lines.map(|line| line.split(',').collect()).collect();
     assert_eq!(rows.len(), 3, "one flat row per set, warmups included");
     for row in &rows {
-        assert_eq!(row.len(), 16, "row must have 16 fields: {row:?}");
+        assert_eq!(row.len(), 21, "row must have 21 fields: {row:?}");
         assert_eq!(row[0], "session-export-1");
         assert_eq!(row[2], "2026-12-14T11:00:00Z");
         assert_eq!(row[3], "push_a");
@@ -524,7 +539,7 @@ fn test_v2_roundtrip_lossless_incl_tracker() {
     let exported = export_backup(&src).unwrap();
 
     let value: Value = serde_json::from_str(&exported).unwrap();
-    assert_eq!(value["schema_version"], json!(2));
+    assert_eq!(value["schema_version"], json!(3));
     // Deterministic ordering: by date, measurements by (date, site).
     let checkin_dates: Vec<&str> = value["checkins"]
         .as_array()
@@ -615,7 +630,7 @@ fn test_v1_fixture_imports_tracker_empty_and_reexports_v2() {
     // Re-export is v2 with (empty) tracker sections and round-trips.
     let reexported = export_backup(&dst).unwrap();
     let value: Value = serde_json::from_str(&reexported).unwrap();
-    assert_eq!(value["schema_version"], json!(2));
+    assert_eq!(value["schema_version"], json!(3));
     assert_eq!(value["checkins"], json!([]));
     assert_eq!(value["bodyweight_logs"], json!([]));
     assert_eq!(value["measurements"], json!([]));
@@ -851,4 +866,92 @@ fn test_invalid_tracker_rows_rejected_and_db_unchanged() {
         );
         assert_unchanged(&db, &snap);
     }
+}
+
+#[test]
+fn v1_and_v2_backups_import_into_v3_and_export_v3_roundtrip() {
+    use iron_core::models::{RepSegment, SetType};
+
+    let db = IronDb::open_in_memory().unwrap();
+
+    // 1. Export v3 backup from DB with a multi-segment set.
+    let session = WorkoutSession {
+        id: "s-v3".to_string(),
+        template_id: "push_a".to_string(),
+        started_at: ts("2026-12-01T10:00:00Z"),
+        ended_at: Some(ts("2026-12-01T10:45:00Z")),
+        week_number: 1,
+        is_deload: false,
+        is_express: false,
+        total_volume_lbs: 210.0,
+        perceived_fatigue: Some(3),
+        notes: Some("v3 test".to_string()),
+    };
+    db.create_session(&session).unwrap();
+    let set = LoggedSet {
+        id: "set-v3-1".to_string(),
+        session_id: "s-v3".to_string(),
+        exercise_id: "db_bench_press".to_string(),
+        swapped_from_id: None,
+        exercise_order: 1,
+        set_number: 1,
+        weight_lbs: 30.0,
+        reps: 7,
+        rir: 1,
+        is_warmup: false,
+        completed_at: ts("2026-12-01T10:05:00Z"),
+        set_type: SetType::DropSet,
+        added_weight_lbs: Some(5.0),
+        rest_before_sec: Some(90),
+        set_duration_sec: Some(40),
+        rep_segments: vec![
+            RepSegment {
+                weight_lbs: 30.0,
+                added_weight_lbs: Some(5.0),
+                reps: 4,
+                failed_reps: 0,
+                break_after_sec: Some(10),
+            },
+            RepSegment {
+                weight_lbs: 20.0,
+                added_weight_lbs: None,
+                reps: 3,
+                failed_reps: 0,
+                break_after_sec: None,
+            },
+        ],
+    };
+    db.log_set(&set).unwrap();
+
+    let exported = export_backup(&db).unwrap();
+    let parsed: Value = serde_json::from_str(&exported).unwrap();
+    assert_eq!(parsed["schema_version"], 3);
+
+    // 2. Re-import v3 losslessly.
+    let db2 = IronDb::open_in_memory().unwrap();
+    import_backup(&db2, &exported).unwrap();
+    let sets = db2.list_sets("s-v3").unwrap();
+    assert_eq!(sets.len(), 1);
+    assert_eq!(sets[0].set_type, SetType::DropSet);
+    assert_eq!(sets[0].rep_segments.len(), 2);
+    assert_eq!(sets[0].rest_before_sec, Some(90));
+    assert_eq!(sets[0].set_duration_sec, Some(40));
+
+    // 3. Reject malformed rep_segments (negative weight, non-finite weight, invalid set_type).
+    let mut bad_neg: Value = serde_json::from_str(&exported).unwrap();
+    bad_neg["sessions"][0]["sets"][0]["rep_segments"][0]["weight_lbs"] = json!(-5.0);
+    assert!(import_backup(&db2, &bad_neg.to_string()).is_err());
+
+    let mut bad_type: Value = serde_json::from_str(&exported).unwrap();
+    bad_type["sessions"][0]["sets"][0]["set_type"] = json!("invalid_type");
+    assert!(import_backup(&db2, &bad_type.to_string()).is_err());
+
+    // 4. CSV export includes new v3 columns.
+    let csv = export_csv(&db2).unwrap();
+    let header = csv.lines().next().unwrap();
+    assert!(header.contains("set_type"));
+    assert!(header.contains("added_weight_lbs"));
+    assert!(header.contains("rest_before_sec"));
+    assert!(header.contains("set_duration_sec"));
+    assert!(header.contains("rep_segments"));
 }

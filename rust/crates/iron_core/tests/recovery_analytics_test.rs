@@ -90,6 +90,15 @@ fn set_full(
         rir: 1,
         is_warmup,
         completed_at,
+        set_type: if is_warmup {
+            iron_core::models::SetType::Warmup
+        } else {
+            iron_core::models::SetType::Working
+        },
+        added_weight_lbs: None,
+        rest_before_sec: None,
+        set_duration_sec: None,
+        rep_segments: Vec::new(),
     }
 }
 

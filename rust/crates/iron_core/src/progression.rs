@@ -139,6 +139,9 @@ fn build(
         } else {
             Vec::new()
         },
+        suggested_added_weight_lbs: None,
+        advice: String::new(),
+        set_targets: Vec::new(),
     }
 }
 

@@ -16,10 +16,11 @@ pub use db::{IronDb, IronDbError, IronDbResult, SessionDetail};
 pub use dial::{lbs_to_display_kg, sanitize_increments, snap_to_dial, step_dial};
 pub use models::{
     BenchAngle, BodyweightLog, BodyweightTrendPoint, DayCheckin, DipBarHeight, ExerciseDefinition,
-    KneeLoad, LoadType, LoggedSet, Measurement, MeasurementSite, MuscleGroup,
+    KneeLoad, LoadType, LoggedSet, Measurement, MeasurementSite, MuscleGroup, NextSetAdjustment,
     NextTargetRecommendation, PlannedExercise, ReadinessBand, ReadinessContributor,
-    ReadinessReport, RecoveryZone, SplitMode, UserSettings, WeightUnit, WorkoutSession,
-    WorkoutTemplate, DEFAULT_POWERBELL_INCREMENTS_LBS, DIP_BAR_MAX_LOAD_LBS,
+    ReadinessReport, RecoveryZone, RepSegment, SetTarget, SetType, SplitMode, UserSettings,
+    WeightUnit, WorkoutSession, WorkoutTemplate, DEFAULT_POWERBELL_INCREMENTS_LBS,
+    DIP_BAR_MAX_LOAD_LBS,
 };
 pub use portability::{
     export_backup, export_csv, import_backup, PortabilityError, PortabilityResult,
