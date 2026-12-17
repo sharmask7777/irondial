@@ -1,6 +1,6 @@
 use crate::models::{
     BodyweightLog, DayCheckin, ExerciseDefinition, LoggedSet, Measurement, MeasurementSite,
-    UserSettings, WorkoutSession, WorkoutTemplate,
+    RepSegment, SetType, UserSettings, WorkoutSession, WorkoutTemplate,
 };
 use crate::seed;
 use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
@@ -44,6 +44,14 @@ pub struct SessionDetail {
 
 const MIGRATION_V1: i64 = 1;
 const MIGRATION_V2: i64 = 2;
+const MIGRATION_V3: i64 = 3;
+const SCHEMA_V3: &str = "
+ALTER TABLE logged_sets ADD COLUMN set_type TEXT NOT NULL DEFAULT 'working';
+ALTER TABLE logged_sets ADD COLUMN added_weight_lbs REAL;
+ALTER TABLE logged_sets ADD COLUMN rest_before_sec INTEGER;
+ALTER TABLE logged_sets ADD COLUMN set_duration_sec INTEGER;
+ALTER TABLE logged_sets ADD COLUMN rep_segments_json TEXT NOT NULL DEFAULT '[]';
+";
 
 /// SPEC §5.2 schema. `idx_sets_exercise_completed` covers
 /// `(exercise_id, completed_at)` — the lookup the progression/recovery
@@ -134,7 +142,8 @@ CREATE TABLE IF NOT EXISTS measurements(
 const SESSION_COLUMNS: &str = "id, template_id, started_at, ended_at, week_number, \
     is_deload, is_express, total_volume_lbs, perceived_fatigue, notes";
 const SET_COLUMNS: &str = "id, session_id, exercise_id, swapped_from_id, exercise_order, \
-    set_number, weight_lbs, reps, rir, is_warmup, completed_at";
+    set_number, weight_lbs, reps, rir, is_warmup, completed_at, set_type, added_weight_lbs, \
+    rest_before_sec, set_duration_sec, rep_segments_json";
 const CHECKIN_COLUMNS: &str = "date, sleep_minutes, sleep_quality, soreness, \
     joint_pain, morning_fatigue, notes, created_at";
 const BODYWEIGHT_COLUMNS: &str = "date, weight_lbs, created_at";
@@ -224,6 +233,9 @@ impl IronDb {
         }
         if current < MIGRATION_V2 {
             self.apply_migration(MIGRATION_V2, SCHEMA_V2)?;
+        }
+        if current < MIGRATION_V3 {
+            self.apply_migration(MIGRATION_V3, SCHEMA_V3)?;
         }
         Ok(())
     }
@@ -370,23 +382,35 @@ impl IronDb {
     /// (open/migrate errors, SQLite constraint violations, unknown
     /// session/set/exercise/template ids, or corrupt stored data).
     pub fn log_set(&self, set: &LoggedSet) -> IronDbResult<()> {
+        let normalized = set.normalized();
+        let set_type_str = match normalized.set_type {
+            SetType::Warmup => "warmup",
+            SetType::Working => "working",
+            SetType::DropSet => "drop_set",
+        };
+        let rep_segments_json = serde_json::to_string(&normalized.rep_segments)?;
         self.conn.execute(
             &format!(
                 "INSERT INTO logged_sets({SET_COLUMNS}) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"
             ),
             params![
-                set.id,
-                set.session_id,
-                set.exercise_id,
-                set.swapped_from_id,
-                i64::from(set.exercise_order),
-                i64::from(set.set_number),
-                set.weight_lbs,
-                i64::from(set.reps),
-                i64::from(set.rir),
-                i64::from(set.is_warmup),
-                format_ts(&set.completed_at),
+                normalized.id,
+                normalized.session_id,
+                normalized.exercise_id,
+                normalized.swapped_from_id,
+                i64::from(normalized.exercise_order),
+                i64::from(normalized.set_number),
+                normalized.weight_lbs,
+                i64::from(normalized.reps),
+                i64::from(normalized.rir),
+                i64::from(normalized.is_warmup),
+                format_ts(&normalized.completed_at),
+                set_type_str,
+                normalized.added_weight_lbs,
+                normalized.rest_before_sec.map(i64::from),
+                normalized.set_duration_sec.map(i64::from),
+                rep_segments_json,
             ],
         )?;
         Ok(())
@@ -482,6 +506,107 @@ impl IronDb {
             });
         }
         Ok(())
+    }
+
+    /// Update a logged set's `rep_segments`, `added_weight_lbs`, `set_type`, and `rir`,
+    /// recomputing `weight_lbs` and `reps` atomically from `rep_segments`.
+    /// Preserves `exercise_id`, `set_number`, and `Warmup` immutability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IronDbError`] if `rep_segments` is empty, any weight is
+    /// non-finite or negative, or `set_id` is not found.
+    pub fn update_set_segments(
+        &self,
+        set_id: &str,
+        rep_segments: &[RepSegment],
+        added_weight_lbs: Option<f64>,
+        set_type: SetType,
+        rir: u8,
+    ) -> IronDbResult<LoggedSet> {
+        if rep_segments.is_empty() {
+            return Err(IronDbError::InvalidInput(
+                "rep_segments must not be empty".to_string(),
+            ));
+        }
+        for seg in rep_segments {
+            if !seg.weight_lbs.is_finite() || seg.weight_lbs < 0.0 {
+                return Err(IronDbError::InvalidInput(format!(
+                    "segment weight_lbs must be finite and >= 0, got {}",
+                    seg.weight_lbs
+                )));
+            }
+            if let Some(added) = seg.added_weight_lbs {
+                if !added.is_finite() || added < 0.0 {
+                    return Err(IronDbError::InvalidInput(format!(
+                        "segment added_weight_lbs must be finite and >= 0, got {added}"
+                    )));
+                }
+            }
+        }
+        if let Some(added) = added_weight_lbs {
+            if !added.is_finite() || added < 0.0 {
+                return Err(IronDbError::InvalidInput(format!(
+                    "added_weight_lbs must be finite and >= 0, got {added}"
+                )));
+            }
+        }
+
+        let existing: LoggedSet = self
+            .conn
+            .query_row(
+                &format!("SELECT {SET_COLUMNS} FROM logged_sets WHERE id = ?1"),
+                params![set_id],
+                |row| Ok(set_from_row(row)),
+            )
+            .optional()?
+            .transpose()?
+            .ok_or_else(|| IronDbError::SetNotFound {
+                id: set_id.to_string(),
+            })?;
+
+        let effective_type = if existing.is_warmup {
+            SetType::Warmup
+        } else {
+            set_type
+        };
+        let is_warmup = effective_type == SetType::Warmup;
+        let set_type_str = match effective_type {
+            SetType::Warmup => "warmup",
+            SetType::Working => "working",
+            SetType::DropSet => "drop_set",
+        };
+        let weight_lbs = rep_segments[0].weight_lbs;
+        let reps: u32 = rep_segments.iter().map(|s| s.reps).sum();
+        let rep_segments_json = serde_json::to_string(rep_segments)?;
+
+        self.conn.execute(
+            "UPDATE logged_sets \
+             SET weight_lbs = ?1, reps = ?2, rir = ?3, set_type = ?4, is_warmup = ?5, \
+                 added_weight_lbs = ?6, rep_segments_json = ?7 \
+             WHERE id = ?8",
+            params![
+                weight_lbs,
+                i64::from(reps),
+                i64::from(rir),
+                set_type_str,
+                i64::from(is_warmup),
+                added_weight_lbs,
+                rep_segments_json,
+                set_id,
+            ],
+        )?;
+
+        Ok(LoggedSet {
+            weight_lbs,
+            reps,
+            rir,
+            is_warmup,
+            set_type: effective_type,
+            added_weight_lbs,
+            rep_segments: rep_segments.to_vec(),
+            ..existing
+        })
     }
 
     /// Delete one logged set by id. Errors on unknown set ids.
@@ -1051,6 +1176,26 @@ fn set_from_row(row: &Row) -> IronDbResult<LoggedSet> {
     let rir: i64 = row.get(8)?;
     let is_warmup: i64 = row.get(9)?;
     let completed_at: String = row.get(10)?;
+    let set_type_str: String = row.get(11)?;
+    let added_weight_lbs: Option<f64> = row.get(12)?;
+    let rest_before_sec: Option<i64> = row.get(13)?;
+    let set_duration_sec: Option<i64> = row.get(14)?;
+    let rep_segments_json: String = row.get(15)?;
+
+    let is_warmup_bool = is_warmup != 0;
+    let set_type = match set_type_str.as_str() {
+        "warmup" => SetType::Warmup,
+        "drop_set" => SetType::DropSet,
+        _ => {
+            if is_warmup_bool {
+                SetType::Warmup
+            } else {
+                SetType::Working
+            }
+        }
+    };
+    let rep_segments: Vec<RepSegment> = serde_json::from_str(&rep_segments_json)?;
+
     Ok(LoggedSet {
         id,
         session_id,
@@ -1061,8 +1206,17 @@ fn set_from_row(row: &Row) -> IronDbResult<LoggedSet> {
         weight_lbs,
         reps: u32_from_i64(reps, "reps")?,
         rir: u8_from_i64(rir, "rir")?,
-        is_warmup: is_warmup != 0,
+        is_warmup: is_warmup_bool,
         completed_at: parse_ts(&completed_at)?,
+        set_type,
+        added_weight_lbs,
+        rest_before_sec: rest_before_sec
+            .map(|v| u32_from_i64(v, "rest_before_sec"))
+            .transpose()?,
+        set_duration_sec: set_duration_sec
+            .map(|v| u32_from_i64(v, "set_duration_sec"))
+            .transpose()?,
+        rep_segments,
     })
 }
 

@@ -100,11 +100,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 
-/// Backup format version written by `export_backup` (v3 adds the regimen
-/// settings fields `rotation_order` and `include_lower_body_day`). Import
-/// additionally accepts versions 1 and 2 (tracker sections optional and
-/// settings without `sleep_target_minutes` under v1; regimen fields
-/// defaulted under v1/v2 — see module docs).
+/// Backup format version written by `export_backup` (v3 adds rep segments,
+/// rest persistence, and the regimen settings fields `rotation_order` and
+/// `include_lower_body_day`). Import additionally accepts versions 1 and 2
+/// (tracker sections optional and settings without `sleep_target_minutes`
+/// under v1; regimen fields defaulted under v1/v2 — see module docs).
 pub const BACKUP_SCHEMA_VERSION: u32 = 3;
 
 /// Older backup versions still accepted by `import_backup`.
@@ -127,7 +127,8 @@ const SLEEP_TARGET_MAX_MINUTES: u16 = 1440;
 /// for spreadsheet pivots.
 pub const CSV_HEADER: &str = "session_id,started_at,ended_at,template_id,exercise_id,\
      swapped_from_id,exercise_order,set_number,weight_lbs,reps,rir,is_warmup,\
-     completed_at,is_deload,is_express,perceived_fatigue";
+     completed_at,is_deload,is_express,perceived_fatigue,\
+     set_type,added_weight_lbs,rest_before_sec,set_duration_sec,rep_segments";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PortabilityError {
@@ -676,11 +677,32 @@ fn validate_contents(backup: &Backup) -> PortabilityResult<()> {
             )));
         }
         for set in &entry.sets {
-            if !set.weight_lbs.is_finite() {
-                return Err(invalid(format!(
-                    "set {} has a non-finite weight_lbs",
-                    set.id
-                )));
+            if !set.weight_lbs.is_finite() || set.weight_lbs < 0.0 {
+                return Err(invalid(format!("set {} has an invalid weight_lbs", set.id)));
+            }
+            if let Some(added) = set.added_weight_lbs {
+                if !added.is_finite() || added < 0.0 {
+                    return Err(invalid(format!(
+                        "set {} has an invalid added_weight_lbs",
+                        set.id
+                    )));
+                }
+            }
+            for seg in &set.rep_segments {
+                if !seg.weight_lbs.is_finite() || seg.weight_lbs < 0.0 {
+                    return Err(invalid(format!(
+                        "set {} has a rep_segment with invalid weight_lbs",
+                        set.id
+                    )));
+                }
+                if let Some(added) = seg.added_weight_lbs {
+                    if !added.is_finite() || added < 0.0 {
+                        return Err(invalid(format!(
+                            "set {} has a rep_segment with invalid added_weight_lbs",
+                            set.id
+                        )));
+                    }
+                }
             }
             if set.session_id != session.id {
                 return Err(invalid(format!(
@@ -885,6 +907,15 @@ pub fn export_csv(db: &IronDb) -> PortabilityResult<String> {
                 session
                     .perceived_fatigue
                     .map_or_default(|fatigue| fatigue.to_string()),
+                match set.set_type {
+                    crate::models::SetType::Warmup => "warmup".to_string(),
+                    crate::models::SetType::Working => "working".to_string(),
+                    crate::models::SetType::DropSet => "drop_set".to_string(),
+                },
+                set.added_weight_lbs.map_or_default(format_weight),
+                set.rest_before_sec.map_or_default(|sec| sec.to_string()),
+                set.set_duration_sec.map_or_default(|sec| sec.to_string()),
+                serde_json::to_string(&set.rep_segments).unwrap_or_default(),
             ];
             out.push('\n');
             out.push_str(

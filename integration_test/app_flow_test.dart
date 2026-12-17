@@ -262,18 +262,18 @@ void main() {
           '(before: $repsBefore, after: $repsAfter)',
     );
 
-    // LOG SET -> rest drawer with a Next Up preview; skip the rest.
+    // Finish the set -> compact rest bar with a Next Up preview; skip.
     await _tapVisible(
       tester,
       find.byKey(const ValueKey('log-set-button')),
-      'LOG SET button',
+      'finish-set button',
     );
     await _waitFor(
       tester,
-      find.byKey(const ValueKey('rest-timer-drawer')),
-      'rest drawer',
+      find.byKey(const ValueKey('rest-timer-bar')),
+      'rest bar',
     );
-    debugPrint('integration_test: rest drawer after LOG SET');
+    debugPrint('integration_test: rest bar after finish set');
     final nextUp = tester
         .widget<Text>(find.byKey(const ValueKey('rest-next-up')))
         .data;

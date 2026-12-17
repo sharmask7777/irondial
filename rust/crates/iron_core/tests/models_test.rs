@@ -320,6 +320,9 @@ fn planned_and_recommendation_serde_roundtrip() {
         badge: Some("LEVEL UP DIAL".to_string()),
         rationale: "All sets hit rep_max at RIR >= 1.".to_string(),
         warmup_sets: vec![(12.5, 10), (20.0, 5)],
+        suggested_added_weight_lbs: None,
+        advice: String::new(),
+        set_targets: Vec::new(),
     };
     let json = serde_json::to_string(&r).unwrap();
     let decoded: NextTargetRecommendation = serde_json::from_str(&json).unwrap();
@@ -332,4 +335,55 @@ fn root_reexports_dial_and_models() {
     use iron_core::{snap_to_dial as root_snap, UserSettings as RootSettings};
     assert_eq!(root_snap(27.5, &DEFAULT_POWERBELL_INCREMENTS_LBS), 25.0);
     let _ = RootSettings::default();
+}
+
+#[test]
+fn legacy_logged_set_json_without_v3_fields_deserializes_with_effective_segments() {
+    use iron_core::models::{LoggedSet, RepSegment, SetType};
+
+    let legacy_working_json = r#"{
+        "id": "set-1",
+        "session_id": "sess-1",
+        "exercise_id": "db_bench_press",
+        "swapped_from_id": null,
+        "exercise_order": 1,
+        "set_number": 1,
+        "weight_lbs": 30.0,
+        "reps": 8,
+        "rir": 2,
+        "is_warmup": false,
+        "completed_at": "2026-12-01T10:00:00Z"
+    }"#;
+    let working: LoggedSet = serde_json::from_str(legacy_working_json).unwrap();
+    let normalized_working = working.normalized();
+    assert_eq!(normalized_working.set_type, SetType::Working);
+    assert_eq!(normalized_working.rep_segments, [] as [RepSegment; 0]);
+    assert_eq!(
+        normalized_working.effective_segments(),
+        vec![RepSegment {
+            weight_lbs: 30.0,
+            added_weight_lbs: None,
+            reps: 8,
+            failed_reps: 0,
+            break_after_sec: None,
+        }]
+    );
+
+    let legacy_warmup_json = r#"{
+        "id": "set-2",
+        "session_id": "sess-1",
+        "exercise_id": "db_bench_press",
+        "swapped_from_id": null,
+        "exercise_order": 1,
+        "set_number": 1,
+        "weight_lbs": 15.0,
+        "reps": 10,
+        "rir": 4,
+        "is_warmup": true,
+        "completed_at": "2026-12-01T09:55:00Z"
+    }"#;
+    let warmup: LoggedSet = serde_json::from_str(legacy_warmup_json).unwrap();
+    let normalized_warmup = warmup.normalized();
+    assert_eq!(normalized_warmup.set_type, SetType::Warmup);
+    assert!(normalized_warmup.is_warmup);
 }

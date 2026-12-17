@@ -61,16 +61,33 @@ abstract interface class IronDialRepository {
 
   Future<void> createSession(rust.WorkoutSession session);
 
-  Future<void> logSet(rust.LoggedSet set);
+  Future<rust.LoggedSet> logSet(rust.LoggedSet set);
 
-  /// Edit one set's weight/reps/RIR. Exercise, warmup flag, and set
-  /// number are immutable in the core.
-  Future<void> updateSet({
+  /// Edit one set's segments, added weight, set type, and RIR.
+  /// Exercise, warmup flag, and set number are immutable in the core.
+  Future<rust.LoggedSet> updateSet({
     required String setId,
-    required double weightLbs,
-    required int reps,
+    required List<rust.RepSegment> repSegments,
+    double? addedWeightLbs,
+    required rust.SetType setType,
     required int rir,
   });
+
+  Future<rust.NextTargetRecommendation> recommendationForExercise({
+    required String exerciseId,
+    required int exerciseOrder,
+    required bool express,
+    required bool forceDeload,
+    required bool volumeTrim,
+  });
+
+  Future<rust.NextSetAdjustment> adaptNextSet({
+    required String exerciseId,
+    required rust.SetTarget nextTarget,
+    required rust.LoggedSet loggedSet,
+  });
+
+  Future<rust.TrainingWeekState> trainingWeekState();
 
   /// Delete one logged set. Survivors keep stored set numbers.
   Future<void> deleteSet(String setId);
@@ -235,22 +252,56 @@ class RustIronDialRepository implements IronDialRepository {
       rust.createSession(state: _state, session: session);
 
   @override
-  Future<void> logSet(rust.LoggedSet set) =>
+  Future<rust.LoggedSet> logSet(rust.LoggedSet set) =>
       rust.logSet(state: _state, set_: set);
 
   @override
-  Future<void> updateSet({
+  Future<rust.LoggedSet> updateSet({
     required String setId,
-    required double weightLbs,
-    required int reps,
+    required List<rust.RepSegment> repSegments,
+    double? addedWeightLbs,
+    required rust.SetType setType,
     required int rir,
   }) => rust.updateSet(
     state: _state,
     setId: setId,
-    weightLbs: weightLbs,
-    reps: reps,
+    repSegments: repSegments,
+    addedWeightLbs: addedWeightLbs,
+    setType: setType,
     rir: rir,
   );
+
+  @override
+  Future<rust.NextTargetRecommendation> recommendationForExercise({
+    required String exerciseId,
+    required int exerciseOrder,
+    required bool express,
+    required bool forceDeload,
+    required bool volumeTrim,
+  }) => rust.recommendationForExercise(
+    state: _state,
+    exerciseId: exerciseId,
+    exerciseOrder: exerciseOrder,
+    express: express,
+    forceDeload: forceDeload,
+    volumeTrim: volumeTrim,
+  );
+
+  @override
+  Future<rust.NextSetAdjustment> adaptNextSet({
+    required String exerciseId,
+    required rust.SetTarget nextTarget,
+    required rust.LoggedSet loggedSet,
+  }) => rust.adaptNextSet(
+    state: _state,
+    exerciseId: exerciseId,
+    nextTarget: nextTarget,
+    loggedSet: loggedSet,
+  );
+
+  @override
+  Future<rust.TrainingWeekState> trainingWeekState() =>
+      rust.trainingWeekState(state: _state);
 
   @override
   Future<void> deleteSet(String setId) =>

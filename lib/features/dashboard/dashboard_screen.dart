@@ -57,6 +57,14 @@ int mesocycleDisplayWeek(int rawWeek, int deloadFrequencyWeeks) {
 DateTime _dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
 
+final _trainingWeekStateProvider = FutureProvider<rust.TrainingWeekState>((
+  ref,
+) {
+  ref.watch(sessionsProvider);
+  ref.watch(settingsProvider);
+  return ref.watch(ironDialRepositoryProvider).trainingWeekState();
+});
+
 /// Today dashboard (SPEC §6 screen 1): hero split card, muscle
 /// heatmap, weekly consistency strip, warm-up checklist.
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -91,7 +99,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     DateTime now,
   ) async {
     final repository = ref.read(ironDialRepositoryProvider);
-    final sessions = ref.read(sessionsProvider).valueOrNull ?? const [];
+    final weekState = await repository.trainingWeekState();
     // Manual deload override from Settings ("Start Deload Week"):
     // the queued flag was already forwarded as `forceDeload` into
     // the recommendation fetch above (real deload entries), and is
@@ -111,7 +119,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       id: sessionId,
       templateId: today.template.id,
       startedAt: now.toUtc(),
-      weekNumber: rawMesocycleWeek(sessions, now),
+      weekNumber: weekState.currentWeek,
       isDeload: effectiveDeload,
       isExpress: express,
       totalVolumeLbs: 0,
@@ -336,10 +344,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           data: (today) {
             final now = DateTime.now();
             final frequency = settings?.deloadFrequencyWeeks ?? 6;
-            final week = mesocycleDisplayWeek(
-              rawMesocycleWeek(sessions, now),
-              frequency,
-            );
+            final weekState = ref.watch(_trainingWeekStateProvider).valueOrNull;
+            final week = weekState != null
+                ? mesocycleDisplayWeek(weekState.currentWeek, frequency)
+                : mesocycleDisplayWeek(
+                    rawMesocycleWeek(sessions, now),
+                    frequency,
+                  );
             final dayLabel = calendarDayLabel(today.template.id);
             final heroTitle = dayLabel == null
                 ? today.template.title

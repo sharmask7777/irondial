@@ -47,15 +47,15 @@ appId: com.irondial.irondial
     element: "Start Workout"
     direction: DOWN
 - tapOn: "Start Workout"
-- assertVisible: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"
 - assertVisible: ".*Pull A.*"
 - assertVisible: ".*Chest-Supported DB Row.*"
 # Finish the chosen Pull A session using the 03 finish pattern; Done
 # returns to the refreshed dashboard whose next-up has advanced.
-- tapOn: ".*LOG SET.*"
+- tapOn: ".*FINISH SET.*"
 - assertVisible: ".*Next Up:.*"
 - tapOn: "Skip"
-- assertVisible: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"
 - tapOn: "Finish/Discard"
 - tapOn: "Finish"
 - assertVisible: "Finish workout"

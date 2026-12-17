@@ -444,4 +444,40 @@ void main() {
     expect(fake.checkinsByDate[pastDate]!.sleepMinutes, 330);
     expect(fake.checkinsByDate.containsKey(_today()), isFalse);
   });
+
+  testWidgets('dashboard_uses_training_week_state_instead_of_calendar_days', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository()
+      ..sessions.addAll([
+        rust.WorkoutSession(
+          id: 's-old-1',
+          templateId: 'push_a',
+          startedAt: DateTime.now().toUtc().subtract(const Duration(days: 21)),
+          endedAt: DateTime.now().toUtc().subtract(const Duration(days: 21)),
+          weekNumber: 1,
+          isDeload: false,
+          isExpress: false,
+          totalVolumeLbs: 1000,
+        ),
+        rust.WorkoutSession(
+          id: 's-old-2',
+          templateId: 'pull_a',
+          startedAt: DateTime.now().toUtc().subtract(const Duration(days: 19)),
+          endedAt: DateTime.now().toUtc().subtract(const Duration(days: 19)),
+          weekNumber: 1,
+          isDeload: false,
+          isExpress: false,
+          totalVolumeLbs: 1000,
+        ),
+      ]);
+
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Week 1 of 6'), 200);
+    // 21-day calendar gap after 2 sessions still shows Week 1 of 6 (not Week 4 of 6).
+    expect(find.text('Week 1 of 6'), findsOneWidget);
+    expect(find.text('Week 4 of 6'), findsNothing);
+  });
 }

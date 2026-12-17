@@ -80,6 +80,11 @@ fn sample_sets() -> Vec<LoggedSet> {
             rir: 2,
             is_warmup: true,
             completed_at: ts("2026-12-14T10:05:00Z"),
+            set_type: iron_core::models::SetType::Warmup,
+            added_weight_lbs: None,
+            rest_before_sec: None,
+            set_duration_sec: None,
+            rep_segments: Vec::new(),
         },
         // Swapped set: floor_press_db performed instead of flat_db_press.
         LoggedSet {
@@ -94,6 +99,11 @@ fn sample_sets() -> Vec<LoggedSet> {
             rir: 1,
             is_warmup: false,
             completed_at: ts("2026-12-14T10:10:00Z"),
+            set_type: iron_core::models::SetType::Working,
+            added_weight_lbs: None,
+            rest_before_sec: None,
+            set_duration_sec: None,
+            rep_segments: Vec::new(),
         },
         LoggedSet {
             id: "set-3".to_string(),
@@ -107,6 +117,11 @@ fn sample_sets() -> Vec<LoggedSet> {
             rir: 1,
             is_warmup: false,
             completed_at: ts("2026-12-14T10:15:00Z"),
+            set_type: iron_core::models::SetType::Working,
+            added_weight_lbs: None,
+            rest_before_sec: None,
+            set_duration_sec: None,
+            rep_segments: Vec::new(),
         },
     ]
 }
@@ -170,9 +185,14 @@ fn test_schema_tables_and_indexes_exist_per_spec_5_2() {
             "reps",
             "rir",
             "is_warmup",
-            "completed_at"
+            "completed_at",
+            "set_type",
+            "added_weight_lbs",
+            "rest_before_sec",
+            "set_duration_sec",
+            "rep_segments_json"
         ],
-        "logged_sets columns must match SPEC §5.2 exactly"
+        "logged_sets columns must match SPEC §5.2 + SCHEMA_V3"
     );
     assert_eq!(
         raw_count(
@@ -296,7 +316,7 @@ fn test_crud_session_roundtrip() {
     expected_session.notes = Some("felt strong".to_string());
     let expected = SessionDetail {
         session: expected_session.clone(),
-        sets: sets.clone(),
+        sets: sets.iter().map(LoggedSet::normalized).collect(),
     };
 
     // Reopen the same file: everything must reload exactly equal.
@@ -652,5 +672,171 @@ fn test_unknown_session_and_foreign_key_errors() {
     let err = db.log_set(&orphan).unwrap_err();
     assert!(matches!(err, IronDbError::Sql(_)), "{err:?}");
     drop(db);
+    cleanup(&path);
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn v2_to_v3_migration_preserves_sets_and_persists_segments_and_rest() {
+    use iron_core::models::{RepSegment, SetType};
+
+    let path = temp_db_path("v2-to-v3");
+    cleanup(&path);
+
+    // Create a v2 database with a legacy logged_sets row (no v3 columns).
+    {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+             INSERT INTO schema_migrations (version, applied_at) VALUES (1, '2026-12-01T00:00:00Z');
+             INSERT INTO schema_migrations (version, applied_at) VALUES (2, '2026-12-01T00:00:00Z');
+             CREATE TABLE user_settings (id INTEGER PRIMARY KEY CHECK (id = 1), json_blob TEXT NOT NULL, updated_at TEXT NOT NULL);
+             CREATE TABLE exercises (id TEXT PRIMARY KEY, json_blob TEXT NOT NULL);
+             CREATE TABLE workout_templates (id TEXT PRIMARY KEY, split_mode TEXT NOT NULL, day_order INTEGER NOT NULL, title TEXT NOT NULL, json_blob TEXT NOT NULL);
+             CREATE TABLE workout_sessions (
+                 id TEXT PRIMARY KEY,
+                 template_id TEXT NOT NULL,
+                 started_at TEXT NOT NULL,
+                 ended_at TEXT,
+                 week_number INTEGER NOT NULL,
+                 is_deload INTEGER NOT NULL,
+                 is_express INTEGER NOT NULL,
+                 total_volume_lbs REAL NOT NULL,
+                 perceived_fatigue INTEGER,
+                 notes TEXT
+             );
+             CREATE TABLE logged_sets (
+                 id TEXT PRIMARY KEY,
+                 session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+                 exercise_id TEXT NOT NULL,
+                 swapped_from_id TEXT,
+                 exercise_order INTEGER NOT NULL,
+                 set_number INTEGER NOT NULL,
+                 weight_lbs REAL NOT NULL,
+                 reps INTEGER NOT NULL,
+                 rir INTEGER NOT NULL,
+                 is_warmup INTEGER NOT NULL,
+                 completed_at TEXT NOT NULL
+             );
+             CREATE TABLE day_checkins (
+                 date TEXT PRIMARY KEY,
+                 sleep_minutes INTEGER NOT NULL,
+                 sleep_quality INTEGER NOT NULL,
+                 soreness INTEGER NOT NULL,
+                 joint_pain INTEGER NOT NULL,
+                 morning_fatigue INTEGER NOT NULL,
+                 notes TEXT,
+                 created_at TEXT NOT NULL
+             );
+             CREATE TABLE bodyweight_logs (
+                 date TEXT PRIMARY KEY,
+                 weight_lbs REAL NOT NULL,
+                 created_at TEXT NOT NULL
+             );
+             CREATE TABLE measurements (
+                 date TEXT NOT NULL,
+                 site TEXT NOT NULL,
+                 value_cm REAL NOT NULL,
+                 created_at TEXT NOT NULL,
+                 PRIMARY KEY (date, site)
+             );
+             INSERT INTO workout_sessions (id, template_id, started_at, ended_at, week_number, is_deload, is_express, total_volume_lbs, perceived_fatigue, notes)
+             VALUES ('s-v2', 'push_a', '2026-12-01T10:00:00Z', '2026-12-01T10:45:00Z', 1, 0, 0, 240.0, 3, '');
+             INSERT INTO logged_sets (id, session_id, exercise_id, swapped_from_id, exercise_order, set_number, weight_lbs, reps, rir, is_warmup, completed_at)
+             VALUES ('set-v2', 's-v2', 'db_bench_press', NULL, 1, 1, 30.0, 8, 2, 0, '2026-12-01T10:05:00Z');",
+        )
+        .unwrap();
+    }
+
+    // Open with IronDb::open (runs migrate() to v3).
+    {
+        let db = IronDb::open(&path).unwrap();
+        let sets = db.list_sets("s-v2").unwrap();
+        assert_eq!(sets.len(), 1);
+        assert_eq!(sets[0].set_type, SetType::Working);
+        assert_eq!(sets[0].rep_segments, [] as [RepSegment; 0]);
+
+        // Insert a multi-segment set with rest_before_sec, set_duration_sec, added_weight_lbs.
+        let multi_set = LoggedSet {
+            id: "set-v3".to_string(),
+            session_id: "s-v2".to_string(),
+            exercise_id: "ts100_dips".to_string(),
+            swapped_from_id: None,
+            exercise_order: 2,
+            set_number: 2,
+            weight_lbs: 25.0,
+            reps: 5,
+            rir: 1,
+            is_warmup: false,
+            completed_at: ts("2026-12-01T10:08:00Z"),
+            set_type: SetType::Working,
+            added_weight_lbs: Some(10.0),
+            rest_before_sec: Some(95),
+            set_duration_sec: Some(42),
+            rep_segments: vec![
+                RepSegment {
+                    weight_lbs: 25.0,
+                    added_weight_lbs: Some(10.0),
+                    reps: 3,
+                    failed_reps: 0,
+                    break_after_sec: Some(12),
+                },
+                RepSegment {
+                    weight_lbs: 25.0,
+                    added_weight_lbs: Some(10.0),
+                    reps: 2,
+                    failed_reps: 1,
+                    break_after_sec: None,
+                },
+            ],
+        };
+        db.log_set(&multi_set).unwrap();
+
+        // Update segments and verify weight_lbs/reps recompute without wiping breaks.
+        let updated = db
+            .update_set_segments(
+                "set-v3",
+                &[
+                    RepSegment {
+                        weight_lbs: 30.0,
+                        added_weight_lbs: Some(15.0),
+                        reps: 4,
+                        failed_reps: 0,
+                        break_after_sec: Some(15),
+                    },
+                    RepSegment {
+                        weight_lbs: 25.0,
+                        added_weight_lbs: Some(10.0),
+                        reps: 3,
+                        failed_reps: 0,
+                        break_after_sec: None,
+                    },
+                ],
+                Some(15.0),
+                SetType::DropSet,
+                0,
+            )
+            .unwrap();
+        assert_eq!(updated.weight_lbs, 30.0);
+        assert_eq!(updated.reps, 7);
+        assert_eq!(updated.set_type, SetType::DropSet);
+        assert_eq!(updated.rep_segments[0].break_after_sec, Some(15));
+    }
+
+    // Reopen DB and verify all v3 fields survive round-trip.
+    {
+        let db = IronDb::open(&path).unwrap();
+        let sets = db.list_sets("s-v2").unwrap();
+        let s3 = sets.iter().find(|s| s.id == "set-v3").unwrap();
+        assert_eq!(s3.weight_lbs, 30.0);
+        assert_eq!(s3.reps, 7);
+        assert_eq!(s3.set_type, SetType::DropSet);
+        assert_eq!(s3.added_weight_lbs, Some(15.0));
+        assert_eq!(s3.rest_before_sec, Some(95));
+        assert_eq!(s3.set_duration_sec, Some(42));
+        assert_eq!(s3.rep_segments.len(), 2);
+        assert_eq!(s3.rep_segments[0].break_after_sec, Some(15));
+    }
+
     cleanup(&path);
 }

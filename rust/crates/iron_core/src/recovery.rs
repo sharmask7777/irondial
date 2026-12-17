@@ -32,7 +32,7 @@
 //! - Sets whose `exercise_id` is not in `exercises` contribute nothing.
 
 use crate::db::SessionDetail;
-use crate::models::{ExerciseDefinition, LoggedSet, MuscleGroup, RecoveryZone};
+use crate::models::{ExerciseDefinition, LoggedSet, MuscleGroup, RecoveryZone, SetType};
 use chrono::{DateTime, Duration, Utc};
 use std::collections::HashMap;
 
@@ -132,7 +132,12 @@ fn compute_muscle_recovery_from_set_refs(
     let mut eligible: Vec<&LoggedSet> = sets
         .iter()
         .copied()
-        .filter(|set| !set.is_warmup && set.completed_at >= window_start && set.completed_at <= now)
+        .filter(|set| {
+            !set.is_warmup
+                && set.set_type != SetType::Warmup
+                && set.completed_at >= window_start
+                && set.completed_at <= now
+        })
         .collect();
     eligible.sort_by(|a, b| {
         b.completed_at

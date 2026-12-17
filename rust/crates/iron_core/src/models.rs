@@ -195,6 +195,29 @@ pub struct WorkoutSession {
     pub notes: Option<String>,
 }
 
+/// Classification of a logged set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SetType {
+    Warmup,
+    #[default]
+    Working,
+    DropSet,
+}
+
+/// One intra-set rep cluster (supports rest-pause breaks and mid-set weight drops).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RepSegment {
+    pub weight_lbs: f64,
+    #[serde(default)]
+    pub added_weight_lbs: Option<f64>,
+    pub reps: u32,
+    #[serde(default)]
+    pub failed_reps: u32,
+    #[serde(default)]
+    pub break_after_sec: Option<u32>,
+}
+
 /// One logged set within a session (SPEC §5.2 `logged_sets` row).
 /// `swapped_from_id` is `Some(original)` when a swap replaced the planned
 /// exercise; `rir` is a non-negative integer (typically 0–4).
@@ -211,6 +234,54 @@ pub struct LoggedSet {
     pub rir: u8,
     pub is_warmup: bool,
     pub completed_at: DateTime<Utc>,
+    #[serde(default)]
+    pub set_type: SetType,
+    #[serde(default)]
+    pub added_weight_lbs: Option<f64>,
+    #[serde(default)]
+    pub rest_before_sec: Option<u32>,
+    #[serde(default)]
+    pub set_duration_sec: Option<u32>,
+    #[serde(default)]
+    pub rep_segments: Vec<RepSegment>,
+}
+
+impl LoggedSet {
+    /// Returns `rep_segments` if non-empty, or synthesizes a single unbroken
+    /// segment from the legacy `weight_lbs`, `added_weight_lbs`, and `reps` fields.
+    #[must_use]
+    pub fn effective_segments(&self) -> Vec<RepSegment> {
+        if self.rep_segments.is_empty() {
+            vec![RepSegment {
+                weight_lbs: self.weight_lbs,
+                added_weight_lbs: self.added_weight_lbs,
+                reps: self.reps,
+                failed_reps: 0,
+                break_after_sec: None,
+            }]
+        } else {
+            self.rep_segments.clone()
+        }
+    }
+
+    /// Returns a normalized copy of `self`:
+    /// - Legacy `is_warmup: true` with default `SetType::Working` becomes `SetType::Warmup`.
+    /// - `is_warmup` is synced to `set_type == SetType::Warmup`.
+    /// - When `rep_segments` is non-empty, `reps` is the sum of segment reps and
+    ///   `weight_lbs` is `rep_segments[0].weight_lbs`.
+    #[must_use]
+    pub fn normalized(&self) -> Self {
+        let mut out = self.clone();
+        if out.is_warmup && out.set_type == SetType::Working {
+            out.set_type = SetType::Warmup;
+        }
+        out.is_warmup = out.set_type == SetType::Warmup;
+        if !out.rep_segments.is_empty() {
+            out.reps = out.rep_segments.iter().map(|s| s.reps).sum();
+            out.weight_lbs = out.rep_segments[0].weight_lbs;
+        }
+        out
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -289,6 +360,30 @@ pub struct BodyweightTrendPoint {
     pub avg7_lbs: Option<f64>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetTarget {
+    pub set_number: u8,
+    pub weight_lbs: f64,
+    #[serde(default)]
+    pub added_weight_lbs: Option<f64>,
+    pub rep_min: u16,
+    pub rep_max: u16,
+    pub target_reps: u16,
+    pub target_rir: u8,
+    pub rest_seconds: u32,
+    pub tempo: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NextSetAdjustment {
+    pub suggested_weight_lbs: f64,
+    #[serde(default)]
+    pub suggested_added_weight_lbs: Option<f64>,
+    pub suggested_reps: u16,
+    pub suggested_rest_sec: u32,
+    pub advice: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NextTargetRecommendation {
     pub suggested_weight_lbs: f64,
@@ -297,4 +392,10 @@ pub struct NextTargetRecommendation {
     pub badge: Option<String>, // e.g., "LEVEL UP DIAL", "DELOAD", "CEILING TEMPO"
     pub rationale: String,
     pub warmup_sets: Vec<(f64, u16)>, // (snapped_weight_lbs, reps) for Exercise 1
+    #[serde(default)]
+    pub suggested_added_weight_lbs: Option<f64>,
+    #[serde(default)]
+    pub advice: String,
+    #[serde(default)]
+    pub set_targets: Vec<SetTarget>,
 }

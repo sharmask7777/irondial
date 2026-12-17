@@ -196,6 +196,15 @@ void main() {
           reps: 11,
           rir: 2,
           isWarmup: false,
+          setType: rust.SetType.working,
+          repSegments: const [
+            rust.RepSegment(
+              weightLbs: 10,
+              addedWeightLbs: 0,
+              reps: 11,
+              failedReps: 0,
+            ),
+          ],
           completedAt: started,
         ),
       );
