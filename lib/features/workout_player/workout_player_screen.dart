@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/regimen.dart';
 import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
@@ -22,11 +23,11 @@ const dipBarMaxLoadLbs = 286.6;
 
 /// Active workout player (SPEC §6 screen 2).
 ///
-/// Loads today's recommendation entries (or, when [templateId] names
-/// a different template than today's, synthesizes entries from
-/// `getTemplate` + `listExercises` as a documented fallback — the
-/// bridge has no by-template recommendation call). [sessionId] is
-/// the session row created by the dashboard and used for logging.
+/// Loads the recommendation for the explicitly selected [templateId]
+/// via `recommendationForTemplate` when present, otherwise today's
+/// recommendation. Title and entries always come from the bridge
+/// result (no Dart-side placeholder synthesis). [sessionId] is the
+/// session row created by the dashboard and used for logging.
 class WorkoutPlayerScreen extends ConsumerStatefulWidget {
   const WorkoutPlayerScreen({
     required this.sessionId,
@@ -60,6 +61,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   String? _error;
   bool _isExpress = false;
   bool _isDeload = false;
+  bool _isExtra = false;
 
   int _index = 0;
   int _elapsedSeconds = 0;
@@ -298,25 +300,21 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       // The readiness trim arrives the same way (`?trim=`); forward
       // it into this re-fetch so preview and workout never diverge
       // (bridge precedence deload > trim applies there).
-      final today = await repository.todaysRecommendation(
-        express: express,
-        forceDeload: widget.isDeload ?? false,
-        volumeTrim: widget.volumeTrim ?? false,
-      );
+      final today = widget.templateId != null
+          ? await repository.recommendationForTemplate(
+              templateId: widget.templateId!,
+              express: express,
+              forceDeload: widget.isDeload ?? false,
+              volumeTrim: widget.volumeTrim ?? false,
+            )
+          : await repository.todaysRecommendation(
+              express: express,
+              forceDeload: widget.isDeload ?? false,
+              volumeTrim: widget.volumeTrim ?? false,
+            );
 
-      var entries = today.entries;
-      var title = today.template.title;
-      if (widget.templateId != null && widget.templateId != today.template.id) {
-        // Documented fallback: synthesized template entries ignore
-        // deload/trim (like the existing non-today-template path).
-        final fallback = await _fallbackEntries(
-          repository,
-          widget.templateId!,
-          express,
-        );
-        entries = fallback.$1;
-        title = fallback.$2;
-      }
+      final entries = today.entries;
+      final title = today.template.title;
 
       // Ghost "Last:" cache (once, from completed history). The
       // resumed sets/detail were already fetched first, above.
@@ -345,6 +343,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         _lastByExercise = lastLines;
         _isExpress = today.isExpress;
         _isDeload = widget.isDeload ?? today.isDeloadSuggested;
+        _isExtra = today.template.isExtra;
         _loggedByIndex = List.generate(
           entries.length,
           (_) => <rust.LoggedSet>[],
@@ -375,51 +374,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         _loading = false;
       });
     }
-  }
-
-  /// Entries for a non-today template via getTemplate/listExercises.
-  /// Returns the entries plus the template title for the app bar.
-  Future<(List<rust.TodayExerciseEntry>, String)> _fallbackEntries(
-    IronDialRepository repository,
-    String templateId,
-    bool express,
-  ) async {
-    final template = await repository.getTemplate(templateId);
-    final catalog = await repository.listExercises();
-    final byId = {for (final e in catalog) e.id: e};
-    final result = <rust.TodayExerciseEntry>[];
-    for (var i = 0; i < template.planned.length; i++) {
-      final planned = template.planned[i];
-      if (planned.isOptional && !(_settings?.includeOptionalCalves ?? false)) {
-        continue;
-      }
-      final exercise = byId[planned.exerciseId];
-      if (exercise == null) continue;
-      var warmups = const <(double, int)>[];
-      if (result.isEmpty && exercise.usesPowerbells) {
-        warmups = await repository.warmupSetsForFirstExercise(
-          exerciseOrder: 1,
-          targetWeightLbs: exercise.isCompound ? 15 : 10,
-        );
-      }
-      result.add(
-        rust.TodayExerciseEntry(
-          exerciseOrder: i + 1,
-          planned: planned,
-          exercise: exercise,
-          recommendation: rust.NextTargetRecommendation(
-            suggestedWeightLbs: exercise.isCompound ? 15 : 10,
-            suggestedReps: planned.repMin,
-            suggestedSets: express ? planned.expressSets : planned.targetSets,
-            rationale: 'Template plan (no progression history).',
-            warmupSets: warmups,
-            setTargets: const [],
-            advice: '',
-          ),
-        ),
-      );
-    }
-    return (result, template.title);
   }
 
   /// Effective rest for [exercise] — ruling (SPEC §3.3): the
@@ -1429,6 +1383,15 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             ],
           ),
         ),
+        if (_isExtra)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+            child: Text(
+              lowerBodyDisclaimer,
+              key: const ValueKey('lower-body-disclaimer'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         SizedBox(
           height: 52,
           child: ListView.builder(

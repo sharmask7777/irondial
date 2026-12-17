@@ -25,6 +25,16 @@ fn custom_settings() -> UserSettings {
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 12.5, 52.5],
         sleep_target_minutes: 480,
+        rotation_order: vec![
+            "pull_a".to_string(),
+            "push_a".to_string(),
+            "push_b".to_string(),
+            "pull_b".to_string(),
+            "push_a_3day".to_string(),
+            "pull_a_3day".to_string(),
+            "full_upper_core".to_string(),
+        ],
+        include_lower_body_day: true,
     }
 }
 
@@ -218,9 +228,9 @@ fn tracker_lists(db: &IronDb) -> (Vec<DayCheckin>, Vec<BodyweightLog>, Vec<Measu
     )
 }
 
-/// Build a v1-shaped fixture by hand from a v2 export: `schema_version` 1,
-/// no tracker sections, and the original 11-field settings object
-/// (no `sleep_target_minutes`).
+/// Build a v1-shaped fixture by hand from a v3 export: `schema_version` 1,
+/// no tracker sections, and the original 11-field settings object (no
+/// `sleep_target_minutes` and no regimen fields).
 fn v1_fixture_from(exported: &str) -> Value {
     let mut value: Value = serde_json::from_str(exported).unwrap();
     value["schema_version"] = json!(1);
@@ -228,11 +238,27 @@ fn v1_fixture_from(exported: &str) -> Value {
     for section in ["bodyweight_logs", "checkins", "measurements"] {
         let _ = object.remove(section);
     }
-    value["settings"]
-        .as_object_mut()
-        .unwrap()
-        .remove("sleep_target_minutes")
-        .unwrap();
+    let settings = value["settings"].as_object_mut().unwrap();
+    for field in [
+        "sleep_target_minutes",
+        "rotation_order",
+        "include_lower_body_day",
+    ] {
+        settings.remove(field).unwrap();
+    }
+    value
+}
+
+/// Build a v2-shaped fixture by hand from a v3 export: `schema_version` 2,
+/// tracker sections present, and the v2 12-field settings object (no
+/// `rotation_order` or `include_lower_body_day`).
+fn v2_fixture_from(exported: &str) -> Value {
+    let mut value: Value = serde_json::from_str(exported).unwrap();
+    value["schema_version"] = json!(2);
+    let settings = value["settings"].as_object_mut().unwrap();
+    for field in ["rotation_order", "include_lower_body_day"] {
+        settings.remove(field).unwrap();
+    }
     value
 }
 
@@ -311,7 +337,13 @@ fn test_json_backup_restore_lossless() {
         ]
     );
     assert_eq!(value["schema_version"], json!(3));
-    // No tracker rows were populated: the v2 sections are present but empty.
+    // v3 exports the regimen settings keys, preserving their values.
+    assert_eq!(
+        value["settings"]["rotation_order"],
+        serde_json::to_value(&settings.rotation_order).unwrap()
+    );
+    assert_eq!(value["settings"]["include_lower_body_day"], json!(true));
+    // No tracker rows were populated: the tracker sections are present but empty.
     assert_eq!(value["bodyweight_logs"], json!([]));
     assert_eq!(value["checkins"], json!([]));
     assert_eq!(value["measurements"], json!([]));
@@ -589,7 +621,7 @@ fn test_v2_roundtrip_lossless_incl_tracker() {
 }
 
 #[test]
-fn test_v1_fixture_imports_tracker_empty_and_reexports_v2() {
+fn test_v1_fixture_imports_tracker_empty_and_reexports_v3() {
     let src = IronDb::open_in_memory().unwrap();
     let settings = custom_settings();
     let expected_detail = populate(&src, &settings);
@@ -599,18 +631,23 @@ fn test_v1_fixture_imports_tracker_empty_and_reexports_v2() {
     assert_eq!(fixture["schema_version"], json!(1));
     assert!(fixture.as_object().unwrap().get("checkins").is_none());
     assert!(fixture["settings"].get("sleep_target_minutes").is_none());
+    assert!(fixture["settings"].get("rotation_order").is_none());
+    assert!(fixture["settings"].get("include_lower_body_day").is_none());
 
     // Settings as exported (bodyweight already mirrored by the tracker
-    // logging above), with the sleep target back at its v1 default.
+    // logging above), with sleep target and regimen fields back at their
+    // defaults.
     let mut expected_settings = src.get_settings().unwrap();
     expected_settings.sleep_target_minutes = 450;
+    expected_settings.rotation_order = Vec::new();
+    expected_settings.include_lower_body_day = false;
 
     let dst = IronDb::open_in_memory().unwrap();
     seed_stale_tracker(&dst);
     import_backup(&dst, &fixture.to_string()).unwrap();
 
     // Missing tracker sections -> empty (REPLACE clears the stale rows);
-    // missing sleep target -> serde default 450; sessions/settings equal.
+    // missing sleep target -> 450; missing regimen fields -> defaults.
     let (checkins, bodyweight, measurements) = tracker_lists(&dst);
     assert!(checkins.is_empty(), "v1 import must leave check-ins empty");
     assert!(
@@ -627,7 +664,7 @@ fn test_v1_fixture_imports_tracker_empty_and_reexports_v2() {
         expected_detail
     );
 
-    // Re-export is v2 with (empty) tracker sections and round-trips.
+    // Re-export is v3 with (empty) tracker sections and round-trips.
     let reexported = export_backup(&dst).unwrap();
     let value: Value = serde_json::from_str(&reexported).unwrap();
     assert_eq!(value["schema_version"], json!(3));
@@ -635,6 +672,8 @@ fn test_v1_fixture_imports_tracker_empty_and_reexports_v2() {
     assert_eq!(value["bodyweight_logs"], json!([]));
     assert_eq!(value["measurements"], json!([]));
     assert_eq!(value["settings"]["sleep_target_minutes"], json!(450));
+    assert_eq!(value["settings"]["rotation_order"], json!([]));
+    assert_eq!(value["settings"]["include_lower_body_day"], json!(false));
 
     let third = IronDb::open_in_memory().unwrap();
     import_backup(&third, &reexported).unwrap();
@@ -645,6 +684,51 @@ fn test_v1_fixture_imports_tracker_empty_and_reexports_v2() {
     );
     let (checkins, bodyweight, measurements) = tracker_lists(&third);
     assert!(checkins.is_empty() && bodyweight.is_empty() && measurements.is_empty());
+}
+
+#[test]
+fn test_v2_fixture_imports_with_regimen_defaults_and_reexports_v3() {
+    let src = IronDb::open_in_memory().unwrap();
+    let settings = custom_settings();
+    let expected_detail = populate(&src, &settings);
+    populate_tracker(&src);
+    let expected_tracker = tracker_lists(&src);
+    let fixture = v2_fixture_from(&export_backup(&src).unwrap());
+    // Sanity: the fixture really is v2-shaped (tracker sections kept,
+    // regimen fields removed).
+    assert_eq!(fixture["schema_version"], json!(2));
+    assert!(fixture["settings"].get("rotation_order").is_none());
+    assert!(fixture["settings"].get("include_lower_body_day").is_none());
+    assert!(fixture["settings"].get("sleep_target_minutes").is_some());
+
+    let mut expected_settings = src.get_settings().unwrap();
+    expected_settings.rotation_order = Vec::new();
+    expected_settings.include_lower_body_day = false;
+
+    let dst = IronDb::open_in_memory().unwrap();
+    seed_stale_tracker(&dst);
+    import_backup(&dst, &fixture.to_string()).unwrap();
+    assert_eq!(dst.get_settings().unwrap(), expected_settings);
+    assert_eq!(tracker_lists(&dst), expected_tracker);
+    assert_eq!(
+        dst.load_session(&expected_detail.session.id).unwrap(),
+        expected_detail
+    );
+
+    // Re-export is v3 with regimen keys defaulted.
+    let reexported = export_backup(&dst).unwrap();
+    let value: Value = serde_json::from_str(&reexported).unwrap();
+    assert_eq!(value["schema_version"], json!(3));
+    assert_eq!(
+        value["settings"]["sleep_target_minutes"],
+        json!(settings.sleep_target_minutes)
+    );
+    assert_eq!(value["settings"]["rotation_order"], json!([]));
+    assert_eq!(value["settings"]["include_lower_body_day"], json!(false));
+
+    let third = IronDb::open_in_memory().unwrap();
+    import_backup(&third, &reexported).unwrap();
+    assert_eq!(third.get_settings().unwrap(), expected_settings);
 }
 
 #[test]
@@ -696,27 +780,85 @@ fn test_v1_settings_missing_sleep_target_defaults_450() {
 }
 
 #[test]
-fn test_v2_missing_tracker_section_rejected_and_db_unchanged() {
+fn test_missing_tracker_section_rejected_for_v2_and_v3_and_db_unchanged() {
     let db = IronDb::open_in_memory().unwrap();
     let detail = populate(&db, &custom_settings());
     populate_tracker(&db);
     let snap = snapshot(&db, detail);
     let exported = export_backup(&db).unwrap();
+    let fixtures = [
+        v2_fixture_from(&exported),
+        serde_json::from_str(&exported).unwrap(),
+    ];
 
-    for section in ["bodyweight_logs", "checkins", "measurements"] {
-        let mut tampered: Value = serde_json::from_str(&exported).unwrap();
-        tampered.as_object_mut().unwrap().remove(section).unwrap();
+    for fixture in &fixtures {
+        for section in ["bodyweight_logs", "checkins", "measurements"] {
+            let mut tampered = fixture.clone();
+            tampered.as_object_mut().unwrap().remove(section).unwrap();
+            let err = import_backup(&db, &tampered.to_string()).unwrap_err();
+            assert!(
+                err.to_string().contains(section),
+                "error must name the missing section {section}: {err}"
+            );
+            assert_unchanged(&db, &snap);
+        }
+    }
+}
+
+#[test]
+fn test_missing_settings_sleep_target_rejected_for_v2_and_v3_and_db_unchanged() {
+    let db = IronDb::open_in_memory().unwrap();
+    let detail = populate(&db, &custom_settings());
+    populate_tracker(&db);
+    let snap = snapshot(&db, detail);
+    let exported = export_backup(&db).unwrap();
+    let fixtures = [
+        v2_fixture_from(&exported),
+        serde_json::from_str(&exported).unwrap(),
+    ];
+
+    for fixture in &fixtures {
+        let mut tampered = fixture.clone();
+        tampered["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("sleep_target_minutes")
+            .unwrap();
         let err = import_backup(&db, &tampered.to_string()).unwrap_err();
         assert!(
-            err.to_string().contains(section),
-            "error must name the missing section {section}: {err}"
+            err.to_string().contains("sleep_target_minutes"),
+            "error must name the missing field: {err}"
         );
         assert_unchanged(&db, &snap);
     }
 }
 
 #[test]
-fn test_v2_missing_settings_sleep_target_rejected_and_db_unchanged() {
+fn test_v3_missing_regimen_settings_rejected_and_db_unchanged() {
+    let db = IronDb::open_in_memory().unwrap();
+    let detail = populate(&db, &custom_settings());
+    populate_tracker(&db);
+    let snap = snapshot(&db, detail);
+    let exported = export_backup(&db).unwrap();
+
+    for field in ["rotation_order", "include_lower_body_day"] {
+        let mut tampered: Value = serde_json::from_str(&exported).unwrap();
+        tampered["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove(field)
+            .unwrap();
+        let err = import_backup(&db, &tampered.to_string()).unwrap_err();
+        assert!(
+            err.to_string().contains(field),
+            "error must name the missing field {field}: {err}"
+        );
+        assert_unchanged(&db, &snap);
+    }
+}
+
+#[test]
+fn test_v3_unknown_settings_key_rejected_and_db_unchanged() {
     let db = IronDb::open_in_memory().unwrap();
     let detail = populate(&db, &custom_settings());
     populate_tracker(&db);
@@ -724,17 +866,66 @@ fn test_v2_missing_settings_sleep_target_rejected_and_db_unchanged() {
     let exported = export_backup(&db).unwrap();
 
     let mut tampered: Value = serde_json::from_str(&exported).unwrap();
-    tampered["settings"]
-        .as_object_mut()
-        .unwrap()
-        .remove("sleep_target_minutes")
-        .unwrap();
+    tampered["settings"]["future_field"] = json!(true);
     let err = import_backup(&db, &tampered.to_string()).unwrap_err();
     assert!(
-        err.to_string().contains("sleep_target_minutes"),
-        "error must name the missing field: {err}"
+        err.to_string().contains("future_field"),
+        "error must name the unknown field: {err}"
     );
     assert_unchanged(&db, &snap);
+}
+
+#[test]
+fn test_v3_invalid_rotation_order_rejected_and_db_unchanged() {
+    let db = IronDb::open_in_memory().unwrap();
+    let detail = populate(&db, &custom_settings());
+    populate_tracker(&db);
+    let snap = snapshot(&db, detail);
+    let exported = export_backup(&db).unwrap();
+
+    let too_long = json!([
+        "push_a",
+        "pull_a",
+        "push_b",
+        "pull_b",
+        "push_a_3day",
+        "pull_a_3day",
+        "full_upper_core",
+        "push_a",
+    ]);
+    let cases: [(&str, Value); 5] = [
+        ("unknown id", json!(["push_a", "bogus_template"])),
+        ("duplicate id", json!(["pull_a", "pull_a"])),
+        ("extra template id", json!(["lower_body_kneesafe"])),
+        ("empty id", json!([""])),
+        ("length 8", too_long),
+    ];
+
+    for (name, order) in cases {
+        let mut tampered: Value = serde_json::from_str(&exported).unwrap();
+        tampered["settings"]["rotation_order"] = order;
+        let err = import_backup(&db, &tampered.to_string()).unwrap_err();
+        assert!(
+            err.to_string().contains("rotation_order"),
+            "{name}: error must name rotation_order: {err}"
+        );
+        assert_unchanged(&db, &snap);
+    }
+
+    // Boundary: the full 7-id non-extra rotation imports fine.
+    let mut valid: Value = serde_json::from_str(&exported).unwrap();
+    valid["settings"]["rotation_order"] = json!([
+        "push_a",
+        "pull_a",
+        "push_b",
+        "pull_b",
+        "push_a_3day",
+        "pull_a_3day",
+        "full_upper_core",
+    ]);
+    let dst = IronDb::open_in_memory().unwrap();
+    import_backup(&dst, &valid.to_string()).unwrap();
+    assert_eq!(dst.get_settings().unwrap().rotation_order.len(), 7);
 }
 
 #[test]

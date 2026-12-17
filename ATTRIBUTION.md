@@ -65,11 +65,29 @@ and `inv_row_underhand` (shared), from the wger API
 
 ## Originals
 
-`assets/exercises/original/dead_bug_bench_start.svg` and
-`_end.svg` are original IronDial artwork (supine-on-bench dead-bug
-start/peak stick diagrams), authored for this project because no freely
-licensed dead-bug diagram exists. They are dedicated under
-**CC BY-SA 4.0** to sit beside the Everkinetic set.
+All files under `assets/exercises/original/` are original IronDial
+artwork, authored for this project because no freely licensed matching
+diagram exists, and dedicated under **CC BY-SA 4.0** to sit beside the
+Everkinetic set:
+
+- `dead_bug_bench_start.svg` / `_end.svg` — supine-on-bench dead-bug
+  start/peak stick diagrams.
+- `standing_hip_extension_start.svg` / `_end.svg` — bench-supported
+  standing straight-leg hip extension with a single PowerBell behind the
+  working knee (start leg down; end leg extended straight back).
+- `side_lying_hip_abduction_start.svg` / `_end.svg` — side-lying
+  straight-knee hip abduction with a light single PowerBell on the outer
+  thigh (start legs stacked; end top leg raised straight toward the
+  ceiling).
+- `straight_leg_raise_start.svg` / `_end.svg` — bodyweight supine
+  straight-leg raise on the floor with the knee locked straight (start
+  leg low; end leg lifted from the hip).
+- `quad_set_start.svg` / `_end.svg` — bodyweight isometric quad set with a
+  towel under the knee (start leg hovering relaxed; end knee pressed down
+  straight into the towel).
+- `standing_calf_raise_start.svg` / `_end.svg` — standing straight-knee
+  calf raise holding a PowerBell pair at the sides (start feet flat; end
+  risen onto the balls of the feet).
 
 ## Deliberately not vendored (see provenance.csv variant notes)
 

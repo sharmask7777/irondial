@@ -10,7 +10,7 @@ use iron_core::models::{
 };
 use iron_core::recovery::{compute_muscle_recovery, compute_muscle_recovery_from_sets};
 
-const ALL_MUSCLES: [MuscleGroup; 14] = [
+const ALL_MUSCLES: [MuscleGroup; 17] = [
     MuscleGroup::ChestUpper,
     MuscleGroup::ChestMid,
     MuscleGroup::ChestLower,
@@ -25,6 +25,9 @@ const ALL_MUSCLES: [MuscleGroup; 14] = [
     MuscleGroup::Forearms,
     MuscleGroup::Core,
     MuscleGroup::Calves,
+    MuscleGroup::Glutes,
+    MuscleGroup::Hamstrings,
+    MuscleGroup::Quads,
 ];
 
 fn now() -> DateTime<Utc> {
@@ -397,6 +400,51 @@ fn test_session_tonnage_multipliers_and_hold_seconds() {
     assert_close(session_tonnage(&exercises, &warmup_only), 0.0);
     let warmup_hold = vec![set_full("w2", "lsit", hours_ago(1), 180.0, 45, true, None)];
     assert_eq!(total_hold_seconds(&exercises, &warmup_hold), 0);
+}
+
+#[test]
+fn test_new_muscle_groups_in_recovery_and_weekly_maps() {
+    let exercises = vec![
+        exercise(
+            "hip_ext",
+            LoadType::SingleDumbbell,
+            vec![MuscleGroup::Glutes],
+            vec![MuscleGroup::Hamstrings],
+        ),
+        exercise(
+            "slr",
+            LoadType::Bodyweight,
+            vec![MuscleGroup::Quads],
+            vec![MuscleGroup::Core],
+        ),
+    ];
+    let sets = vec![
+        set_at("h1", "hip_ext", hours_ago(2)),
+        set_at("h2", "hip_ext", hours_ago(2)),
+        set_at("q1", "slr", hours_ago(26)),
+    ];
+    let sessions = vec![detail("s1", sets)];
+
+    let zones = compute_muscle_recovery(&sessions, &exercises, now());
+    assert_eq!(zones.len(), 17);
+    for muscle in [
+        MuscleGroup::Glutes,
+        MuscleGroup::Hamstrings,
+        MuscleGroup::Quads,
+    ] {
+        assert!(zones.contains_key(&muscle), "missing {muscle:?}");
+    }
+    assert_eq!(zones[&MuscleGroup::Glutes], RecoveryZone::Fatigued);
+    assert_eq!(zones[&MuscleGroup::Hamstrings], RecoveryZone::Fatigued);
+    assert_eq!(zones[&MuscleGroup::Quads], RecoveryZone::Recovering);
+    assert_eq!(zones[&MuscleGroup::Core], RecoveryZone::Ready);
+
+    let weekly = weekly_muscle_sets(&sessions, &exercises, now());
+    assert_eq!(weekly.len(), 17);
+    assert_close(weekly[&MuscleGroup::Glutes], 2.0);
+    assert_close(weekly[&MuscleGroup::Hamstrings], 1.0);
+    assert_close(weekly[&MuscleGroup::Quads], 1.0);
+    assert_close(weekly[&MuscleGroup::Core], 0.5);
 }
 
 #[test]

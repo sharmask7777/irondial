@@ -16,13 +16,13 @@
 #   e2e-android Maestro flows on an Android emulator
 #   e2e-ios     Maestro flows on an iOS simulator (best effort)
 #
-# Maestro flows are invoked in explicit 01 -> 02 -> 03 -> 04 -> 05
-# order: `maestro test .maestro/` runs directory flows in REVERSE
+# Maestro flows are invoked in explicit 01 -> 02 -> 03 -> 04 -> 05 ->
+# 06 order: `maestro test .maestro/` runs directory flows in REVERSE
 # order (verified locally with Maestro 2.12.1), and 03 finishing
-# Push A rotates the dashboard hero that 01 asserts. Flows 04 and
-# 05 are self-contained (own check-in save / how-to open against
-# the fresh install via clearState; their assertions hold whether
-# or not 03 ran before them).
+# Push A rotates the dashboard hero that 01 asserts. Flows 04, 05,
+# and 06 are self-contained (own check-in save / how-to open /
+# regimen picker override against the fresh install via clearState;
+# their assertions hold whether or not 03 ran before them).
 #
 # Android emulator API: local runs use system-images android-37.0
 # (google_apis_playstore, arm64) on Apple Silicon. GitHub x86_64
@@ -253,7 +253,7 @@ jobs:
           }
           dismiss_anr_before_maestro || true
           set +e
-          maestro test .maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml .maestro/05_howto.yaml
+          maestro test .maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml .maestro/05_howto.yaml .maestro/06_regimen.yaml
           RC=$?
           adb logcat -d > maestro-logcat.txt 2>/dev/null || true
           echo "Maestro exited with code $RC"
@@ -376,4 +376,4 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
-          maestro test .maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml .maestro/05_howto.yaml
+          maestro test .maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml .maestro/05_howto.yaml .maestro/06_regimen.yaml

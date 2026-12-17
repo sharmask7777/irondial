@@ -131,6 +131,14 @@ on both platforms), driven by visible-text semantics:
   opens the how-to sheet for the first Push A exercise (skeleton
   demo semantics, Setup / Common mistakes / Knee-safe cue visible)
   → Close → back in the player (LOG SET visible).
+- `06_regimen.yaml` — self-contained: Change workout sheet → pick
+  the "Day 2" Pull A (`Pull A + Core`) rotation tile → hero shows
+  "Changed for today: Pull A + Core" / "Day 2: Pull A + Core" →
+  Start Workout → player title shows Pull A and first exercise is
+  Chest-Supported DB Row (Neutral) → log set / Skip / Finish
+  (fatigue 4) → Done → refreshed dashboard hero shows the advanced
+  next-up ("Next up: Push B" / "Day 4: Push B"), proving the chosen
+  Pull A session advanced the rotation and the override was cleared.
 
 Selector notes (verified against the Android hierarchy, Maestro
 2.12.1): Flutter `ValueKey`s do **not** surface as Android
@@ -144,13 +152,14 @@ the semantics label (`More reps`, `Finish/Discard`).
 Preconditions and order: flows assume a fresh/cleared app database
 (the seeded first template is Push A), and **01 must run before
 03** — finishing Push A rotates the dashboard hero. Invoke the
-files explicitly in 01,02,03,04,05 order; `maestro test .maestro/`
+files explicitly in 01,02,03,04,05,06 order; `maestro test .maestro/`
 runs directory flows in reverse order (verified locally) and
 breaks 01. `tool/run_e2e_local.sh` and both CI e2e jobs already do
-this. Flows 04 (its own check-in save) and 05 (its own how-to
-open/close) are self-contained via `clearState`; 04 asserts the
-readiness *band*, which holds whether or not 03's fatigue-4
-session preceded it in the same suite.
+this. Flows 04 (its own check-in save), 05 (its own how-to
+open/close), and 06 (its own regimen picker override) are
+self-contained via `clearState`; 04 asserts the readiness *band*,
+which holds whether or not 03's fatigue-4 session preceded it in
+the same suite.
 
 Run locally:
 

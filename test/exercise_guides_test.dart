@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/core/exercise_guides.dart';
 
-/// The 28 seeded exercise ids, copied explicitly from
+/// The 33 seeded exercise ids, copied explicitly from
 /// `rust/crates/iron_core/src/seed.rs` (`all_exercises`) so a seed/guide
 /// drift fails here instead of silently dropping a tutoring sheet.
 const expectedIds = <String>{
@@ -33,6 +33,11 @@ const expectedIds = <String>{
   'cs_incline_curl_spider',
   'seated_front_raise',
   'dead_bug_bench',
+  'standing_hip_extension',
+  'side_lying_hip_abduction',
+  'straight_leg_raise',
+  'quad_set',
+  'standing_calf_raise',
 };
 
 /// Setup lines only, so smoke checks prove the seeded bench/dip
@@ -42,8 +47,8 @@ String setupText(String id) =>
 
 void main() {
   group('kExerciseGuides coverage', () {
-    test('has exactly the 28 seeded ids and no extras', () {
-      expect(expectedIds, hasLength(28));
+    test('has exactly the 33 seeded ids and no extras', () {
+      expect(expectedIds, hasLength(33));
       expect(kExerciseGuides.keys.toSet(), expectedIds);
     });
 
@@ -103,6 +108,33 @@ void main() {
       expect(setupText('flat_db_pullover'), contains('single'));
       expect(setupText('seated_oh_tri_ext'), contains('single'));
       expect(setupText('floor_press_db'), contains('floor'));
+    });
+
+    test('knee-safe guides name seeded equipment and stop-pain cue', () {
+      const stopPain =
+          'Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.';
+      // Setup lines carry both the exact seeded equipment and the stop-pain
+      // ground rule, so neither can pass by appearing only in steps/mistakes.
+      const expectedEquipment = <String, String>{
+        'standing_hip_extension': 'single powerbell',
+        'side_lying_hip_abduction': 'single powerbell',
+        'straight_leg_raise': 'bodyweight',
+        'quad_set': 'bodyweight',
+        'standing_calf_raise': 'powerbell pair',
+      };
+      for (final entry in expectedEquipment.entries) {
+        final guide = kExerciseGuides[entry.key]!;
+        expect(
+          setupText(entry.key),
+          contains(entry.value),
+          reason: '${entry.key} setup must name ${entry.value}',
+        );
+        expect(
+          guide.setup.join(' '),
+          contains(stopPain),
+          reason: '${entry.key} setup must carry the exact stop-pain cue',
+        );
+      }
     });
 
     test('calf raise guide matches its 2-2-1-0 bottom-pause tempo', () {
@@ -180,6 +212,15 @@ void main() {
       expect(kExerciseGuides['incline_db_press']!.diagramVariantNote, isNull);
       expect(kExerciseGuides['flat_db_pullover']!.diagramVariantNote, isNull);
       expect(kExerciseGuides['dead_bug_bench']!.diagramVariantNote, isNull);
+      for (final id in <String>[
+        'standing_hip_extension',
+        'side_lying_hip_abduction',
+        'straight_leg_raise',
+        'quad_set',
+        'standing_calf_raise',
+      ]) {
+        expect(kExerciseGuides[id]!.diagramVariantNote, isNull, reason: id);
+      }
     });
   });
 

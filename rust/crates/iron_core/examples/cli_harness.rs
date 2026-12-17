@@ -37,8 +37,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let db_path = PathBuf::from(&db_path);
 
-    // Open migrates + seeds the catalog idempotently (28 exercises,
-    // 7 templates); verify the seeded template the flow builds on.
+    // Open migrates + seeds the catalog idempotently (33 exercises,
+    // 8 templates); verify the seeded template the flow builds on.
     let db = IronDb::open(&db_path)?;
     let template = db.get_template("push_a")?;
     assert_eq!(template.title, "Push A");

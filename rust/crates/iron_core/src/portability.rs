@@ -12,8 +12,8 @@
 //! Backup JSON shape (field order is the serialization order):
 //! `{ schema_version, exported_at, settings, exercises, templates,
 //!    sessions: [{ session, sets }], bodyweight_logs, checkins,
-//!    measurements }`. Export always writes `schema_version == 2`;
-//! import additionally accepts version 1 (see version gating below).
+//!    measurements }`. Export always writes `schema_version == 3`;
+//! import additionally accepts versions 1 and 2 (see version gating below).
 //!
 //! # Import semantics: REPLACE, validated, atomic
 //!
@@ -42,30 +42,37 @@
 //! *database blobs* missing newer fields still load. A *backup* is held to
 //! a stricter standard so truncated files are never silently accepted:
 //! the top level must be an object containing exactly the required
-//! sections, `schema_version` must be present and be 1 or 2, `exported_at`
-//! must be a valid RFC 3339 timestamp, and the settings object must
-//! contain every field required by its backup version (checked by key
-//! set before the tolerant deserialize). Every exercise's `knee_load`
-//! must be the string `"None"` — the only variant of `KneeLoad`, so any
-//! other value (or a missing field) is rejected. Sets must reference the
-//! session they are grouped under, ids must be unique within their
+//! sections, `schema_version` must be present and be 1, 2 or 3,
+//! `exported_at` must be a valid RFC 3339 timestamp, and the settings
+//! object must contain every field required by its backup version
+//! (checked by key set before the tolerant deserialize). Every exercise's
+//! `knee_load` must be the string `"None"` — the only variant of `KneeLoad`,
+//! so any other value (or a missing field) is rejected. Sets must reference
+//! the session they are grouped under, ids must be unique within their
 //! section, and every weight-like number (settings bodyweight and dial
 //! increments, session volume, set weights) must be finite.
 //!
-//! # Version gating (v1 vs v2)
+//! # Version gating (v1 vs v2 vs v3)
 //!
 //! - **Tracker sections** (`bodyweight_logs`, `checkins`, `measurements`):
-//!   required under schema v2 (a missing section is a truncated backup).
-//!   Under v1 they are optional — absent means empty — but if a v1 file
-//!   carries any of them they are validated and imported exactly like
-//!   v2 sections (presence is treated uniformly; only the requirement
-//!   is version-gated). Real v1 files never carry them.
+//!   required under schema v2 and v3 (a missing section is a truncated
+//!   backup). Under v1 they are optional — absent means empty — but if a
+//!   v1 file carries any of them they are validated and imported exactly
+//!   like v2/v3 sections (presence is treated uniformly; only the
+//!   requirement is version-gated). Real v1 files never carry them.
 //! - **Settings**: v1 requires the original 11 fields;
 //!   `sleep_target_minutes` is optional under v1 (absent fills the serde
 //!   default 450 on import). v2 requires all 12 fields, including
-//!   `sleep_target_minutes`. Whenever the field is present (either
+//!   `sleep_target_minutes`. v3 requires all 14, adding `rotation_order`
+//!   and `include_lower_body_day`; under v1/v2 those two are optional
+//!   accepted keys (absent fills the serde defaults `[]` / `false`, while
+//!   present values are preserved). Unknown settings fields are rejected
+//!   under every version. Whenever `sleep_target_minutes` is present (any
 //!   version) it must be in `1..=1440` — a same-day sleep target; 0 or
 //!   anything above 1440 is rejected as an invalid backup.
+//!   `rotation_order`, whenever non-empty (any version), must contain only
+//!   known non-extra seeded template ids, with no duplicates and length at
+//!   most the known non-extra template count (7).
 //! - **Tracker rows** (every version, whenever present): dates must be
 //!   strict, real-calendar `YYYY-MM-DD`; sleep quality and morning
 //!   fatigue in 1–5; soreness and joint pain in 0–3; bodyweight and
@@ -80,7 +87,7 @@
 //! `created_at`): bodyweight import deliberately does **not** re-mirror
 //! the latest log into `settings.bodyweight_lbs` the way
 //! `IronDb::log_bodyweight` does — the backed-up settings scalar is
-//! preserved exactly as exported, so a v2 round-trip is lossless.
+//! preserved exactly as exported, so a v3 round-trip is lossless.
 
 use crate::db::{IronDb, IronDbError};
 use crate::models::{
@@ -93,14 +100,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 
-/// Backup format version written by `export_backup`. Import additionally
-/// accepts version 1 (tracker sections optional, settings without
-/// `sleep_target_minutes` allowed — see module docs).
+/// Backup format version written by `export_backup` (v3 adds rep segments,
+/// rest persistence, and the regimen settings fields `rotation_order` and
+/// `include_lower_body_day`). Import additionally accepts versions 1 and 2
+/// (tracker sections optional and settings without `sleep_target_minutes`
+/// under v1; regimen fields defaulted under v1/v2 — see module docs).
 pub const BACKUP_SCHEMA_VERSION: u32 = 3;
 
 /// Older backup versions still accepted by `import_backup`.
-const BACKUP_SCHEMA_VERSION_V2: u32 = 2;
 const BACKUP_SCHEMA_VERSION_V1: u32 = 1;
+const BACKUP_SCHEMA_VERSION_V2: u32 = 2;
 
 /// Accepted range for `UserSettings.sleep_target_minutes` in a backup:
 /// a same-day sleep target, so at least one minute and at most a full
@@ -147,7 +156,7 @@ struct Backup {
     sessions: Vec<BackupSession>,
     // Tracker sections (schema v2). `#[serde(default)]` lets a v1 backup
     // without them deserialize to empty vecs; `parse_and_validate_backup`
-    // enforces their presence under v2 by key set before deserializing.
+    // enforces their presence under v2/v3 by key set before deserializing.
     #[serde(default)]
     bodyweight_logs: Vec<BodyweightLog>,
     #[serde(default)]
@@ -162,7 +171,7 @@ struct BackupSession {
     sets: Vec<LoggedSet>,
 }
 
-/// Top-level sections present in every backup version (v1 and v2).
+/// Top-level sections present in every backup version (v1, v2 and v3).
 const BASE_TOP_LEVEL_FIELDS: [&str; 6] = [
     "schema_version",
     "exported_at",
@@ -192,7 +201,8 @@ const ALL_TOP_LEVEL_FIELDS: [&str; 9] = [
 
 /// Every `UserSettings` field from backup schema v1; a backup settings
 /// object missing any of these is a truncated backup, not an old blob
-/// (see module docs).
+/// (see module docs). Under v1 `sleep_target_minutes` and the v3 regimen
+/// fields are optional accepted keys.
 const REQUIRED_SETTINGS_FIELDS_V1: [&str; 11] = [
     "unit",
     "bodyweight_lbs",
@@ -222,6 +232,28 @@ const REQUIRED_SETTINGS_FIELDS_V2: [&str; 12] = [
     "rest_isolation_sec",
     "dial_increments_lbs",
     "sleep_target_minutes",
+];
+
+/// Every `UserSettings` field required under backup schema v3: the v2
+/// twelve plus the configurable regimen fields `rotation_order` and
+/// `include_lower_body_day`. Under v1/v2 those two are optional accepted
+/// keys (absent fills the serde defaults `[]` / `false`); unknown keys
+/// outside this complete field set are rejected under every version.
+const REQUIRED_SETTINGS_FIELDS_V3: [&str; 14] = [
+    "unit",
+    "bodyweight_lbs",
+    "split_mode",
+    "express_mode_default",
+    "include_optional_calves",
+    "deload_frequency_weeks",
+    "haptics_enabled",
+    "sound_enabled",
+    "rest_compound_sec",
+    "rest_isolation_sec",
+    "dial_increments_lbs",
+    "sleep_target_minutes",
+    "rotation_order",
+    "include_lower_body_day",
 ];
 
 /// Serialize the whole database (settings, catalog, templates, every
@@ -494,7 +526,7 @@ fn validate_base_sections(top: &Map<String, Value>) -> PortabilityResult<()> {
     Ok(())
 }
 
-/// The backup's `schema_version` as a number: 1 or 2 are accepted,
+/// The backup's `schema_version` as a number: 1, 2 or 3 are accepted,
 /// anything else (including non-numbers) is unsupported.
 fn backup_schema_version(top: &Map<String, Value>) -> PortabilityResult<u64> {
     match top["schema_version"].as_u64() {
@@ -515,7 +547,7 @@ fn backup_schema_version(top: &Map<String, Value>) -> PortabilityResult<u64> {
     }
 }
 
-/// Tracker sections: required under v2; optional under v1 (absent =
+/// Tracker sections: required under v2 and v3; optional under v1 (absent =
 /// empty — validated and imported when present, see module docs).
 fn validate_tracker_sections_present(
     top: &Map<String, Value>,
@@ -542,15 +574,19 @@ fn validate_tracker_sections_present(
 /// check the key set first — a missing field in a backup means a
 /// truncated backup. v1 requires the original 11 fields
 /// (`sleep_target_minutes` optional, defaulting to 450 on import); v2
-/// requires all 12. Unknown fields are rejected under both versions.
+/// requires all 12; v3 requires all 14 (adding `rotation_order` and
+/// `include_lower_body_day`, both optional accepted keys under v1/v2).
+/// Unknown fields are rejected under every version.
 fn validate_settings_key_set(top: &Map<String, Value>, version: u64) -> PortabilityResult<()> {
     let settings = top["settings"]
         .as_object()
         .ok_or_else(|| invalid("backup settings must be a JSON object"))?;
     let required_settings: &[&str] = if version == u64::from(BACKUP_SCHEMA_VERSION_V1) {
         &REQUIRED_SETTINGS_FIELDS_V1
-    } else {
+    } else if version == u64::from(BACKUP_SCHEMA_VERSION_V2) {
         &REQUIRED_SETTINGS_FIELDS_V2
+    } else {
+        &REQUIRED_SETTINGS_FIELDS_V3
     };
     let missing_settings: Vec<&str> = required_settings
         .iter()
@@ -566,7 +602,7 @@ fn validate_settings_key_set(top: &Map<String, Value>, version: u64) -> Portabil
     let unknown_settings: Vec<&str> = settings
         .keys()
         .map(String::as_str)
-        .filter(|key| !REQUIRED_SETTINGS_FIELDS_V2.contains(key))
+        .filter(|key| !REQUIRED_SETTINGS_FIELDS_V3.contains(key))
         .collect();
     if !unknown_settings.is_empty() {
         return Err(invalid(format!(
@@ -579,7 +615,8 @@ fn validate_settings_key_set(top: &Map<String, Value>, version: u64) -> Portabil
 
 /// Post-deserialize checks over the typed backup: finite weights, unique
 /// ids, set→session referential integrity within the backup, the
-/// sleep-target bound, and tracker-row ranges/dates/uniqueness.
+/// sleep-target bound, valid `rotation_order`, and tracker-row
+/// ranges/dates/uniqueness.
 fn validate_contents(backup: &Backup) -> PortabilityResult<()> {
     if !backup.settings.bodyweight_lbs.is_finite()
         || backup
@@ -600,6 +637,7 @@ fn validate_contents(backup: &Backup) -> PortabilityResult<()> {
             backup.settings.sleep_target_minutes
         )));
     }
+    validate_rotation_order(&backup.settings.rotation_order)?;
     validate_tracker_contents(backup)?;
 
     let mut exercise_ids = HashSet::new();
@@ -675,6 +713,41 @@ fn validate_contents(backup: &Backup) -> PortabilityResult<()> {
             if !set_ids.insert(&set.id) {
                 return Err(invalid(format!("duplicate set id in backup: {}", set.id)));
             }
+        }
+    }
+    Ok(())
+}
+
+/// Validate `settings.rotation_order`: every entry must name a known
+/// non-extra seeded template, with no duplicates and a length at most the
+/// known non-extra template count. Empty ids, unknown ids and extra
+/// templates (e.g. `lower_body_kneesafe`) are all rejected by the seeded
+/// id membership check.
+fn validate_rotation_order(order: &[String]) -> PortabilityResult<()> {
+    let seeded_templates = crate::seed::templates();
+    let known_ids: HashSet<&str> = seeded_templates
+        .iter()
+        .filter(|template| !template.is_extra)
+        .map(|template| template.id.as_str())
+        .collect();
+    let max_len = known_ids.len();
+    if order.len() > max_len {
+        return Err(invalid(format!(
+            "backup settings rotation_order has length {} exceeding known non-extra template count {max_len}",
+            order.len()
+        )));
+    }
+    let mut seen = HashSet::new();
+    for id in order {
+        if !known_ids.contains(id.as_str()) {
+            return Err(invalid(format!(
+                "backup settings rotation_order references unknown or extra template id {id:?}"
+            )));
+        }
+        if !seen.insert(id.as_str()) {
+            return Err(invalid(format!(
+                "backup settings rotation_order contains duplicate template id {id:?}"
+            )));
         }
     }
     Ok(())

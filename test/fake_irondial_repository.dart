@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:irondial/core/regimen.dart';
 import 'package:irondial/core/tracker_dates.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
@@ -54,6 +55,8 @@ class FakeIronDialRepository implements IronDialRepository {
     restIsolationSec: 60,
     dialIncrementsLbs: Float64List.fromList(_increments),
     sleepTargetMinutes: 450,
+    rotationOrder: const [],
+    includeLowerBodyDay: false,
   );
 
   // -- Fake catalog -------------------------------------------------
@@ -194,6 +197,115 @@ class FakeIronDialRepository implements IronDialRepository {
     svgPoseKey: 'seated_db_calf_raise',
   );
 
+  static const standingHipExtension = rust.ExerciseDefinition(
+    id: 'standing_hip_extension',
+    name: 'Standing Straight-Leg Hip Extension',
+    usesPowerbells: true,
+    isCompound: false,
+    benchAngle: rust.BenchAngle.none,
+    dipBarHeight: rust.DipBarHeight.none,
+    kneeLoad: rust.KneeLoad.none,
+    loadType: rust.LoadType.singleDumbbell,
+    primaryMuscles: [rust.MuscleGroup.glutes],
+    secondaryMuscles: [rust.MuscleGroup.hamstrings],
+    tempo: '2-1-1-0',
+    formCues: [
+      'Knee stays straight, move at the hip not the low back, squeeze '
+          'glute without arching.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening '
+          'next-day pain.',
+    ],
+    swapGroupId: 'hip_extension',
+    svgPoseKey: 'standing_hip_extension',
+  );
+
+  static const sideLyingHipAbduction = rust.ExerciseDefinition(
+    id: 'side_lying_hip_abduction',
+    name: 'Side-Lying Straight-Knee Hip Abduction',
+    usesPowerbells: true,
+    isCompound: false,
+    benchAngle: rust.BenchAngle.none,
+    dipBarHeight: rust.DipBarHeight.none,
+    kneeLoad: rust.KneeLoad.none,
+    loadType: rust.LoadType.singleDumbbell,
+    primaryMuscles: [rust.MuscleGroup.glutes],
+    secondaryMuscles: [],
+    tempo: '2-1-1-0',
+    formCues: [
+      'Working knee straight, pelvis stacked, no trunk lean/rolling back.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening '
+          'next-day pain.',
+    ],
+    swapGroupId: 'hip_abduction',
+    svgPoseKey: 'side_lying_hip_abduction',
+  );
+
+  static const straightLegRaise = rust.ExerciseDefinition(
+    id: 'straight_leg_raise',
+    name: 'Straight-Leg Raise',
+    usesPowerbells: false,
+    isCompound: false,
+    benchAngle: rust.BenchAngle.flat0,
+    dipBarHeight: rust.DipBarHeight.none,
+    kneeLoad: rust.KneeLoad.none,
+    loadType: rust.LoadType.bodyweight,
+    primaryMuscles: [rust.MuscleGroup.quads],
+    secondaryMuscles: [rust.MuscleGroup.core],
+    tempo: '2-1-1-0',
+    formCues: [
+      'Knee locked straight, lift from hip, slow lower, keep lower back '
+          'neutral.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening '
+          'next-day pain.',
+    ],
+    swapGroupId: 'quad_activation',
+    svgPoseKey: 'straight_leg_raise',
+  );
+
+  static const quadSet = rust.ExerciseDefinition(
+    id: 'quad_set',
+    name: 'Quad Set (Isometric)',
+    usesPowerbells: false,
+    isCompound: false,
+    benchAngle: rust.BenchAngle.none,
+    dipBarHeight: rust.DipBarHeight.none,
+    kneeLoad: rust.KneeLoad.none,
+    loadType: rust.LoadType.isometricSeconds,
+    primaryMuscles: [rust.MuscleGroup.quads],
+    secondaryMuscles: [],
+    tempo: 'Isometric',
+    formCues: [
+      'Press knee down toward surface, hold 5–10s at submaximal effort, '
+          'knee fully straight, no breath-hold.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening '
+          'next-day pain.',
+    ],
+    swapGroupId: 'quad_activation',
+    svgPoseKey: 'quad_set',
+  );
+
+  static const standingCalfRaise = rust.ExerciseDefinition(
+    id: 'standing_calf_raise',
+    name: 'Standing Straight-Knee Calf Raise',
+    usesPowerbells: true,
+    isCompound: false,
+    benchAngle: rust.BenchAngle.none,
+    dipBarHeight: rust.DipBarHeight.none,
+    kneeLoad: rust.KneeLoad.none,
+    loadType: rust.LoadType.dumbbellPerHand,
+    primaryMuscles: [rust.MuscleGroup.calves],
+    secondaryMuscles: [],
+    tempo: '2-1-1-0',
+    formCues: [
+      'Knees straight (micro-bend only), rise onto balls of feet, brief '
+          'top squeeze, no bouncing.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening '
+          'next-day pain.',
+    ],
+    swapGroupId: 'standing_calf_iso',
+    svgPoseKey: 'standing_calf_raise',
+  );
+
   static const catalog = <rust.ExerciseDefinition>[
     flatDbPress,
     inclineDbPress,
@@ -203,17 +315,201 @@ class FakeIronDialRepository implements IronDialRepository {
     csDbRowWide,
     dipBarLsitHold,
     seatedDbCalfRaise,
+    standingHipExtension,
+    sideLyingHipAbduction,
+    straightLegRaise,
+    quadSet,
+    standingCalfRaise,
   ];
 
   static rust.ExerciseDefinition exerciseById(String id) =>
       catalog.firstWhere((e) => e.id == id, orElse: () => flatDbPress);
+
+  static const _pushAPlanned = <rust.PlannedExercise>[
+    rust.PlannedExercise(
+      exerciseId: 'flat_db_press',
+      targetSets: 4,
+      expressSets: 3,
+      repMin: 8,
+      repMax: 10,
+      targetRir: 1,
+      restSeconds: 120,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'chest_dips',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 8,
+      repMax: 12,
+      targetRir: 1,
+      restSeconds: 90,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'seated_lat_raise',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 12,
+      repMax: 15,
+      targetRir: 1,
+      restSeconds: 60,
+      isOptional: false,
+    ),
+  ];
+
+  static const _pullAPlanned = <rust.PlannedExercise>[
+    rust.PlannedExercise(
+      exerciseId: 'cs_db_row_wide',
+      targetSets: 4,
+      expressSets: 3,
+      repMin: 8,
+      repMax: 12,
+      targetRir: 1,
+      restSeconds: 90,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'seated_lat_raise',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 12,
+      repMax: 15,
+      targetRir: 1,
+      restSeconds: 60,
+      isOptional: false,
+    ),
+  ];
+
+  static const _pullBPlanned = <rust.PlannedExercise>[
+    rust.PlannedExercise(
+      exerciseId: 'cs_db_row_wide',
+      targetSets: 4,
+      expressSets: 3,
+      repMin: 10,
+      repMax: 12,
+      targetRir: 1,
+      restSeconds: 90,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'dip_bar_lsit_hold',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 20,
+      repMax: 40,
+      targetRir: 1,
+      restSeconds: 60,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'seated_db_calf_raise',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 15,
+      repMax: 20,
+      targetRir: 1,
+      restSeconds: 45,
+      isOptional: true,
+    ),
+  ];
+
+  /// Subset of the canonical 3-day Full Upper + Core compounds that exist
+  /// in the fake catalog (Rust seed order: incline press, wide row,
+  /// triceps dips, underhand row, Arnold press, L-sit hold).
+  static const _fullUpperCorePlanned = <rust.PlannedExercise>[
+    rust.PlannedExercise(
+      exerciseId: 'incline_db_press',
+      targetSets: 4,
+      expressSets: 3,
+      repMin: 8,
+      repMax: 12,
+      targetRir: 1,
+      restSeconds: 120,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'cs_db_row_wide',
+      targetSets: 4,
+      expressSets: 3,
+      repMin: 10,
+      repMax: 12,
+      targetRir: 1,
+      restSeconds: 90,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'dip_bar_lsit_hold',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 20,
+      repMax: 40,
+      targetRir: 1,
+      restSeconds: 60,
+      isOptional: false,
+    ),
+  ];
+
+  static const _lowerBodyPlanned = <rust.PlannedExercise>[
+    rust.PlannedExercise(
+      exerciseId: 'standing_hip_extension',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 10,
+      repMax: 15,
+      targetRir: 2,
+      restSeconds: 75,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'side_lying_hip_abduction',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 12,
+      repMax: 15,
+      targetRir: 2,
+      restSeconds: 60,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'straight_leg_raise',
+      targetSets: 2,
+      expressSets: 2,
+      repMin: 8,
+      repMax: 12,
+      targetRir: 2,
+      restSeconds: 45,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'quad_set',
+      targetSets: 2,
+      expressSets: 2,
+      repMin: 5,
+      repMax: 10,
+      targetRir: 2,
+      restSeconds: 45,
+      isOptional: false,
+    ),
+    rust.PlannedExercise(
+      exerciseId: 'standing_calf_raise',
+      targetSets: 3,
+      expressSets: 2,
+      repMin: 10,
+      repMax: 15,
+      targetRir: 2,
+      restSeconds: 60,
+      isOptional: false,
+    ),
+  ];
 
   static const pushATemplate = rust.WorkoutTemplate(
     id: 'push_a',
     splitMode: rust.SplitMode.fourDay,
     dayOrder: 1,
     title: 'Push A',
-    planned: [],
+    planned: _pushAPlanned,
+    isExtra: false,
   );
 
   static const pullBTemplate = rust.WorkoutTemplate(
@@ -221,7 +517,8 @@ class FakeIronDialRepository implements IronDialRepository {
     splitMode: rust.SplitMode.fourDay,
     dayOrder: 4,
     title: 'Pull B',
-    planned: [],
+    planned: _pullBPlanned,
+    isExtra: false,
   );
 
   static const pullATemplate = rust.WorkoutTemplate(
@@ -229,7 +526,8 @@ class FakeIronDialRepository implements IronDialRepository {
     splitMode: rust.SplitMode.fourDay,
     dayOrder: 2,
     title: 'Pull A',
-    planned: [],
+    planned: _pullAPlanned,
+    isExtra: false,
   );
 
   static const pushBTemplate = rust.WorkoutTemplate(
@@ -237,8 +535,60 @@ class FakeIronDialRepository implements IronDialRepository {
     splitMode: rust.SplitMode.fourDay,
     dayOrder: 3,
     title: 'Push B',
-    planned: [],
+    planned: _pushAPlanned,
+    isExtra: false,
   );
+
+  /// Canonical 3-day split templates (matching Rust seed ids/titles/
+  /// dayOrder; planned data reuses the fake 4-day lists where available).
+  static const pushA3DayTemplate = rust.WorkoutTemplate(
+    id: 'push_a_3day',
+    splitMode: rust.SplitMode.threeDay,
+    dayOrder: 1,
+    title: 'Push A',
+    planned: _pushAPlanned,
+    isExtra: false,
+  );
+
+  static const pullA3DayTemplate = rust.WorkoutTemplate(
+    id: 'pull_a_3day',
+    splitMode: rust.SplitMode.threeDay,
+    dayOrder: 2,
+    title: 'Pull A + Core',
+    planned: _pullAPlanned,
+    isExtra: false,
+  );
+
+  static const fullUpperCoreTemplate = rust.WorkoutTemplate(
+    id: 'full_upper_core',
+    splitMode: rust.SplitMode.threeDay,
+    dayOrder: 3,
+    title: 'Full Upper + Core',
+    planned: _fullUpperCorePlanned,
+    isExtra: false,
+  );
+
+  /// Opt-in extra Lower Body (Knee-Safe) session; never part of the
+  /// automatic rotation and hidden from the picker unless enabled.
+  static const lowerBodyTemplate = rust.WorkoutTemplate(
+    id: 'lower_body_kneesafe',
+    splitMode: rust.SplitMode.fourDay,
+    dayOrder: 1,
+    title: 'Lower Body (Knee-Safe)',
+    planned: _lowerBodyPlanned,
+    isExtra: true,
+  );
+
+  static const _allTemplates = <rust.WorkoutTemplate>[
+    pushATemplate,
+    pullATemplate,
+    pushBTemplate,
+    pullBTemplate,
+    pushA3DayTemplate,
+    pullA3DayTemplate,
+    fullUpperCoreTemplate,
+    lowerBodyTemplate,
+  ];
 
   /// 4-day cycle used after a session is finished (mirrors the
   /// bridge's next-template rule): push_a→pull_a→push_b→pull_b→push_a.
@@ -280,6 +630,10 @@ class FakeIronDialRepository implements IronDialRepository {
   /// Every `express` flag passed to [todaysRecommendation], in call
   /// order (stale-apply express-override assertions).
   final List<bool> recordedExpresses = [];
+
+  /// Every template id passed to [recommendationForTemplate], in call
+  /// order (dashboard selected-template assertions).
+  final List<String> recordedTemplateIds = [];
 
   /// When set, [logCheckin] throws this (Task 6 sheet error-path
   /// tests, e.g. a typed `BridgeError`).
@@ -333,17 +687,20 @@ class FakeIronDialRepository implements IronDialRepository {
   /// When set, [importBackup] throws this (after counting the call).
   Object? importErrorToThrow;
 
-  /// Test helper: rebuild settings with one flag flipped.
+  /// Test helper: rebuild settings with selected fields overridden.
   void updateSettings({
     bool? includeOptionalCalves,
     bool? expressModeDefault,
     double? bodyweightLbs,
     rust.WeightUnit? unit,
+    rust.SplitMode? splitMode,
+    List<String>? rotationOrder,
+    bool? includeLowerBodyDay,
   }) {
     settings = rust.UserSettings(
       unit: unit ?? settings.unit,
       bodyweightLbs: bodyweightLbs ?? settings.bodyweightLbs,
-      splitMode: settings.splitMode,
+      splitMode: splitMode ?? settings.splitMode,
       expressModeDefault: expressModeDefault ?? settings.expressModeDefault,
       includeOptionalCalves:
           includeOptionalCalves ?? settings.includeOptionalCalves,
@@ -354,6 +711,8 @@ class FakeIronDialRepository implements IronDialRepository {
       restIsolationSec: settings.restIsolationSec,
       dialIncrementsLbs: settings.dialIncrementsLbs,
       sleepTargetMinutes: settings.sleepTargetMinutes,
+      rotationOrder: rotationOrder ?? settings.rotationOrder,
+      includeLowerBodyDay: includeLowerBodyDay ?? settings.includeLowerBodyDay,
     );
   }
 
@@ -365,6 +724,7 @@ class FakeIronDialRepository implements IronDialRepository {
     required int repMin,
     required int repMax,
     required int restSeconds,
+    int targetRir = 1,
     bool isOptional = false,
     double suggestedWeight = 20,
     int suggestedReps = 8,
@@ -380,7 +740,7 @@ class FakeIronDialRepository implements IronDialRepository {
         expressSets: expressSets,
         repMin: repMin,
         repMax: repMax,
-        targetRir: 1,
+        targetRir: targetRir,
         restSeconds: restSeconds,
         isOptional: isOptional,
       ),
@@ -398,8 +758,8 @@ class FakeIronDialRepository implements IronDialRepository {
     );
   }
 
-  List<rust.TodayExerciseEntry> _pushAEntries({required bool express}) {
-    final entries = [
+  List<rust.TodayExerciseEntry> _pushAEntries() {
+    return [
       _entry(
         1,
         flatDbPress,
@@ -436,25 +796,6 @@ class FakeIronDialRepository implements IronDialRepository {
         suggestedWeight: 10,
         suggestedReps: 12,
       ),
-    ];
-    if (!express) return entries;
-    return [
-      for (final e in entries)
-        rust.TodayExerciseEntry(
-          exerciseOrder: e.exerciseOrder,
-          planned: e.planned,
-          exercise: e.exercise,
-          recommendation: rust.NextTargetRecommendation(
-            suggestedWeightLbs: e.recommendation.suggestedWeightLbs,
-            suggestedReps: e.recommendation.suggestedReps,
-            suggestedSets: e.planned.expressSets,
-            badge: e.recommendation.badge,
-            rationale: e.recommendation.rationale,
-            warmupSets: e.recommendation.warmupSets,
-            advice: e.recommendation.advice,
-            setTargets: e.recommendation.setTargets,
-          ),
-        ),
     ];
   }
 
@@ -528,6 +869,138 @@ class FakeIronDialRepository implements IronDialRepository {
     return [
       for (final e in all)
         if (!e.planned.isOptional || settings.includeOptionalCalves) e,
+    ];
+  }
+
+  List<rust.TodayExerciseEntry> _fullUpperCoreEntries() {
+    return [
+      _entry(
+        1,
+        inclineDbPress,
+        targetSets: 4,
+        expressSets: 3,
+        repMin: 8,
+        repMax: 12,
+        restSeconds: 120,
+        suggestedWeight: 20,
+        suggestedReps: 8,
+        warmups: const [(10.0, 10), (12.5, 5)],
+      ),
+      _entry(
+        2,
+        csDbRowWide,
+        targetSets: 4,
+        expressSets: 3,
+        repMin: 10,
+        repMax: 12,
+        restSeconds: 90,
+        suggestedWeight: 22.5,
+        suggestedReps: 10,
+      ),
+      _entry(
+        3,
+        dipBarLsitHold,
+        targetSets: 3,
+        expressSets: 2,
+        repMin: 20,
+        repMax: 40,
+        restSeconds: 60,
+        suggestedWeight: 0,
+        suggestedReps: 20,
+      ),
+    ];
+  }
+
+  List<rust.TodayExerciseEntry> _lowerBodyEntries() {
+    return [
+      _entry(
+        1,
+        standingHipExtension,
+        targetSets: 3,
+        expressSets: 2,
+        repMin: 10,
+        repMax: 15,
+        targetRir: 2,
+        restSeconds: 75,
+        suggestedWeight: 10,
+        suggestedReps: 10,
+        warmups: const [(5.0, 10), (7.5, 5)],
+      ),
+      _entry(
+        2,
+        sideLyingHipAbduction,
+        targetSets: 3,
+        expressSets: 2,
+        repMin: 12,
+        repMax: 15,
+        targetRir: 2,
+        restSeconds: 60,
+        suggestedWeight: 10,
+        suggestedReps: 12,
+      ),
+      _entry(
+        3,
+        straightLegRaise,
+        targetSets: 2,
+        expressSets: 2,
+        repMin: 8,
+        repMax: 12,
+        targetRir: 2,
+        restSeconds: 45,
+        suggestedWeight: 0,
+        suggestedReps: 8,
+      ),
+      _entry(
+        4,
+        quadSet,
+        targetSets: 2,
+        expressSets: 2,
+        repMin: 5,
+        repMax: 10,
+        targetRir: 2,
+        restSeconds: 45,
+        suggestedWeight: 0,
+        suggestedReps: 5,
+      ),
+      _entry(
+        5,
+        standingCalfRaise,
+        targetSets: 3,
+        expressSets: 2,
+        repMin: 10,
+        repMax: 15,
+        targetRir: 2,
+        restSeconds: 60,
+        suggestedWeight: 10,
+        suggestedReps: 10,
+      ),
+    ];
+  }
+
+  /// Express set mapping: suggested sets become each planned entry's
+  /// `expressSets`; weight/reps/badge/warm-ups are preserved.
+  List<rust.TodayExerciseEntry> _applyExpress(
+    List<rust.TodayExerciseEntry> entries,
+    bool express,
+  ) {
+    if (!express) return entries;
+    return [
+      for (final e in entries)
+        rust.TodayExerciseEntry(
+          exerciseOrder: e.exerciseOrder,
+          planned: e.planned,
+          exercise: e.exercise,
+          recommendation: rust.NextTargetRecommendation(
+            suggestedWeightLbs: e.recommendation.suggestedWeightLbs,
+            suggestedReps: e.recommendation.suggestedReps,
+            suggestedSets: e.planned.expressSets,
+            badge: e.recommendation.badge,
+            rationale: e.recommendation.rationale,
+            warmupSets: e.recommendation.warmupSets,
+            advice: e.recommendation.advice,
+            setTargets: e.recommendation.setTargets,
+          ),
+        ),
     ];
   }
 
@@ -633,55 +1106,61 @@ class FakeIronDialRepository implements IronDialRepository {
     );
   }
 
-  @override
-  Future<rust.TodayWorkout> todaysRecommendation({
-    required bool express,
-    bool forceDeload = false,
-    bool volumeTrim = false,
-  }) async {
-    recordedVolumeTrims.add(volumeTrim);
-    recordedForceDeloads.add(forceDeload);
-    recordedExpresses.add(express);
-    // History step (mirrors the bridge): once a session has been
-    // finished, today advances to the next template in the 4-day
-    // cycle. With no finished history, [todayTemplateId] wins.
-    var templateId = todayTemplateId;
-    final finished = sessions.where((s) => s.endedAt != null).toList()
-      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
-    if (finished.isNotEmpty) {
-      templateId = nextTemplateIdAfter(finished.last.templateId);
+  rust.WorkoutTemplate? _findTemplate(String templateId) {
+    for (final template in _allTemplates) {
+      if (template.id == templateId) return template;
     }
+    return null;
+  }
+
+  rust.WorkoutTemplate _templateOrPushA(String templateId) =>
+      _findTemplate(templateId) ?? pushATemplate;
+
+  List<rust.TodayExerciseEntry> _entriesForTemplate(
+    rust.WorkoutTemplate template, {
+    required bool express,
+  }) {
+    switch (template.id) {
+      case 'pull_b':
+        return _applyExpress(_pullBEntries(), express);
+      case 'pull_a':
+        return _applyExpress(_pullAEntries(), express);
+      case 'push_b':
+        return _applyExpress(_pushAEntries(), express);
+      case 'push_a_3day':
+        return _applyExpress(_pushAEntries(), express);
+      case 'pull_a_3day':
+        return _applyExpress(_pullAEntries(), express);
+      case 'full_upper_core':
+        return _applyExpress(_fullUpperCoreEntries(), express);
+      case 'lower_body_kneesafe':
+        return _applyExpress(_lowerBodyEntries(), express);
+      default:
+        return _applyExpress(_pushAEntries(), express);
+    }
+  }
+
+  /// Shared recommendation builder mirroring the bridge's flag chain:
+  /// express set mapping, optional-calf filtering, warm-up gating for
+  /// order 1, then deload (`scheduled || forced`) or volume trim with
+  /// deload > trim precedence.
+  rust.TodayWorkout _buildWorkout(
+    rust.WorkoutTemplate template, {
+    required bool express,
+    required bool forceDeload,
+    required bool volumeTrim,
+  }) {
     // Effective deload mirrors the bridge: scheduled || forced.
     // Unlike the real core (starter branch wins with no history),
     // the fake always applies the transform so widget tests can
     // observe deload entries without seeding history.
     final effectiveDeload = deloadSuggested || forceDeload;
-    final built = switch (templateId) {
-      'pull_b' => rust.TodayWorkout(
-        template: pullBTemplate,
-        isExpress: express,
-        isDeloadSuggested: effectiveDeload,
-        entries: _pullBEntries(),
-      ),
-      'pull_a' => rust.TodayWorkout(
-        template: pullATemplate,
-        isExpress: express,
-        isDeloadSuggested: effectiveDeload,
-        entries: _pullAEntries(),
-      ),
-      'push_b' => rust.TodayWorkout(
-        template: pushBTemplate,
-        isExpress: express,
-        isDeloadSuggested: effectiveDeload,
-        entries: _pushAEntries(express: express),
-      ),
-      _ => rust.TodayWorkout(
-        template: pushATemplate,
-        isExpress: express,
-        isDeloadSuggested: effectiveDeload,
-        entries: _pushAEntries(express: express),
-      ),
-    };
+    final built = rust.TodayWorkout(
+      template: template,
+      isExpress: express,
+      isDeloadSuggested: effectiveDeload,
+      entries: _entriesForTemplate(template, express: express),
+    );
     if (effectiveDeload) {
       // Deload wins over trim entirely (bridge precedence rule).
       return rust.TodayWorkout(
@@ -701,6 +1180,110 @@ class FakeIronDialRepository implements IronDialRepository {
   }
 
   @override
+  Future<rust.TodayWorkout> todaysRecommendation({
+    required bool express,
+    bool forceDeload = false,
+    bool volumeTrim = false,
+  }) async {
+    recordedVolumeTrims.add(volumeTrim);
+    recordedForceDeloads.add(forceDeload);
+    recordedExpresses.add(express);
+    // Next-up mirrors the bridge: effective rotation for the active
+    // split (custom rotation_order or seed order), then the template
+    // after the most recent completed session in the rotation (wrap).
+    // Abandoned and extra sessions never advance the pointer. With no
+    // completed history, [todayTemplateId] is the fake's test hook.
+    var rotation = orderedRotationTemplates(
+      templates: _allTemplates,
+      splitMode: settings.splitMode,
+      rotationOrder: settings.rotationOrder,
+    );
+    if (rotation.isEmpty) {
+      rotation = orderedRotationTemplates(
+        templates: _allTemplates,
+        splitMode: rust.SplitMode.fourDay,
+        rotationOrder: settings.rotationOrder,
+      );
+    }
+    var templateId = todayTemplateId;
+    // Without history, honor the [todayTemplateId] test hook only when it
+    // belongs to the active split's rotation; otherwise use next-up
+    // (e.g. 3-day split defaults to `push_a_3day`, not 4-day `push_a`).
+    if (rotation.isNotEmpty &&
+        rotation.every((template) => template.id != templateId)) {
+      templateId = rotation.first.id;
+    }
+    final finished = sessions.where((s) => s.endedAt != null).toList()
+      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    if (finished.isNotEmpty && rotation.isNotEmpty) {
+      rust.WorkoutSession? latestInRotation;
+      for (final session in finished) {
+        if (rotation.any((t) => t.id == session.templateId)) {
+          latestInRotation = session;
+        }
+      }
+      if (latestInRotation == null) {
+        templateId = rotation.first.id;
+      } else {
+        final index = rotation.indexWhere(
+          (t) => t.id == latestInRotation!.templateId,
+        );
+        templateId = rotation[(index + 1) % rotation.length].id;
+      }
+    }
+    return _buildWorkout(
+      _templateOrPushA(templateId),
+      express: express,
+      forceDeload: forceDeload,
+      volumeTrim: volumeTrim,
+    );
+  }
+
+  @override
+  Future<rust.TodayWorkout> recommendationForTemplate({
+    required String templateId,
+    required bool express,
+    bool forceDeload = false,
+    bool volumeTrim = false,
+  }) async {
+    recordedTemplateIds.add(templateId);
+    recordedVolumeTrims.add(volumeTrim);
+    recordedForceDeloads.add(forceDeload);
+    recordedExpresses.add(express);
+    final template = _findTemplate(templateId);
+    if (template == null) {
+      throw rust.BridgeError.invalidInput(
+        message: 'unknown template id $templateId',
+      );
+    }
+    if (template.isExtra) {
+      final hasExistingSession = sessions.any(
+        (session) => session.templateId == templateId,
+      );
+      if (!settings.includeLowerBodyDay && !hasExistingSession) {
+        throw rust.BridgeError.invalidInput(
+          message:
+              'extra template $templateId is disabled: enable the Lower '
+              'Body day or resume an existing session',
+        );
+      }
+    } else if (template.splitMode != settings.splitMode) {
+      throw rust.BridgeError.invalidInput(
+        message:
+            'template $templateId belongs to split mode '
+            '${template.splitMode.name}, not active split mode '
+            '${settings.splitMode.name}',
+      );
+    }
+    return _buildWorkout(
+      template,
+      express: express,
+      forceDeload: forceDeload,
+      volumeTrim: volumeTrim,
+    );
+  }
+
+  @override
   Future<List<rust.ExerciseDefinition>> listExercises() async => catalog;
 
   @override
@@ -708,21 +1291,11 @@ class FakeIronDialRepository implements IronDialRepository {
       exerciseById(exerciseId);
 
   @override
-  Future<List<rust.WorkoutTemplate>> listTemplates() async => const [
-    pushATemplate,
-    pullATemplate,
-    pushBTemplate,
-    pullBTemplate,
-  ];
+  Future<List<rust.WorkoutTemplate>> listTemplates() async => _allTemplates;
 
   @override
   Future<rust.WorkoutTemplate> getTemplate(String templateId) async =>
-      switch (templateId) {
-        'pull_b' => pullBTemplate,
-        'pull_a' => pullATemplate,
-        'push_b' => pushBTemplate,
-        _ => pushATemplate,
-      };
+      _templateOrPushA(templateId);
 
   @override
   Future<void> createSession(rust.WorkoutSession session) async {
@@ -1052,6 +1625,8 @@ class FakeIronDialRepository implements IronDialRepository {
       restIsolationSec: settings.restIsolationSec,
       dialIncrementsLbs: settings.dialIncrementsLbs,
       sleepTargetMinutes: settings.sleepTargetMinutes,
+      rotationOrder: settings.rotationOrder,
+      includeLowerBodyDay: settings.includeLowerBodyDay,
     );
     return log;
   }

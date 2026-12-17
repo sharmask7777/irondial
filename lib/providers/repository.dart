@@ -38,6 +38,19 @@ abstract interface class IronDialRepository {
     bool volumeTrim = false,
   });
 
+  /// Recommendation for an explicitly selected template (dashboard
+  /// day picker). Uses the same progression-history, deload, express,
+  /// trim, optional-calf, and warm-up-gating behavior as
+  /// [todaysRecommendation]. The bridge rejects unknown ids, templates
+  /// of another split, and extra templates unless enabled or already
+  /// used by an existing session.
+  Future<rust.TodayWorkout> recommendationForTemplate({
+    required String templateId,
+    required bool express,
+    bool forceDeload = false,
+    bool volumeTrim = false,
+  });
+
   Future<List<rust.ExerciseDefinition>> listExercises();
 
   Future<rust.ExerciseDefinition> getExercise(String exerciseId);
@@ -199,6 +212,20 @@ class RustIronDialRepository implements IronDialRepository {
     bool volumeTrim = false,
   }) => rust.todaysRecommendation(
     state: _state,
+    express: express,
+    forceDeload: forceDeload,
+    volumeTrim: volumeTrim,
+  );
+
+  @override
+  Future<rust.TodayWorkout> recommendationForTemplate({
+    required String templateId,
+    required bool express,
+    bool forceDeload = false,
+    bool volumeTrim = false,
+  }) => rust.recommendationForTemplate(
+    state: _state,
+    templateId: templateId,
     express: express,
     forceDeload: forceDeload,
     volumeTrim: volumeTrim,
@@ -407,6 +434,17 @@ final settingsProvider = FutureProvider<rust.UserSettings>((ref) {
   return ref.watch(ironDialRepositoryProvider).getSettings();
 });
 
+/// All seeded workout templates (including the opt-in extra lower-body
+/// template) for the dashboard picker and Settings → Regimen editor.
+final templatesProvider = FutureProvider<List<rust.WorkoutTemplate>>((ref) {
+  return ref.watch(ironDialRepositoryProvider).listTemplates();
+});
+
+/// Full exercise catalog for picker freshness mapping.
+final exercisesProvider = FutureProvider<List<rust.ExerciseDefinition>>((ref) {
+  return ref.watch(ironDialRepositoryProvider).listExercises();
+});
+
 /// Today's recommended workout, defaulting the express toggle from
 /// settings per the bridge contract (Task 7). A queued manual
 /// deload ([manualDeloadProvider]) is forwarded as `forceDeload`.
@@ -423,20 +461,34 @@ final todaysRecommendationProvider = FutureProvider<rust.TodayWorkout>((
 
 /// Same as [todaysRecommendationProvider] but with explicit
 /// (locally overridden) flags — the dashboard Express toggle,
-/// manual-deload queue and readiness Trimmed apply re-fetch through
-/// this family keyed by the `(express, forceDeload, volumeTrim)`
-/// record (Task 6 extends the key with the one-shot trim so the
-/// dashboard preview and the started workout can never diverge).
+/// manual-deload queue, readiness Trimmed apply, and one-shot selected
+/// template id re-fetch through this family keyed by the
+/// `(express, forceDeload, volumeTrim, selectedTemplateId?)` record so
+/// the dashboard preview and the started workout can never diverge.
+///
+/// A null [selectedTemplateId] calls [IronDialRepository.todaysRecommendation]
+/// (default next-up); a non-null id calls
+/// [IronDialRepository.recommendationForTemplate].
 final todaysRecommendationExpressProvider =
-    FutureProvider.family<rust.TodayWorkout, (bool, bool, bool)>((ref, flags) {
-      final (express, forceDeload, volumeTrim) = flags;
-      return ref
-          .watch(ironDialRepositoryProvider)
-          .todaysRecommendation(
-            express: express,
-            forceDeload: forceDeload,
-            volumeTrim: volumeTrim,
-          );
+    FutureProvider.family<rust.TodayWorkout, (bool, bool, bool, String?)>((
+      ref,
+      flags,
+    ) {
+      final (express, forceDeload, volumeTrim, templateId) = flags;
+      final repository = ref.watch(ironDialRepositoryProvider);
+      if (templateId == null) {
+        return repository.todaysRecommendation(
+          express: express,
+          forceDeload: forceDeload,
+          volumeTrim: volumeTrim,
+        );
+      }
+      return repository.recommendationForTemplate(
+        templateId: templateId,
+        express: express,
+        forceDeload: forceDeload,
+        volumeTrim: volumeTrim,
+      );
     });
 
 /// All past sessions, newest first as returned by the bridge.

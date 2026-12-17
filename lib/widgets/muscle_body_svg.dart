@@ -35,6 +35,9 @@ String muscleGroupLabel(rust.MuscleGroup group) => switch (group) {
   rust.MuscleGroup.forearms => 'Forearms',
   rust.MuscleGroup.core => 'Core',
   rust.MuscleGroup.calves => 'Calves',
+  rust.MuscleGroup.glutes => 'Glutes',
+  rust.MuscleGroup.hamstrings => 'Hamstrings',
+  rust.MuscleGroup.quads => 'Quads',
 };
 
 class _Region {
@@ -63,6 +66,7 @@ List<_Region> _regions(bool front) {
       _Region(rust.MuscleGroup.lats, 56, 118, 14, 40),
       _Region(rust.MuscleGroup.core, 76, 118, 48, 52),
       _Region(rust.MuscleGroup.forearms, 38, 120, 14, 34),
+      _Region(rust.MuscleGroup.quads, 74, 170, 52, 58),
       _Region(rust.MuscleGroup.calves, 74, 232, 52, 44),
     ];
   }
@@ -76,6 +80,8 @@ List<_Region> _regions(bool front) {
     _Region(rust.MuscleGroup.biceps, 146, 84, 16, 40),
     _Region(rust.MuscleGroup.forearms, 36, 128, 14, 32),
     _Region(rust.MuscleGroup.core, 80, 152, 40, 22),
+    _Region(rust.MuscleGroup.glutes, 76, 174, 48, 28),
+    _Region(rust.MuscleGroup.hamstrings, 74, 202, 52, 28),
     _Region(rust.MuscleGroup.calves, 74, 232, 52, 44),
   ];
 }

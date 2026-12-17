@@ -216,26 +216,30 @@ fn test_seed_idempotency() {
     let exercises = db.list_exercises().unwrap();
     assert_eq!(
         exercises.len(),
-        28,
-        "28 seeded exercises (23 programmed + 5 swaps)"
+        33,
+        "33 seeded exercises (23 programmed + 5 swaps + 5 knee-safe lower body)"
     );
     let templates = db.list_templates().unwrap();
-    assert_eq!(templates.len(), 7, "7 seeded templates (4-day + 3-day)");
+    assert_eq!(
+        templates.len(),
+        8,
+        "8 seeded templates (4-day + 3-day + extra lower body)"
+    );
 
     // Verify the actual rows in the SQLite file, not just the API views.
-    assert_eq!(raw_count(&path, "SELECT COUNT(*) FROM exercises"), 28);
+    assert_eq!(raw_count(&path, "SELECT COUNT(*) FROM exercises"), 33);
     assert_eq!(
         raw_count(&path, "SELECT COUNT(DISTINCT id) FROM exercises"),
-        28,
+        33,
         "exercise ids must be duplicate-free after seeding twice"
     );
     assert_eq!(
         raw_count(&path, "SELECT COUNT(*) FROM workout_templates"),
-        7
+        8
     );
     assert_eq!(
         raw_count(&path, "SELECT COUNT(DISTINCT id) FROM workout_templates"),
-        7,
+        8,
         "template ids must be duplicate-free after seeding twice"
     );
 
@@ -511,6 +515,8 @@ fn test_settings_roundtrip_and_default_when_unset() {
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 10.0, 15.0],
         sleep_target_minutes: 480,
+        rotation_order: vec![],
+        include_lower_body_day: false,
     };
 
     {
@@ -577,6 +583,59 @@ fn test_settings_blob_missing_field_uses_defaults() {
         loaded.dial_increments_lbs,
         DEFAULT_POWERBELL_INCREMENTS_LBS.to_vec()
     );
+    assert_eq!(loaded.rotation_order, Vec::<String>::new());
+    assert!(!loaded.include_lower_body_day);
+    drop(db);
+    cleanup(&path);
+}
+
+#[test]
+fn test_settings_blob_missing_regimen_fields_loads_defaults() {
+    // A DB blob written by the pre-regimen build has all 12 earlier
+    // settings fields but no `rotation_order` / `include_lower_body_day`;
+    // those load from Default while the saved values are preserved.
+    let path = temp_db_path("settings-pre-regimen");
+    let db = IronDb::open(&path).unwrap();
+    db.save_settings(&UserSettings::default()).unwrap();
+
+    let pre_regimen_blob = r#"{
+        "unit": "Kg",
+        "bodyweight_lbs": 180.0,
+        "split_mode": "ThreeDay",
+        "express_mode_default": true,
+        "include_optional_calves": true,
+        "deload_frequency_weeks": 4,
+        "haptics_enabled": false,
+        "sound_enabled": false,
+        "rest_compound_sec": 90,
+        "rest_isolation_sec": 45,
+        "dial_increments_lbs": [5.0, 10.0, 15.0],
+        "sleep_target_minutes": 480
+    }"#;
+    {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute(
+            "UPDATE user_settings SET json_blob = ?1 WHERE id = 1",
+            [pre_regimen_blob],
+        )
+        .unwrap();
+    }
+
+    let loaded = db.get_settings().unwrap();
+    assert_eq!(loaded.unit, WeightUnit::Kg);
+    assert_eq!(loaded.bodyweight_lbs, 180.0);
+    assert_eq!(loaded.split_mode, SplitMode::ThreeDay);
+    assert!(loaded.express_mode_default);
+    assert!(loaded.include_optional_calves);
+    assert_eq!(loaded.deload_frequency_weeks, 4);
+    assert!(!loaded.haptics_enabled);
+    assert!(!loaded.sound_enabled);
+    assert_eq!(loaded.rest_compound_sec, 90);
+    assert_eq!(loaded.rest_isolation_sec, 45);
+    assert_eq!(loaded.dial_increments_lbs, vec![5.0, 10.0, 15.0]);
+    assert_eq!(loaded.sleep_target_minutes, 480);
+    assert_eq!(loaded.rotation_order, Vec::<String>::new());
+    assert!(!loaded.include_lower_body_day);
     drop(db);
     cleanup(&path);
 }

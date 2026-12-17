@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: standing straight-knee calf raise start (side view,
+       standing tall with feet flat on the floor, knees straight with a micro-bend,
+       holding a PowerBell pair at the sides). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 345 H560" stroke-width="4"/>
+    <!-- head and torso -->
+    <circle cx="300" cy="75" r="22"/>
+    <path d="M300 112 L300 212"/>
+    <!-- straight supporting leg and flat foot -->
+    <path d="M300 212 L300 276 L300 338" stroke-width="9"/>
+    <path d="M300 338 L340 338" stroke-width="9"/>
+    <!-- near and far arms at the sides -->
+    <path d="M302 122 L312 182 L312 244" stroke-width="9"/>
+    <path d="M298 122 L272 182 L260 244" stroke-width="9"/>
+    <!-- PowerBell pair held at the sides -->
+    <path d="M290 244 H334" stroke-width="7"/>
+    <circle cx="289" cy="244" r="9" stroke-width="7"/>
+    <circle cx="335" cy="244" r="9" stroke-width="7"/>
+    <path d="M236 244 H280" stroke-width="7"/>
+    <circle cx="235" cy="244" r="9" stroke-width="7"/>
+    <circle cx="281" cy="244" r="9" stroke-width="7"/>
+  </g>
+</svg>

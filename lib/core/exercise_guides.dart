@@ -99,7 +99,7 @@ String decodeTempo(
       '$concentric ${segments.c}s · pause ${segments.t}s — steady';
 }
 
-/// Text guides for all 28 seeded exercises, keyed by exercise id.
+/// Text guides for all 33 seeded exercises, keyed by exercise id.
 const Map<String, ExerciseGuide> kExerciseGuides = {
   'flat_db_press': ExerciseGuide(
     setup: [
@@ -715,5 +715,115 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
     ],
     eccentricVerb: 'Return',
     concentricVerb: 'Extend',
+  ),
+  'standing_hip_extension': ExerciseGuide(
+    setup: [
+      'Stand tall beside a flat bench with a single PowerBell hooked behind the working knee, holding the bench with one hand for support.',
+      'Keep both knees straight and your torso upright, with your hips square to the front.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.',
+    ],
+    steps: [
+      'Squeeze your working glute and drive the straight leg back behind you from the hip.',
+      'Raise the leg only as far as you can without arching your low back.',
+      'Pause briefly at the top with the knee straight and the glute squeezed.',
+      'Lower the leg slowly back beside the standing leg under control.',
+      'Keep your torso upright and the working knee straight for every rep.',
+    ],
+    breathe: 'Inhale as you lower the leg, exhale as you squeeze the glute and lift it back.',
+    mistakes: [
+      '✗ Arching your low back to lift the weight higher — move only at the hip and stop where the back stays neutral.',
+      '✗ Bending the working knee or swinging the leg — keep the knee straight and lift slowly from the glute.',
+      '✗ Leaning your torso forward or using momentum — stay tall with your hand on the bench for support and move under control.',
+    ],
+    eccentricVerb: 'Lower',
+    concentricVerb: 'Extend back',
+  ),
+  'side_lying_hip_abduction': ExerciseGuide(
+    setup: [
+      'Lie on your side on the floor and rest a single PowerBell (light) on the outer thigh of the top leg.',
+      'Stack your hips and shoulders so your pelvis is square to the front, with the working knee straight and the bottom leg relaxed.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.',
+    ],
+    steps: [
+      'Lift the top leg straight up toward the ceiling from the hip, keeping the knee straight.',
+      'Keep your pelvis stacked and your trunk still — do not lean or roll back.',
+      'Pause briefly at the top with the glute squeezed.',
+      'Lower the leg slowly back onto the bottom leg under control.',
+      'Keep the PowerBell resting on the outer thigh and the working knee straight for every rep.',
+    ],
+    breathe: 'Inhale as you lower the leg, exhale as you lift it toward the ceiling.',
+    mistakes: [
+      '✗ Rolling your trunk or pelvis back to lift the leg higher — keep your hips stacked and square to the front.',
+      '✗ Bending the working knee or swinging the leg up — keep the knee straight and move slowly from the hip.',
+      '✗ Lifting in front of your body or using a heavy weight — keep the light PowerBell on the outer thigh and lift straight up.',
+    ],
+    eccentricVerb: 'Lower',
+    concentricVerb: 'Raise',
+  ),
+  'straight_leg_raise': ExerciseGuide(
+    setup: [
+      'Using only your bodyweight, lie on your back on a flat bench or the floor with both legs straight and relaxed.',
+      'Lock the working knee straight and press your lower back gently into the bench or floor, bracing your core.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.',
+    ],
+    steps: [
+      'Lift the straight leg from the hip until it is in line with your opposite thigh or slightly higher.',
+      'Keep the working knee locked straight and the lower back neutral as the leg rises.',
+      'Pause briefly at the top with your core braced.',
+      'Lower the leg slowly back down to the bench or floor under control.',
+      'Keep the movement at the hip and the working knee straight for every rep.',
+    ],
+    breathe: 'Inhale as you lower the leg, exhale as you lift it from the hip.',
+    mistakes: [
+      '✗ Arching your lower back off the surface — brace your core and keep the lower back neutral throughout.',
+      '✗ Bending the working knee or swinging the leg up — lock the knee straight and lift slowly from the hip.',
+      '✗ Dropping the leg down quickly — lower slowly for the full eccentric phase.',
+    ],
+    eccentricVerb: 'Lower',
+    concentricVerb: 'Lift',
+  ),
+  'quad_set': ExerciseGuide(
+    setup: [
+      'Lie on your back on the floor or a flat bench with a bodyweight isometric setup and a small towel rolled under your knee if you like.',
+      'Straighten the working knee fully and keep your heel resting on the floor or bench.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.',
+    ],
+    steps: [
+      'Press the back of your knee down toward the surface by tightening your quadriceps.',
+      'Keep the knee fully straight and hold the squeeze for 5–10 seconds at a submaximal effort.',
+      'Breathe steadily — do not hold your breath during the hold.',
+      'Relax the quad slowly and let the knee settle back to the start position.',
+      'Keep the rest of your leg relaxed and repeat for the prescribed hold.',
+    ],
+    breathe: 'Breathe steadily throughout the hold — never hold your breath.',
+    mistakes: [
+      '✗ Pushing at a maximal or painful effort — press down gently at a submaximal effort and hold 5–10 seconds.',
+      '✗ Letting the knee bend or lifting the leg off the surface — keep the knee fully straight and press only down toward the surface.',
+      '✗ Holding your breath during the squeeze — breathe steadily for the whole hold.',
+    ],
+    eccentricVerb: 'Hold',
+    concentricVerb: 'Hold',
+  ),
+  'standing_calf_raise': ExerciseGuide(
+    setup: [
+      'Stand tall on a flat floor holding a PowerBell pair at your sides, palms facing your thighs.',
+      'Keep your knees straight with only a micro-bend and your feet hip-width apart, ready to rise onto the balls of your feet.',
+      'Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.',
+    ],
+    steps: [
+      'Lower your heels slowly for two seconds toward the floor, keeping the knees straight with only a micro-bend.',
+      'Pause briefly for one second at the bottom stretch without bouncing.',
+      'Rise onto the balls of your feet in one second by pressing through the balls of your feet.',
+      'Squeeze your calves briefly at the top without bouncing.',
+      'Keep the knees straight and hold the PowerBells steady at your sides for every rep.',
+    ],
+    breathe: 'Inhale as you lower your heels, exhale as you rise onto the balls of your feet.',
+    mistakes: [
+      '✗ Bouncing at the bottom to rebound into the next rep — lower under control and pause briefly without bouncing.',
+      '✗ Bending your knees deeply to push the weight up — keep the knees straight with only a micro-bend and rise through the balls of your feet.',
+      '✗ Rolling your ankles outward or rushing the top — rise straight up onto the balls of your feet and squeeze briefly at the top.',
+    ],
+    eccentricVerb: 'Lower heels',
+    concentricVerb: 'Raise heels',
   ),
 };

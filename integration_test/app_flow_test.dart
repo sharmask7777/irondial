@@ -334,6 +334,82 @@ void main() {
     expect(find.text('No finished workouts yet.'), findsNothing);
     debugPrint('integration_test: finished session visible in History');
 
+    // Real-bridge picker/pivot flow: finishing Push A makes Pull A the
+    // default next-up, so picking Push B is a meaningful one-session
+    // override. The player must load Push B through
+    // `recommendationForTemplate` (no Dart-only fallback path).
+    debugPrint('integration_test: opening Change workout picker');
+    await _tapVisible(tester, find.text('Today'), 'Today tab');
+    await _waitFor(tester, find.text('Start Workout'), 'dashboard for picker');
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('change-workout')),
+      'Change workout button',
+    );
+    await _waitFor(
+      tester,
+      find.text("Change today's workout"),
+      'workout picker sheet',
+    );
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('workout-option-push_b')),
+      'Push B picker tile',
+    );
+    await _waitFor(
+      tester,
+      find.textContaining('Changed for today: Push B'),
+      'hero override status line',
+    );
+    expect(find.text('Day 4: Push B'), findsWidgets);
+    // Modal exit animation: wait until the picker sheet leaves the tree
+    // before tapping Start Workout underneath it.
+    final pickerFinder = find.text("Change today's workout");
+    final pickerCloseDeadline = DateTime.now().add(const Duration(seconds: 30));
+    while (pickerFinder.evaluate().isNotEmpty &&
+        DateTime.now().isBefore(pickerCloseDeadline)) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+    expect(pickerFinder, findsNothing);
+    debugPrint('integration_test: hero shows Push B override');
+
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('start-workout')),
+      'start-workout button after override',
+    );
+    await _waitFor(
+      tester,
+      find.text('Incline Dumbbell Bench Press'),
+      'first Push B exercise',
+    );
+    expect(find.text('Push B'), findsWidgets);
+    expect(find.byKey(const ValueKey('log-set-button')), findsOneWidget);
+    expect(find.textContaining('Template plan'), findsNothing);
+    debugPrint('integration_test: player loaded Push B via real bridge');
+
+    // Discard the started override session cleanly and confirm the
+    // dashboard returns to the default next-up rotation (discarding
+    // does not advance it).
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('workout-menu')),
+      'workout menu after override start',
+    );
+    await _tapVisible(tester, find.text('Discard'), 'Discard menu item');
+    await _waitFor(
+      tester,
+      find.text('Start Workout'),
+      'dashboard after override discard',
+    );
+    expect(find.textContaining('Next up: Pull A'), findsWidgets);
+    debugPrint(
+      'integration_test: override session discarded, next-up still Pull A',
+    );
+
     // Best-effort cleanup of the hermetic DB dir (the bridge handle
     // is still open; unlinking an open SQLite file is fine on macOS).
     await tester.runAsync(() async {

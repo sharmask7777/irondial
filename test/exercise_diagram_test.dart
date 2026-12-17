@@ -119,7 +119,7 @@ void main() {
       final leg = diagramAssetFor('dip_bar_leg_raise')!;
       expect(leg.kind, DiagramAssetKind.gif);
       expect(leg.files, isEmpty);
-      // All 28 guide ids resolve.
+      // All 33 guide ids resolve.
       for (final id in kExerciseGuides.keys) {
         expect(diagramAssetFor(id), isNotNull, reason: id);
       }
@@ -151,7 +151,7 @@ void main() {
         };
         dataRows++;
       }
-      expect(dataRows, 28);
+      expect(dataRows, 33);
       expect(rows.keys.toSet(), kDiagramAssets.keys.toSet());
       for (final entry in rows.entries) {
         expect(

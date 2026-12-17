@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 619016671;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1675979844;
 
 // Section: executor
 
@@ -1429,6 +1429,65 @@ fn wire__crate__api__recommendation_for_exercise_impl(
         },
     )
 }
+fn wire__crate__api__recommendation_for_template_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "recommendation_for_template",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_state = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AppState>,
+            >>::sse_decode(&mut deserializer);
+            let api_template_id = <String>::sse_decode(&mut deserializer);
+            let api_express = <bool>::sse_decode(&mut deserializer);
+            let api_force_deload = <bool>::sse_decode(&mut deserializer);
+            let api_volume_trim = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_state_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_state, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_state_guard = Some(api_state.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_state_guard = api_state_guard.unwrap();
+                    let output_ok = crate::api::recommendation_for_template(
+                        &*api_state_guard,
+                        api_template_id,
+                        api_express,
+                        api_force_deload,
+                        api_volume_trim,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__recovery_map_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2163,6 +2222,8 @@ const _: fn() = || {
         let _: u16 = UserSettings.rest_isolation_sec;
         let _: Vec<f64> = UserSettings.dial_increments_lbs;
         let _: u16 = UserSettings.sleep_target_minutes;
+        let _: Vec<String> = UserSettings.rotation_order;
+        let _: bool = UserSettings.include_lower_body_day;
     }
     {
         let WorkoutSession = None::<crate::api::WorkoutSession>.unwrap();
@@ -2184,6 +2245,7 @@ const _: fn() = || {
         let _: u8 = WorkoutTemplate.day_order;
         let _: String = WorkoutTemplate.title;
         let _: Vec<crate::api::PlannedExercise> = WorkoutTemplate.planned;
+        let _: bool = WorkoutTemplate.is_extra;
     }
 };
 
@@ -2780,6 +2842,9 @@ impl SseDecode for crate::api::MuscleGroup {
             11 => crate::api::MuscleGroup::Forearms,
             12 => crate::api::MuscleGroup::Core,
             13 => crate::api::MuscleGroup::Calves,
+            14 => crate::api::MuscleGroup::Glutes,
+            15 => crate::api::MuscleGroup::Hamstrings,
+            16 => crate::api::MuscleGroup::Quads,
             _ => unreachable!("Invalid variant for MuscleGroup: {}", inner),
         };
     }
@@ -3174,6 +3239,8 @@ impl SseDecode for crate::api::UserSettings {
         let mut var_restIsolationSec = <u16>::sse_decode(deserializer);
         let mut var_dialIncrementsLbs = <Vec<f64>>::sse_decode(deserializer);
         let mut var_sleepTargetMinutes = <u16>::sse_decode(deserializer);
+        let mut var_rotationOrder = <Vec<String>>::sse_decode(deserializer);
+        let mut var_includeLowerBodyDay = <bool>::sse_decode(deserializer);
         return crate::api::UserSettings {
             unit: var_unit,
             bodyweight_lbs: var_bodyweightLbs,
@@ -3187,6 +3254,8 @@ impl SseDecode for crate::api::UserSettings {
             rest_isolation_sec: var_restIsolationSec,
             dial_increments_lbs: var_dialIncrementsLbs,
             sleep_target_minutes: var_sleepTargetMinutes,
+            rotation_order: var_rotationOrder,
+            include_lower_body_day: var_includeLowerBodyDay,
         };
     }
 }
@@ -3246,12 +3315,14 @@ impl SseDecode for crate::api::WorkoutTemplate {
         let mut var_dayOrder = <u8>::sse_decode(deserializer);
         let mut var_title = <String>::sse_decode(deserializer);
         let mut var_planned = <Vec<crate::api::PlannedExercise>>::sse_decode(deserializer);
+        let mut var_isExtra = <bool>::sse_decode(deserializer);
         return crate::api::WorkoutTemplate {
             id: var_id,
             split_mode: var_splitMode,
             day_order: var_dayOrder,
             title: var_title,
             planned: var_planned,
+            is_extra: var_isExtra,
         };
     }
 }
@@ -3293,19 +3364,20 @@ fn pde_ffi_dispatcher_primary_impl(
         26 => wire__crate__api__log_checkin_impl(port, ptr, rust_vec_len, data_len),
         27 => wire__crate__api__log_set_impl(port, ptr, rust_vec_len, data_len),
         28 => wire__crate__api__recommendation_for_exercise_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__recovery_map_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__save_settings_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__should_suggest_deload_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__swap_candidates_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__todays_recommendation_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__tracker_streak_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__training_week_state_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__update_set_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__upsert_measurement_impl(port, ptr, rust_vec_len, data_len),
-        38 => {
+        29 => wire__crate__api__recommendation_for_template_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__recovery_map_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__save_settings_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__should_suggest_deload_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__swap_candidates_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__todays_recommendation_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__tracker_streak_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__training_week_state_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__update_set_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__upsert_measurement_impl(port, ptr, rust_vec_len, data_len),
+        39 => {
             wire__crate__api__warmup_sets_for_first_exercise_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__weekly_muscle_sets_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__weekly_muscle_sets_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3658,6 +3730,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::MuscleGroup> {
             crate::api::MuscleGroup::Forearms => 11.into_dart(),
             crate::api::MuscleGroup::Core => 12.into_dart(),
             crate::api::MuscleGroup::Calves => 13.into_dart(),
+            crate::api::MuscleGroup::Glutes => 14.into_dart(),
+            crate::api::MuscleGroup::Hamstrings => 15.into_dart(),
+            crate::api::MuscleGroup::Quads => 16.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -4044,6 +4119,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::UserSettings> {
             self.0.rest_isolation_sec.into_into_dart().into_dart(),
             self.0.dial_increments_lbs.into_into_dart().into_dart(),
             self.0.sleep_target_minutes.into_into_dart().into_dart(),
+            self.0.rotation_order.into_into_dart().into_dart(),
+            self.0.include_lower_body_day.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4118,6 +4195,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::WorkoutTemplate> {
             self.0.day_order.into_into_dart().into_dart(),
             self.0.title.into_into_dart().into_dart(),
             self.0.planned.into_into_dart().into_dart(),
+            self.0.is_extra.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4621,6 +4699,9 @@ impl SseEncode for crate::api::MuscleGroup {
                 crate::api::MuscleGroup::Forearms => 11,
                 crate::api::MuscleGroup::Core => 12,
                 crate::api::MuscleGroup::Calves => 13,
+                crate::api::MuscleGroup::Glutes => 14,
+                crate::api::MuscleGroup::Hamstrings => 15,
+                crate::api::MuscleGroup::Quads => 16,
                 _ => {
                     unimplemented!("");
                 }
@@ -4945,6 +5026,8 @@ impl SseEncode for crate::api::UserSettings {
         <u16>::sse_encode(self.rest_isolation_sec, serializer);
         <Vec<f64>>::sse_encode(self.dial_increments_lbs, serializer);
         <u16>::sse_encode(self.sleep_target_minutes, serializer);
+        <Vec<String>>::sse_encode(self.rotation_order, serializer);
+        <bool>::sse_encode(self.include_lower_body_day, serializer);
     }
 }
 
@@ -4998,6 +5081,7 @@ impl SseEncode for crate::api::WorkoutTemplate {
         <u8>::sse_encode(self.day_order, serializer);
         <String>::sse_encode(self.title, serializer);
         <Vec<crate::api::PlannedExercise>>::sse_encode(self.planned, serializer);
+        <bool>::sse_encode(self.is_extra, serializer);
     }
 }
 

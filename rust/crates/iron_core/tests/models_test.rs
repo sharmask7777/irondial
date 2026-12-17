@@ -2,7 +2,7 @@ use iron_core::dial::{lbs_to_display_kg, sanitize_increments, snap_to_dial, step
 use iron_core::models::{
     BenchAngle, DipBarHeight, ExerciseDefinition, KneeLoad, LoadType, MuscleGroup,
     NextTargetRecommendation, PlannedExercise, SplitMode, UserSettings, WeightUnit,
-    DEFAULT_POWERBELL_INCREMENTS_LBS, DIP_BAR_MAX_LOAD_LBS,
+    WorkoutTemplate, DEFAULT_POWERBELL_INCREMENTS_LBS, DIP_BAR_MAX_LOAD_LBS,
 };
 
 #[test]
@@ -171,6 +171,8 @@ fn user_settings_default_matches_spec_comments() {
         DEFAULT_POWERBELL_INCREMENTS_LBS.to_vec()
     );
     assert_eq!(s.sleep_target_minutes, 450);
+    assert_eq!(s.rotation_order, Vec::<String>::new());
+    assert!(!s.include_lower_body_day);
 }
 
 #[test]
@@ -188,12 +190,72 @@ fn user_settings_serde_roundtrip() {
         rest_isolation_sec: 45,
         dial_increments_lbs: vec![5.0, 10.0],
         sleep_target_minutes: 480,
+        rotation_order: vec!["pull_a".to_string(), "push_a".to_string()],
+        include_lower_body_day: true,
     };
     let json = serde_json::to_string(&s).unwrap();
     let decoded: UserSettings = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&decoded).unwrap(), json);
     assert_eq!(decoded.unit, WeightUnit::Kg);
     assert_eq!(decoded.split_mode, SplitMode::ThreeDay);
+    assert_eq!(decoded.rotation_order, vec!["pull_a", "push_a"]);
+    assert!(decoded.include_lower_body_day);
+}
+
+#[test]
+fn user_settings_legacy_json_defaults_new_regimen_fields() {
+    let mut value: serde_json::Value =
+        serde_json::from_str(&serde_json::to_string(&UserSettings::default()).unwrap()).unwrap();
+    let object = value.as_object_mut().unwrap();
+    object.remove("rotation_order").unwrap();
+    object.remove("include_lower_body_day").unwrap();
+    let decoded: UserSettings = serde_json::from_str(&value.to_string()).unwrap();
+    assert_eq!(decoded.rotation_order, Vec::<String>::new());
+    assert!(!decoded.include_lower_body_day);
+}
+
+#[test]
+fn muscle_group_new_variants_append_and_serialize() {
+    assert_eq!(
+        serde_json::to_string(&MuscleGroup::Glutes).unwrap(),
+        "\"Glutes\""
+    );
+    assert_eq!(
+        serde_json::to_string(&MuscleGroup::Hamstrings).unwrap(),
+        "\"Hamstrings\""
+    );
+    assert_eq!(
+        serde_json::to_string(&MuscleGroup::Quads).unwrap(),
+        "\"Quads\""
+    );
+    // Existing serialized names are unchanged.
+    assert_eq!(
+        serde_json::to_string(&MuscleGroup::Calves).unwrap(),
+        "\"Calves\""
+    );
+}
+
+#[test]
+fn workout_template_is_extra_roundtrip_and_legacy_json_defaults_false() {
+    let template = WorkoutTemplate {
+        id: "lower_body_kneesafe".to_string(),
+        split_mode: SplitMode::FourDay,
+        day_order: 1,
+        title: "Lower Body (Knee-Safe)".to_string(),
+        planned: Vec::new(),
+        is_extra: true,
+    };
+    let json = serde_json::to_string(&template).unwrap();
+    let decoded: WorkoutTemplate = serde_json::from_str(&json).unwrap();
+    assert_eq!(serde_json::to_string(&decoded).unwrap(), json);
+    assert!(decoded.is_extra);
+
+    // A legacy template blob without `is_extra` loads as false.
+    let mut legacy: serde_json::Value = serde_json::from_str(&json).unwrap();
+    legacy.as_object_mut().unwrap().remove("is_extra").unwrap();
+    let decoded_legacy: WorkoutTemplate = serde_json::from_str(&legacy.to_string()).unwrap();
+    assert!(!decoded_legacy.is_extra);
+    assert_eq!(decoded_legacy.id, "lower_body_kneesafe");
 }
 
 #[test]

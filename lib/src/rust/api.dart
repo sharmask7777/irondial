@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'api.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `checkin_for_date`, `history_sessions_for`, `invalid_input`, `load_all_session_details`, `lock_db`, `lock_poisoned`, `next_template`, `todays_recommendation_impl`
+// These functions are ignored because they are not marked as `pub`: `build_recommendation`, `checkin_for_date`, `effective_rotation`, `history_sessions_for`, `invalid_input`, `load_all_session_details`, `lock_db`, `lock_poisoned`, `next_template`, `recommendation_for_template_impl`, `resolve_template`, `todays_recommendation_impl`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// Open (creating + seeding if needed) the database at `path` and
@@ -104,6 +104,33 @@ Future<TodayWorkout> todaysRecommendation({
   required bool volumeTrim,
 }) => RustLib.instance.api.crateApiTodaysRecommendation(
   state: state,
+  express: express,
+  forceDeload: forceDeload,
+  volumeTrim: volumeTrim,
+);
+
+/// Recommendation for an explicitly selected template (dashboard day
+/// picker). Rejects unknown IDs, non-extra templates of a split other
+/// than the active `settings.split_mode`, and extra templates unless
+/// `settings.include_lower_body_day` is true or an existing session
+/// already uses that template ID (see module docs). Uses the same
+/// progression-history, deload, express, trim, optional-calf, and
+/// warm-up-gating behavior as [`todays_recommendation`].
+///
+/// # Errors
+///
+/// Returns [`BridgeError::InvalidInput`] for an unknown, other-split, or
+/// disabled extra template; other failures surface like
+/// [`todays_recommendation`].
+Future<TodayWorkout> recommendationForTemplate({
+  required AppState state,
+  required String templateId,
+  required bool express,
+  required bool forceDeload,
+  required bool volumeTrim,
+}) => RustLib.instance.api.crateApiRecommendationForTemplate(
+  state: state,
+  templateId: templateId,
   express: express,
   forceDeload: forceDeload,
   volumeTrim: volumeTrim,
@@ -871,6 +898,9 @@ enum MuscleGroup {
   forearms,
   core,
   calves,
+  glutes,
+  hamstrings,
+  quads,
 }
 
 class NextSetAdjustment {
@@ -1213,8 +1243,9 @@ class TodayExerciseEntry {
           recommendation == other.recommendation;
 }
 
-/// Result of [`todays_recommendation`]: the next template for the
-/// user's split plus per-exercise recommendations.
+/// Result of [`todays_recommendation`] or
+/// [`recommendation_for_template`]: the chosen template plus
+/// per-exercise recommendations.
 class TodayWorkout {
   final WorkoutTemplate template;
 
@@ -1296,6 +1327,8 @@ class UserSettings {
   final int restIsolationSec;
   final Float64List dialIncrementsLbs;
   final int sleepTargetMinutes;
+  final List<String> rotationOrder;
+  final bool includeLowerBodyDay;
 
   const UserSettings({
     required this.unit,
@@ -1310,6 +1343,8 @@ class UserSettings {
     required this.restIsolationSec,
     required this.dialIncrementsLbs,
     required this.sleepTargetMinutes,
+    required this.rotationOrder,
+    required this.includeLowerBodyDay,
   });
 
   @override
@@ -1325,7 +1360,9 @@ class UserSettings {
       restCompoundSec.hashCode ^
       restIsolationSec.hashCode ^
       dialIncrementsLbs.hashCode ^
-      sleepTargetMinutes.hashCode;
+      sleepTargetMinutes.hashCode ^
+      rotationOrder.hashCode ^
+      includeLowerBodyDay.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1343,7 +1380,9 @@ class UserSettings {
           restCompoundSec == other.restCompoundSec &&
           restIsolationSec == other.restIsolationSec &&
           dialIncrementsLbs == other.dialIncrementsLbs &&
-          sleepTargetMinutes == other.sleepTargetMinutes;
+          sleepTargetMinutes == other.sleepTargetMinutes &&
+          rotationOrder == other.rotationOrder &&
+          includeLowerBodyDay == other.includeLowerBodyDay;
 }
 
 enum WeightUnit { lbs, kg }
@@ -1409,6 +1448,7 @@ class WorkoutTemplate {
   final int dayOrder;
   final String title;
   final List<PlannedExercise> planned;
+  final bool isExtra;
 
   const WorkoutTemplate({
     required this.id,
@@ -1416,6 +1456,7 @@ class WorkoutTemplate {
     required this.dayOrder,
     required this.title,
     required this.planned,
+    required this.isExtra,
   });
 
   @override
@@ -1424,7 +1465,8 @@ class WorkoutTemplate {
       splitMode.hashCode ^
       dayOrder.hashCode ^
       title.hashCode ^
-      planned.hashCode;
+      planned.hashCode ^
+      isExtra.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1435,5 +1477,6 @@ class WorkoutTemplate {
           splitMode == other.splitMode &&
           dayOrder == other.dayOrder &&
           title == other.title &&
-          planned == other.planned;
+          planned == other.planned &&
+          isExtra == other.isExtra;
 }
