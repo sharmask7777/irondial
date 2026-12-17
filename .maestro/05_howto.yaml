@@ -34,7 +34,7 @@
 # is reached with scrollUntilVisible before the tap (a bare tapOn
 # "Close" failed locally with "Element not found" — the off-screen
 # bottom button is not in the visible hierarchy). Closing returns
-# to the player, asserted via LOG SET.
+# to the player, asserted via FINISH SET.
 appId: com.irondial.irondial
 ---
 - launchApp:
@@ -44,7 +44,7 @@ appId: com.irondial.irondial
     element: "Start Workout"
     direction: DOWN
 - tapOn: "Start Workout"
-- assertVisible: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"
 - tapOn: "How to"
 - assertVisible: ".*Flat Dumbbell Bench Press animation.*"
 - scrollUntilVisible:
@@ -64,4 +64,4 @@ appId: com.irondial.irondial
     element: "Close"
     direction: DOWN
 - tapOn: "Close"
-- assertVisible: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"

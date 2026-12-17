@@ -1,5 +1,5 @@
-# IronDial Maestro flow 02: start workout, bump reps, LOG SET,
-# rest drawer ("Next Up") appears, Skip returns to the logger.
+# IronDial Maestro flow 02: start workout, bump reps, FINISH SET,
+# rest bar ("Next Up") appears, Skip returns to the logger.
 #
 # Self-contained: `launchApp` with `clearState: true` wipes app data
 # (fresh seeded DB, same as 01; the first Push A exercise is a
@@ -23,7 +23,8 @@
 #
 # Selectors: visible/logger text. The reps stepper's "+" button
 # carries the tooltip semantics label "More reps" (ValueKey
-# `reps-plus`); LOG SET is the logger button text ("✓ LOG SET").
+# `reps-plus`); the primary logger action is the FilledButton text
+# "FINISH SET → NEXT SET" (ValueKey `log-set-button`).
 appId: com.irondial.irondial
 ---
 - launchApp:
@@ -33,11 +34,11 @@ appId: com.irondial.irondial
     element: "Start Workout"
     direction: DOWN
 - tapOn: "Start Workout"
-- assertVisible: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"
 - assertVisible: "Dial .*"
 - tapOn: "More reps"
-- assertVisible: ".*LOG SET.*"
-- tapOn: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"
+- tapOn: ".*FINISH SET.*"
 - assertVisible: ".*Next Up:.*"
 - tapOn: "Skip"
-- assertVisible: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"

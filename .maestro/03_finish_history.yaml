@@ -10,7 +10,7 @@
 #
 # Settled-layout wait before tapping Start Workout (see 02 header
 # for the full mechanism): this flow flaked on iOS in main CI run
-# 49482142075 (`.*LOG SET.*` never became visible) and in local
+# 49482142075 (`.*FINISH SET.*` never became visible) and in local
 # artifact 2026-12-15_112737 because Maestro tapped the hero at its
 # pre-readiness coordinates and the expanding readiness card shifted
 # the button ~84pt before the tap landed. Asserting the readiness
@@ -32,11 +32,11 @@ appId: com.irondial.irondial
     element: "Start Workout"
     direction: DOWN
 - tapOn: "Start Workout"
-- assertVisible: ".*LOG SET.*"
-- tapOn: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"
+- tapOn: ".*FINISH SET.*"
 - assertVisible: ".*Next Up:.*"
 - tapOn: "Skip"
-- assertVisible: ".*LOG SET.*"
+- assertVisible: ".*FINISH SET.*"
 - tapOn: "Finish/Discard"
 - tapOn: "Finish"
 - assertVisible: "Finish workout"
