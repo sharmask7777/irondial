@@ -83,9 +83,20 @@ Map<String, double> priorBestEpleyByExercise(
 /// the exercise's previous best (from earlier sessions). The first
 /// ever session for an exercise has no previous best → no PR tags.
 bool setIsPR(rust.LoggedSet set, Map<String, double> priorBest) {
-  if (set.isWarmup || set.weightLbs <= 0 || set.reps <= 0) return false;
+  if (set.isWarmup || set.setType == rust.SetType.warmup) return false;
   final previous = priorBest[set.exerciseId];
   if (previous == null) return false;
+  if (set.repSegments.isNotEmpty) {
+    var best = 0.0;
+    for (final seg in set.repSegments) {
+      if (seg.weightLbs > 0 && seg.reps > 0) {
+        final epley = estimate1RmLbs(seg.weightLbs, seg.reps);
+        if (epley > best) best = epley;
+      }
+    }
+    return best > 0 && best > previous;
+  }
+  if (set.weightLbs <= 0 || set.reps <= 0) return false;
   return estimate1RmLbs(set.weightLbs, set.reps) > previous;
 }
 
@@ -116,6 +127,7 @@ class HistoryScreen extends ConsumerStatefulWidget {
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Map<String, String> _templateTitles = const {};
   Map<String, String> _exerciseNames = const {};
+  Map<String, rust.ExerciseDefinition> _exercisesById = const {};
   final Map<String, Future<rust.SessionDetail>> _detailFutures = {};
   final Map<String, Future<_ExpandedSession>> _expandedFutures = {};
   bool _busy = false;
@@ -135,6 +147,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       setState(() {
         _templateTitles = {for (final t in templates) t.id: t.title};
         _exerciseNames = {for (final e in exercises) e.id: e.name};
+        _exercisesById = {for (final e in exercises) e.id: e};
       });
     } catch (_) {
       // Fallbacks (raw ids) render fine without the maps.
@@ -424,7 +437,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      _setLine(set, unit),
+                      _setLine(
+                        set,
+                        unit,
+                        _exercisesById[group.exerciseId]?.loadType,
+                      ),
                       key: ValueKey('history-set-${set.id}'),
                     ),
                   ),
@@ -450,13 +467,48 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     return '$name (swapped from $fromName)';
   }
 
-  String _setLine(rust.LoggedSet set, rust.WeightUnit unit) {
-    final prefix = set.isWarmup ? 'Warm-up: ' : '';
-    if (set.weightLbs == 0) {
+  String _fmtLoad(double weightLbs, rust.WeightUnit unit) =>
+      weightLbs == 0 ? 'BW' : formatWeight(weightLbs, unit);
+
+  String _formatSegments(List<rust.RepSegment> segments, rust.WeightUnit unit) {
+    final buf = StringBuffer(
+      '${_fmtLoad(segments.first.weightLbs, unit)} × ${segments.first.reps}',
+    );
+    for (var i = 1; i < segments.length; i++) {
+      final prev = segments[i - 1];
+      final curr = segments[i];
+      final breakNote = prev.breakAfterSec != null
+          ? ' (${prev.breakAfterSec}s break)'
+          : '';
+      if ((curr.weightLbs - prev.weightLbs).abs() < 1e-6) {
+        buf.write(' + ${curr.reps}$breakNote');
+      } else {
+        buf.write(
+          '$breakNote → ${_fmtLoad(curr.weightLbs, unit)} × ${curr.reps}',
+        );
+      }
+    }
+    return buf.toString();
+  }
+
+  String _setLine(
+    rust.LoggedSet set,
+    rust.WeightUnit unit,
+    rust.LoadType? loadType,
+  ) {
+    final isWarmup = set.isWarmup || set.setType == rust.SetType.warmup;
+    final prefix = isWarmup
+        ? 'Warm-up: '
+        : (set.setType == rust.SetType.dropSet ? 'Drop: ' : '');
+    if (loadType == rust.LoadType.isometricSeconds) {
       return '$prefix${set.reps}s (RIR ${set.rir})';
     }
-    final load = formatWeight(set.weightLbs, unit);
-    return set.isWarmup
+    if (set.repSegments.length > 1) {
+      final body = _formatSegments(set.repSegments, unit);
+      return isWarmup ? '$prefix$body' : '$prefix$body (RIR ${set.rir})';
+    }
+    final load = _fmtLoad(set.weightLbs, unit);
+    return isWarmup
         ? '$prefix$load × ${set.reps}'
         : '$prefix$load × ${set.reps} (RIR ${set.rir})';
   }

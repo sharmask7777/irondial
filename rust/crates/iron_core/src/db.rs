@@ -629,7 +629,6 @@ impl IronDb {
         Ok(())
     }
 
-
     /// Delete a session and (via `ON DELETE CASCADE`, with
     /// `PRAGMA foreign_keys = ON` set at open) all of its logged sets.
     /// Errors on unknown session ids.

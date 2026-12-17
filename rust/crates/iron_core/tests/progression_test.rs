@@ -204,13 +204,27 @@ fn test_deload_sets_floor_and_minimum_two() {
     let history = vec![logged("press", 1, 20.0, 8, 1, false)];
 
     // floor(3 * 0.6) = 1, floored up to the minimum of 2 sets.
-    let rec3 = recommend_next_target(&ex, &planned(3, 8, 10), std::slice::from_ref(&history), true, &settings(180.0), ts(8));
+    let rec3 = recommend_next_target(
+        &ex,
+        &planned(3, 8, 10),
+        std::slice::from_ref(&history),
+        true,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(rec3.suggested_sets, 2);
     assert_eq!(rec3.suggested_weight_lbs, 15.0); // 20.0 -> 17.5 -> 15.0
     assert_eq!(rec3.badge.as_deref(), Some("DELOAD"));
 
     // floor(5 * 0.6) = 3 sets.
-    let rec5 = recommend_next_target(&ex, &planned(5, 8, 10), &[history], true, &settings(180.0), ts(8));
+    let rec5 = recommend_next_target(
+        &ex,
+        &planned(5, 8, 10),
+        &[history],
+        true,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(rec5.suggested_sets, 3);
 }
 
@@ -236,7 +250,8 @@ fn test_no_history_starter_weights_snapped_and_rationale() {
     // Compound-flagged lift: 15 lbs — even planned at only 3 sets, the
     // flag (not the set count) drives the starter weight.
     ex.is_compound = true;
-    let compound = recommend_next_target(&ex, &planned(3, 8, 10), &[], false, &settings(180.0), ts(8));
+    let compound =
+        recommend_next_target(&ex, &planned(3, 8, 10), &[], false, &settings(180.0), ts(8));
     assert_eq!(compound.suggested_weight_lbs, 15.0);
     assert_eq!(compound.suggested_reps, 8);
     assert_eq!(compound.suggested_sets, 3);
@@ -317,7 +332,14 @@ fn test_else_branch_adds_one_rep_capped_at_rep_max() {
         logged("press", 2, 20.0, 10, 1, false),
         logged("press", 3, 20.0, 10, 2, false),
     ];
-    let capped = recommend_next_target(&ex, &planned, &[capped_history], false, &settings(180.0), ts(8));
+    let capped = recommend_next_target(
+        &ex,
+        &planned,
+        &[capped_history],
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(capped.suggested_reps, 10);
     assert_eq!(capped.badge, None);
 }
@@ -346,7 +368,14 @@ fn test_bodyweight_branch_adds_set_max_4_and_caps_load() {
 
     // All sets at rep_max with RIR >= 1: +1 set (max 4), keeping the earned
     // rep_max reps on every set (no volume regression to rep_min).
-    let rec = recommend_next_target(&ex, &p, std::slice::from_ref(&history), false, &settings(180.0), ts(8));
+    let rec = recommend_next_target(
+        &ex,
+        &p,
+        std::slice::from_ref(&history),
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(rec.suggested_weight_lbs, 180.0);
     assert_eq!(rec.suggested_sets, 4);
     assert_eq!(rec.suggested_reps, 12);
@@ -356,7 +385,14 @@ fn test_bodyweight_branch_adds_set_max_4_and_caps_load() {
     // Already at 4 planned sets: never exceeds 4 sets.
     let mut p4 = planned(4, 8, 12);
     p4.exercise_id = "dips".to_string();
-    let rec4 = recommend_next_target(&ex, &p4, std::slice::from_ref(&history), false, &settings(180.0), ts(8));
+    let rec4 = recommend_next_target(
+        &ex,
+        &p4,
+        std::slice::from_ref(&history),
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(rec4.suggested_sets, 4);
 
     // Bodyweight above the dip-bar limit is capped at 286.6, with or without
@@ -418,7 +454,14 @@ fn test_isometric_branch_adds_five_seconds() {
     ];
 
     // All holds at seconds_max with RIR >= 1: +5s next time, sets unchanged.
-    let rec = recommend_next_target(&ex, &p, std::slice::from_ref(&history), false, &settings(180.0), ts(8));
+    let rec = recommend_next_target(
+        &ex,
+        &p,
+        std::slice::from_ref(&history),
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(rec.suggested_weight_lbs, 180.0);
     assert_eq!(rec.suggested_reps, 45);
     assert_eq!(rec.suggested_sets, 3);
@@ -616,7 +659,6 @@ fn test_deload_does_not_retrigger_after_completed_deload() {
     assert!(should_suggest_deload(&stalled_again, &s));
 }
 
-
 #[test]
 fn test_ignores_dropsets_and_uses_modal_top_weight_instead_of_last_set() {
     let ex = exercise("press", LoadType::DumbbellPerHand);
@@ -630,7 +672,14 @@ fn test_ignores_dropsets_and_uses_modal_top_weight_instead_of_last_set() {
         drop,
     ];
 
-    let rec = recommend_next_target(&ex, &p, std::slice::from_ref(&history), false, &settings(180.0), ts(8));
+    let rec = recommend_next_target(
+        &ex,
+        &p,
+        std::slice::from_ref(&history),
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(rec.suggested_weight_lbs, 35.0);
 
     // Also verify auto_classify_set tags a lighter trailing set as DropSet.
@@ -649,7 +698,14 @@ fn test_requires_full_target_sets_before_level_up() {
     let p = planned(4, 8, 10);
     let history = vec![logged("press", 1, 25.0, 10, 2, false)];
 
-    let rec = recommend_next_target(&ex, &p, std::slice::from_ref(&history), false, &settings(180.0), ts(8));
+    let rec = recommend_next_target(
+        &ex,
+        &p,
+        std::slice::from_ref(&history),
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(rec.suggested_weight_lbs, 25.0);
     assert_ne!(rec.badge.as_deref(), Some("LEVEL UP DIAL"));
 }
@@ -680,14 +736,7 @@ fn test_mid_set_weight_drop_credits_top_prefix_only() {
     let mut s3 = s1.clone();
     s3.set_number = 3;
 
-    let rec = recommend_next_target(
-        &ex,
-        &p,
-        &[vec![s1, s2, s3]],
-        false,
-        &settings(180.0),
-        ts(8),
-    );
+    let rec = recommend_next_target(&ex, &p, &[vec![s1, s2, s3]], false, &settings(180.0), ts(8));
     assert_eq!(rec.suggested_weight_lbs, 30.0);
     assert_ne!(rec.badge.as_deref(), Some("LEVEL UP DIAL"));
 }
@@ -718,14 +767,7 @@ fn test_intra_set_breaks_hold_weight_with_consolidate_advice() {
     let mut s3 = s1.clone();
     s3.set_number = 3;
 
-    let rec = recommend_next_target(
-        &ex,
-        &p,
-        &[vec![s1, s2, s3]],
-        false,
-        &settings(180.0),
-        ts(8),
-    );
+    let rec = recommend_next_target(&ex, &p, &[vec![s1, s2, s3]], false, &settings(180.0), ts(8));
     assert_eq!(rec.suggested_weight_lbs, 25.0);
     assert!(
         rec.advice.to_lowercase().contains("unbroken")
@@ -750,14 +792,8 @@ fn test_rest_above_150pct_holds_weight_and_short_rest_avoids_stall() {
     for s in &mut long_rest_sets {
         s.rest_before_sec = Some(150);
     }
-    let rec_long = recommend_next_target(
-        &ex,
-        &p,
-        &[long_rest_sets],
-        false,
-        &settings(180.0),
-        ts(8),
-    );
+    let rec_long =
+        recommend_next_target(&ex, &p, &[long_rest_sets], false, &settings(180.0), ts(8));
     assert_eq!(rec_long.suggested_weight_lbs, 25.0);
     assert!(rec_long.advice.to_lowercase().contains("rest"));
 
@@ -770,14 +806,8 @@ fn test_rest_above_150pct_holds_weight_and_short_rest_avoids_stall() {
     for s in &mut short_rest_sets {
         s.rest_before_sec = Some(50);
     }
-    let rec_short = recommend_next_target(
-        &ex,
-        &p,
-        &[short_rest_sets],
-        false,
-        &settings(180.0),
-        ts(8),
-    );
+    let rec_short =
+        recommend_next_target(&ex, &p, &[short_rest_sets], false, &settings(180.0), ts(8));
     assert_ne!(rec_short.badge.as_deref(), Some("HOLD & RECOVER"));
 }
 
@@ -792,7 +822,14 @@ fn test_per_set_targets_reflect_natural_fatigue_and_adaptive_sets() {
         logged("press", 2, 25.0, 9, 1, false),
         logged("press", 3, 25.0, 8, 1, false),
     ];
-    let rec = recommend_next_target(&ex, &p, std::slice::from_ref(&history), false, &settings(180.0), ts(8));
+    let rec = recommend_next_target(
+        &ex,
+        &p,
+        std::slice::from_ref(&history),
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     let target_reps: Vec<u16> = rec.set_targets.iter().map(|t| t.target_reps).collect();
     assert_eq!(target_reps, vec![10, 10, 9]);
 
@@ -826,7 +863,14 @@ fn test_large_dial_jump_requires_rir2_or_two_sessions() {
         logged("press", 2, 25.0, 10, 1, false),
         logged("press", 3, 25.0, 10, 1, false),
     ];
-    let rec_one = recommend_next_target(&ex, &p, std::slice::from_ref(&s1), false, &settings(180.0), ts(8));
+    let rec_one = recommend_next_target(
+        &ex,
+        &p,
+        std::slice::from_ref(&s1),
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     assert_eq!(rec_one.suggested_weight_lbs, 25.0);
 
     // 2 consecutive qualifying sessions at 25.0 -> bumps to 30.0.
@@ -844,7 +888,14 @@ fn test_ceiling_52_5_progresses_through_tiers_across_sessions() {
         logged("press", 3, 52.5, 10, 1, false),
     ];
 
-    let t1 = recommend_next_target(&ex, &p, std::slice::from_ref(&qualifying), false, &settings(180.0), ts(8));
+    let t1 = recommend_next_target(
+        &ex,
+        &p,
+        std::slice::from_ref(&qualifying),
+        false,
+        &settings(180.0),
+        ts(8),
+    );
     let t2 = recommend_next_target(
         &ex,
         &p,
@@ -978,7 +1029,15 @@ fn test_deload_uses_training_weeks_and_stays_active_for_full_rotation() {
 
     // 24 completed non-deload sessions = 6 training weeks on FourDay -> triggers deload.
     let mut sessions: Vec<WorkoutSession> = (1..=24)
-        .map(|i| session(&format!("s{i}"), ((i - 1) / 4) + 1, (i % 28) + 1, Some(3), 1000.0))
+        .map(|i| {
+            session(
+                &format!("s{i}"),
+                ((i - 1) / 4) + 1,
+                (i % 28) + 1,
+                Some(3),
+                1000.0,
+            )
+        })
         .collect();
     assert!(should_suggest_deload(&sessions, &s));
 

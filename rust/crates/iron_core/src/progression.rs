@@ -76,7 +76,9 @@ pub fn auto_classify_set(set: &mut LoggedSet, prior_working_sets: &[LoggedSet]) 
     }
     let prior_weights: Vec<f64> = prior_working_sets
         .iter()
-        .filter(|s| !s.is_warmup && s.set_type == SetType::Working && s.exercise_id == set.exercise_id)
+        .filter(|s| {
+            !s.is_warmup && s.set_type == SetType::Working && s.exercise_id == set.exercise_id
+        })
         .map(top_weight_of)
         .collect();
     if let Some(established) = modal_weight(&prior_weights) {
@@ -136,11 +138,7 @@ fn extract_session_working_stats(
 ) -> Option<SessionWorkingStats> {
     let mut working: Vec<&LoggedSet> = session_sets
         .iter()
-        .filter(|s| {
-            !s.is_warmup
-                && s.set_type == SetType::Working
-                && s.exercise_id == exercise.id
-        })
+        .filter(|s| !s.is_warmup && s.set_type == SetType::Working && s.exercise_id == exercise.id)
         .collect();
     if working.is_empty() {
         return None;
@@ -292,10 +290,7 @@ fn build_recommendation(
     }
 }
 
-fn consecutive_qualifying_sessions(
-    all_stats: &[SessionWorkingStats],
-    target_weight: f64,
-) -> usize {
+fn consecutive_qualifying_sessions(all_stats: &[SessionWorkingStats], target_weight: f64) -> usize {
     all_stats
         .iter()
         .take_while(|s| {
@@ -734,15 +729,14 @@ fn dumbbell_recommendation(
     }
 
     // Adaptive sets
-    let suggested_sets = if stats.sets.len() >= usize::from(planned.target_sets)
-        && stats.avg_rir >= 2.0
-    {
-        planned.target_sets.saturating_add(1).min(5)
-    } else if stats.avg_rir == 0.0 && stats.rep_dropoff_pct > 0.30 {
-        planned.target_sets.saturating_sub(1).max(2)
-    } else {
-        planned.target_sets
-    };
+    let suggested_sets =
+        if stats.sets.len() >= usize::from(planned.target_sets) && stats.avg_rir >= 2.0 {
+            planned.target_sets.saturating_add(1).min(5)
+        } else if stats.avg_rir == 0.0 && stats.rep_dropoff_pct > 0.30 {
+            planned.target_sets.saturating_sub(1).max(2)
+        } else {
+            planned.target_sets
+        };
 
     // Per-set progressive targets
     let per_set_reps: Vec<u16> = (0..usize::from(suggested_sets))
@@ -909,9 +903,7 @@ pub fn adapt_next_set(
                 ),
             };
         }
-        let new_added = next_target
-            .added_weight_lbs
-            .map(|a| (a - 2.5).max(0.0));
+        let new_added = next_target.added_weight_lbs.map(|a| (a - 2.5).max(0.0));
         return NextSetAdjustment {
             suggested_weight_lbs: next_target.weight_lbs,
             suggested_added_weight_lbs: new_added,
@@ -959,10 +951,8 @@ pub fn training_week_state(
         4
     };
 
-    let mut completed: Vec<&WorkoutSession> = sessions
-        .iter()
-        .filter(|s| s.ended_at.is_some())
-        .collect();
+    let mut completed: Vec<&WorkoutSession> =
+        sessions.iter().filter(|s| s.ended_at.is_some()).collect();
     completed.sort_by(|a, b| {
         a.started_at
             .cmp(&b.started_at)
@@ -1007,10 +997,8 @@ pub fn should_suggest_deload(sessions: &[WorkoutSession], settings: &UserSetting
     let frequency = u32::from(settings.deload_frequency_weeks);
     if frequency > 0 {
         // Count non-deload sessions since last completed deload cycle
-        let mut completed: Vec<&WorkoutSession> = sessions
-            .iter()
-            .filter(|s| s.ended_at.is_some())
-            .collect();
+        let mut completed: Vec<&WorkoutSession> =
+            sessions.iter().filter(|s| s.ended_at.is_some()).collect();
         completed.sort_by(|a, b| {
             a.started_at
                 .cmp(&b.started_at)

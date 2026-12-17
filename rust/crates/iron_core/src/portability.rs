@@ -640,10 +640,7 @@ fn validate_contents(backup: &Backup) -> PortabilityResult<()> {
         }
         for set in &entry.sets {
             if !set.weight_lbs.is_finite() || set.weight_lbs < 0.0 {
-                return Err(invalid(format!(
-                    "set {} has an invalid weight_lbs",
-                    set.id
-                )));
+                return Err(invalid(format!("set {} has an invalid weight_lbs", set.id)));
             }
             if let Some(added) = set.added_weight_lbs {
                 if !added.is_finite() || added < 0.0 {
@@ -842,12 +839,9 @@ pub fn export_csv(db: &IronDb) -> PortabilityResult<String> {
                     crate::models::SetType::Working => "working".to_string(),
                     crate::models::SetType::DropSet => "drop_set".to_string(),
                 },
-                set.added_weight_lbs
-                    .map_or_default(format_weight),
-                set.rest_before_sec
-                    .map_or_default(|sec| sec.to_string()),
-                set.set_duration_sec
-                    .map_or_default(|sec| sec.to_string()),
+                set.added_weight_lbs.map_or_default(format_weight),
+                set.rest_before_sec.map_or_default(|sec| sec.to_string()),
+                set.set_duration_sec.map_or_default(|sec| sec.to_string()),
                 serde_json::to_string(&set.rep_segments).unwrap_or_default(),
             ];
             out.push('\n');

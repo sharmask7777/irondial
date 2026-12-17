@@ -28,7 +28,12 @@ rust.LoggedSet _set({
   isWarmup: isWarmup,
   setType: isWarmup ? rust.SetType.warmup : rust.SetType.working,
   repSegments: [
-    rust.RepSegment(weightLbs: weightLbs, addedWeightLbs: 0, reps: reps, failedReps: 0),
+    rust.RepSegment(
+      weightLbs: weightLbs,
+      addedWeightLbs: 0,
+      reps: reps,
+      failedReps: 0,
+    ),
   ],
   completedAt: DateTime.utc(2026, 1, 1),
 );

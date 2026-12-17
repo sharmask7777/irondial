@@ -628,9 +628,9 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         ? (_restDrawerKey.currentState?.elapsedRestSeconds ??
               (_restStartedAt != null
                   ? DateTime.now()
-                      .difference(_restStartedAt!)
-                      .inSeconds
-                      .clamp(0, 3600)
+                        .difference(_restStartedAt!)
+                        .inSeconds
+                        .clamp(0, 3600)
                   : null))
         : null;
 
@@ -992,7 +992,9 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     );
     if (confirmed != true || !mounted) return;
     try {
-      await ref.read(ironDialRepositoryProvider).updateSet(
+      await ref
+          .read(ironDialRepositoryProvider)
+          .updateSet(
             setId: set.id,
             repSegments: set.repSegments.length > 1
                 ? set.repSegments
@@ -1702,224 +1704,237 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                 // hidden only on a finished session (view-only).
                 if (!_finished)
                   Card(
-            margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (showsDial)
-                    PowerBellDial(
-                      value:
-                          _weightByIndex[_index] ??
-                          _snap(rec.suggestedWeightLbs),
-                      increments: _increments,
-                      weightUnit: _unit,
-                      onChanged: (value) =>
-                          setState(() => _weightByIndex[_index] = value),
-                    )
-                  else if (isBodyweight) ...[
-                    Text(
-                      'Bodyweight ${formatWeight(bodyweightLbs, _unit)} + added '
-                      '${formatWeight(added, _unit)} = '
-                      '${formatWeight(totalLoad, _unit)}',
-                    ),
-                    Row(
-                      children: [
-                        IconButton(
-                          key: const ValueKey('bw-minus'),
-                          icon: const Icon(Icons.remove),
-                          onPressed: () => setState(() {
-                            final next = added - 2.5;
-                            _addedByIndex[_index] = next < 0 ? 0 : next;
-                          }),
-                        ),
-                        const Text('Added load'),
-                        IconButton(
-                          key: const ValueKey('bw-plus'),
-                          icon: const Icon(Icons.add),
-                          onPressed: () => setState(
-                            () => _addedByIndex[_index] = added + 2.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (totalLoad > dipBarMaxLoadLbs)
-                      Container(
-                        key: const ValueKey('bw-warning'),
-                        padding: const EdgeInsets.all(8),
-                        color: const Color(0xFFEF4444),
-                        child: Text(
-                          'Warning: total load exceeds the '
-                          '${formatWeight(dipBarMaxLoadLbs, _unit)} dip-bar max.',
-                        ),
-                      ),
-                  ] else if (isIsometric)
-                    Text(
-                      'Hold: ${formatRestClock(_repsByIndex[_index] ?? 0)}',
-                      key: const ValueKey('iso-seconds'),
-                    ),
-                  Row(
-                    children: [
-                      IconButton(
-                        key: const ValueKey('reps-minus'),
-                        icon: const Icon(Icons.remove),
-                        tooltip: isIsometric ? 'Fewer seconds' : 'Fewer reps',
-                        onPressed: () => setState(() {
-                          final current = _repsByIndex[_index] ?? 1;
-                          _repsByIndex[_index] = isIsometric
-                              ? (current - 5 < 5 ? 5 : current - 5)
-                              : (current - 1 < 1 ? 1 : current - 1);
-                        }),
-                      ),
-                      Expanded(
-                        child: Text(
-                          isIsometric
-                              ? '${_repsByIndex[_index] ?? 0}s'
-                              : '${_repsByIndex[_index] ?? 0} reps',
-                          key: const ValueKey('reps-value'),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      IconButton(
-                        key: const ValueKey('reps-plus'),
-                        icon: const Icon(Icons.add),
-                        tooltip: isIsometric ? 'More seconds' : 'More reps',
-                        onPressed: () => setState(() {
-                          final current = _repsByIndex[_index] ?? 1;
-                          _repsByIndex[_index] = isIsometric
-                              ? current + 5
-                              : current + 1;
-                        }),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final rir in [0, 1, 2, 3])
-                        ChoiceChip(
-                          key: ValueKey('rir-$rir'),
-                          label: Text(rir == 3 ? 'RIR 3+' : 'RIR $rir'),
-                          selected: (_rirByIndex[_index] ?? 1) == rir,
-                          onSelected: (_) =>
-                              setState(() => _rirByIndex[_index] = rir),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if ((_adviceByIndex[_index] ?? rec.advice).isNotEmpty)
-                    Container(
-                      key: const ValueKey('trainer-advice-banner'),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        _adviceByIndex[_index] ?? rec.advice,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  if ((_activeSegmentsByIndex[_index] ?? const []).isNotEmpty)
-                    Padding(
-                      key: const ValueKey('in-set-timeline'),
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
+                    margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final seg
-                              in _activeSegmentsByIndex[_index]!) ...[
-                            Chip(
-                              label: Text(
-                                '${formatWeight(seg.weightLbs, _unit)} × ${seg.reps}',
+                          if (showsDial)
+                            PowerBellDial(
+                              value:
+                                  _weightByIndex[_index] ??
+                                  _snap(rec.suggestedWeightLbs),
+                              increments: _increments,
+                              weightUnit: _unit,
+                              onChanged: (value) => setState(
+                                () => _weightByIndex[_index] = value,
+                              ),
+                            )
+                          else if (isBodyweight) ...[
+                            Text(
+                              'Bodyweight ${formatWeight(bodyweightLbs, _unit)} + added '
+                              '${formatWeight(added, _unit)} = '
+                              '${formatWeight(totalLoad, _unit)}',
+                            ),
+                            Row(
+                              children: [
+                                IconButton(
+                                  key: const ValueKey('bw-minus'),
+                                  icon: const Icon(Icons.remove),
+                                  onPressed: () => setState(() {
+                                    final next = added - 2.5;
+                                    _addedByIndex[_index] = next < 0 ? 0 : next;
+                                  }),
+                                ),
+                                const Text('Added load'),
+                                IconButton(
+                                  key: const ValueKey('bw-plus'),
+                                  icon: const Icon(Icons.add),
+                                  onPressed: () => setState(
+                                    () => _addedByIndex[_index] = added + 2.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (totalLoad > dipBarMaxLoadLbs)
+                              Container(
+                                key: const ValueKey('bw-warning'),
+                                padding: const EdgeInsets.all(8),
+                                color: const Color(0xFFEF4444),
+                                child: Text(
+                                  'Warning: total load exceeds the '
+                                  '${formatWeight(dipBarMaxLoadLbs, _unit)} dip-bar max.',
+                                ),
+                              ),
+                          ] else if (isIsometric)
+                            Text(
+                              'Hold: ${formatRestClock(_repsByIndex[_index] ?? 0)}',
+                              key: const ValueKey('iso-seconds'),
+                            ),
+                          Row(
+                            children: [
+                              IconButton(
+                                key: const ValueKey('reps-minus'),
+                                icon: const Icon(Icons.remove),
+                                tooltip: isIsometric
+                                    ? 'Fewer seconds'
+                                    : 'Fewer reps',
+                                onPressed: () => setState(() {
+                                  final current = _repsByIndex[_index] ?? 1;
+                                  _repsByIndex[_index] = isIsometric
+                                      ? (current - 5 < 5 ? 5 : current - 5)
+                                      : (current - 1 < 1 ? 1 : current - 1);
+                                }),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  isIsometric
+                                      ? '${_repsByIndex[_index] ?? 0}s'
+                                      : '${_repsByIndex[_index] ?? 0} reps',
+                                  key: const ValueKey('reps-value'),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              IconButton(
+                                key: const ValueKey('reps-plus'),
+                                icon: const Icon(Icons.add),
+                                tooltip: isIsometric
+                                    ? 'More seconds'
+                                    : 'More reps',
+                                onPressed: () => setState(() {
+                                  final current = _repsByIndex[_index] ?? 1;
+                                  _repsByIndex[_index] = isIsometric
+                                      ? current + 5
+                                      : current + 1;
+                                }),
+                              ),
+                            ],
+                          ),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final rir in [0, 1, 2, 3])
+                                ChoiceChip(
+                                  key: ValueKey('rir-$rir'),
+                                  label: Text(rir == 3 ? 'RIR 3+' : 'RIR $rir'),
+                                  selected: (_rirByIndex[_index] ?? 1) == rir,
+                                  onSelected: (_) =>
+                                      setState(() => _rirByIndex[_index] = rir),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          if ((_adviceByIndex[_index] ?? rec.advice).isNotEmpty)
+                            Container(
+                              key: const ValueKey('trainer-advice-banner'),
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .secondaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                _adviceByIndex[_index] ?? rec.advice,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
-                            if (seg.breakAfterSec != null)
-                              Chip(
-                                label: Text('⏱ ${seg.breakAfterSec}s'),
-                              ),
-                          ],
-                          if (_intraBreakStartedAtByIndex[_index] != null)
-                            Chip(
-                              label: Text(
-                                'Break: ${formatRestClock(_intraBreakElapsedByIndex[_index] ?? 0)}',
+                          if ((_activeSegmentsByIndex[_index] ?? const [])
+                              .isNotEmpty)
+                            Padding(
+                              key: const ValueKey('in-set-timeline'),
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  for (final seg
+                                      in _activeSegmentsByIndex[_index]!) ...[
+                                    Chip(
+                                      label: Text(
+                                        '${formatWeight(seg.weightLbs, _unit)} × ${seg.reps}',
+                                      ),
+                                    ),
+                                    if (seg.breakAfterSec != null)
+                                      Chip(
+                                        label: Text('⏱ ${seg.breakAfterSec}s'),
+                                      ),
+                                  ],
+                                  if (_intraBreakStartedAtByIndex[_index] !=
+                                      null)
+                                    Chip(
+                                      label: Text(
+                                        'Break: ${formatRestClock(_intraBreakElapsedByIndex[_index] ?? 0)}',
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
+                          if (exercise.loadType ==
+                              rust.LoadType.isometricSeconds)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: OutlinedButton.icon(
+                                key: _liveHoldStartedAt == null
+                                    ? const ValueKey('hold-start-button')
+                                    : const ValueKey('hold-stop-button'),
+                                onPressed: () =>
+                                    _toggleLiveHold(entry.planned.repMin),
+                                icon: Icon(
+                                  _liveHoldStartedAt == null
+                                      ? Icons.play_arrow
+                                      : Icons.stop,
+                                ),
+                                label: Text(
+                                  _liveHoldStartedAt == null
+                                      ? 'Start Hold (${_liveHoldSeconds > 0 ? '${_liveHoldSeconds}s' : '${entry.planned.repMin}s'})'
+                                      : 'Stop (${_liveHoldSeconds}s)',
+                                ),
+                              ),
+                            )
+                          else
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Wrap(
+                                spacing: 6,
+                                children: [
+                                  for (final preset in const [1, 2, 3, 5])
+                                    ActionChip(
+                                      key: ValueKey('rep-preset-$preset'),
+                                      label: Text(
+                                        '$preset ${preset == 1 ? 'rep' : 'reps'}',
+                                      ),
+                                      onPressed: () => setState(
+                                        () => _repsByIndex[_index] = preset,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          Row(
+                            children: [
+                              if (exercise.loadType !=
+                                  rust.LoadType.isometricSeconds) ...[
+                                Expanded(
+                                  child: FilledButton.tonal(
+                                    key: const ValueKey('log-rep-break-button'),
+                                    onPressed: _logging ? null : _logRepSegment,
+                                    child: const Text(
+                                      'LOG REP(S) & START BREAK',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: FilledButton(
+                                  key: const ValueKey('log-set-button'),
+                                  onPressed: _logging ? null : _logCurrentSet,
+                                  child: const Text('FINISH SET → NEXT SET'),
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
-                  if (exercise.loadType == rust.LoadType.isometricSeconds)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: OutlinedButton.icon(
-                        key: _liveHoldStartedAt == null
-                            ? const ValueKey('hold-start-button')
-                            : const ValueKey('hold-stop-button'),
-                        onPressed: () =>
-                            _toggleLiveHold(entry.planned.repMin),
-                        icon: Icon(
-                          _liveHoldStartedAt == null
-                              ? Icons.play_arrow
-                              : Icons.stop,
-                        ),
-                        label: Text(
-                          _liveHoldStartedAt == null
-                              ? 'Start Hold (${_liveHoldSeconds > 0 ? '${_liveHoldSeconds}s' : '${entry.planned.repMin}s'})'
-                              : 'Stop (${_liveHoldSeconds}s)',
-                        ),
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final preset in const [1, 2, 3, 5])
-                            ActionChip(
-                              key: ValueKey('rep-preset-$preset'),
-                              label: Text('$preset ${preset == 1 ? 'rep' : 'reps'}'),
-                              onPressed: () =>
-                                  setState(() => _repsByIndex[_index] = preset),
-                            ),
-                        ],
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      if (exercise.loadType !=
-                          rust.LoadType.isometricSeconds) ...[
-                        Expanded(
-                          child: FilledButton.tonal(
-                            key: const ValueKey('log-rep-break-button'),
-                            onPressed: _logging ? null : _logRepSegment,
-                            child: const Text('LOG REP(S) & START BREAK'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
-                        child: FilledButton(
-                          key: const ValueKey('log-set-button'),
-                          onPressed: _logging ? null : _logCurrentSet,
-                          child: const Text('FINISH SET → NEXT SET'),
-                        ),
-                      ),
-                    ],
                   ),
-                ],
-              ),
-            ),
-          ),
               ],
             ),
           ),

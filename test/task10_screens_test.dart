@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/core/weight_format.dart';
+import 'package:irondial/features/history/history_screen.dart';
 import 'package:irondial/main.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
@@ -61,7 +62,12 @@ rust.LoggedSet _set({
   isWarmup: isWarmup,
   setType: isWarmup ? rust.SetType.warmup : rust.SetType.working,
   repSegments: [
-    rust.RepSegment(weightLbs: weightLbs, addedWeightLbs: 0, reps: reps, failedReps: 0),
+    rust.RepSegment(
+      weightLbs: weightLbs,
+      addedWeightLbs: 0,
+      reps: reps,
+      failedReps: 0,
+    ),
   ],
   completedAt: DateTime.utc(2026, 1, 1),
 );
@@ -496,4 +502,100 @@ void main() {
     expect(dialCurrent.data, 'Dial 9 kg');
     expect(find.text('Dial 9 kg'), findsWidgets);
   });
+
+  testWidgets(
+    'history_set_is_pr_uses_per_segment_1rm_and_formats_multi_segment_and_bw_zero',
+    (tester) async {
+      final dropSet = rust.LoggedSet(
+        id: 'set-drop',
+        sessionId: 's1',
+        exerciseId: 'bench_press',
+        exerciseOrder: 0,
+        setNumber: 1,
+        weightLbs: 30,
+        reps: 10,
+        rir: 1,
+        isWarmup: false,
+        completedAt: DateTime.utc(2026, 12, 10, 10, 5),
+        setType: rust.SetType.dropSet,
+        repSegments: const [
+          rust.RepSegment(weightLbs: 30, reps: 5, failedReps: 0),
+          rust.RepSegment(weightLbs: 20, reps: 5, failedReps: 0),
+        ],
+      );
+      // 30 * (1 + 5/30) = 35.0, 20 * (1 + 5/30) = 23.33 -> max 35.0 < 36.0.
+      expect(setIsPR(dropSet, {'bench_press': 36.0}), isFalse);
+      // 35.0 > 34.0 -> PR.
+      expect(setIsPR(dropSet, {'bench_press': 34.0}), isTrue);
+
+      final fake = FakeIronDialRepository();
+      await fake.createSession(
+        rust.WorkoutSession(
+          id: 's1',
+          templateId: 'push_a',
+          startedAt: DateTime.utc(2026, 12, 10, 10),
+          endedAt: DateTime.utc(2026, 12, 10, 11),
+          weekNumber: 1,
+          isDeload: false,
+          isExpress: false,
+          totalVolumeLbs: 250,
+        ),
+      );
+      await fake.logSet(dropSet);
+      await fake.logSet(
+        rust.LoggedSet(
+          id: 'set-bw',
+          sessionId: 's1',
+          exerciseId: 'dips',
+          exerciseOrder: 1,
+          setNumber: 2,
+          weightLbs: 0,
+          reps: 10,
+          rir: 1,
+          isWarmup: false,
+          setType: rust.SetType.working,
+          repSegments: const [],
+          completedAt: DateTime.utc(2026, 12, 10, 10, 10),
+        ),
+      );
+      await fake.logSet(
+        rust.LoggedSet(
+          id: 'set-break',
+          sessionId: 's1',
+          exerciseId: 'incline_db_press',
+          exerciseOrder: 2,
+          setNumber: 3,
+          weightLbs: 25,
+          reps: 5,
+          rir: 2,
+          isWarmup: false,
+          setType: rust.SetType.working,
+          completedAt: DateTime.utc(2026, 12, 10, 10, 15),
+          repSegments: const [
+            rust.RepSegment(
+              weightLbs: 25,
+              reps: 3,
+              failedReps: 0,
+              breakAfterSec: 12,
+            ),
+            rust.RepSegment(weightLbs: 25, reps: 2, failedReps: 0),
+          ],
+        ),
+      );
+      await tester.pumpWidget(_testApp(fake));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('2026-12-10').first);
+      await tester.pumpAndSettle();
+
+      // Bodyweight set with weightLbs == 0 formats as BW × 10 (RIR 1), not 10s.
+      expect(find.text('BW × 10 (RIR 1)'), findsOneWidget);
+      expect(find.text('10s (RIR 1)'), findsNothing);
+      // Multi-segment sets format with drop/break annotations.
+      expect(find.textContaining('30 lb × 5 → 20 lb × 5'), findsOneWidget);
+      expect(find.textContaining('25 lb × 3 + 2 (12s break)'), findsOneWidget);
+    },
+  );
 }

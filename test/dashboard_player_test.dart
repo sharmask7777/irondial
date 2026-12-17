@@ -991,25 +991,24 @@ void main() {
     },
   );
 
-  testWidgets(
-    'straight_set_finish_logs_single_unbroken_segment_in_one_tap',
-    (tester) async {
-      final fake = FakeIronDialRepository();
-      await tester.pumpWidget(_testApp(fake));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Start Workout'));
-      await _pumpFrames(tester);
+  testWidgets('straight_set_finish_logs_single_unbroken_segment_in_one_tap', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
 
-      await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
-      await tester.tap(find.byKey(const ValueKey('log-set-button')));
-      await _pumpFrames(tester, 4);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
 
-      expect(fake.loggedSets, hasLength(1));
-      final logged = fake.loggedSets.single;
-      expect(logged.repSegments, hasLength(1));
-      expect(logged.repSegments.single.breakAfterSec, isNull);
-    },
-  );
+    expect(fake.loggedSets, hasLength(1));
+    final logged = fake.loggedSets.single;
+    expect(logged.repSegments, hasLength(1));
+    expect(logged.repSegments.single.breakAfterSec, isNull);
+  });
 
   testWidgets(
     'rest_bar_stays_non_blocking_counts_up_over_rest_and_shows_current_exercise_next_set',
@@ -1046,60 +1045,56 @@ void main() {
     },
   );
 
-  testWidgets(
-    'mid_workout_failure_drops_next_set_weight_and_updates_advice',
-    (tester) async {
-      final fake = FakeIronDialRepository();
-      await tester.pumpWidget(_testApp(fake));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Start Workout'));
-      await _pumpFrames(tester);
+  testWidgets('mid_workout_failure_drops_next_set_weight_and_updates_advice', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
 
-      // Select RIR 0 and low reps (e.g. 3) below repMin.
-      await tester.ensureVisible(find.byKey(const ValueKey('rep-preset-3')));
-      await tester.tap(find.byKey(const ValueKey('rep-preset-3')));
-      await tester.ensureVisible(find.byKey(const ValueKey('rir-0')));
-      await tester.tap(find.byKey(const ValueKey('rir-0')));
+    // Select RIR 0 and low reps (e.g. 3) below repMin.
+    await tester.ensureVisible(find.byKey(const ValueKey('rep-preset-3')));
+    await tester.tap(find.byKey(const ValueKey('rep-preset-3')));
+    await tester.ensureVisible(find.byKey(const ValueKey('rir-0')));
+    await tester.tap(find.byKey(const ValueKey('rir-0')));
+    await _pumpFrames(tester);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+
+    expect(fake.loggedSets.single.rir, 0);
+    expect(find.byKey(const ValueKey('rest-timer-bar')), findsOneWidget);
+  });
+
+  testWidgets('isometric_live_hold_timer_logs_exact_seconds', (tester) async {
+    final fake = FakeIronDialRepository()..todayTemplateId = 'pull_b';
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    // Navigate to the isometric exercise if present in template.
+    if (find.byKey(const ValueKey('hold-start-button')).evaluate().isNotEmpty) {
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('hold-start-button')),
+      );
+      await tester.tap(find.byKey(const ValueKey('hold-start-button')));
+      await tester.pump(const Duration(seconds: 33));
+      await tester.tap(find.byKey(const ValueKey('hold-stop-button')));
       await _pumpFrames(tester);
 
       await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
       await tester.tap(find.byKey(const ValueKey('log-set-button')));
       await _pumpFrames(tester, 4);
 
-      expect(fake.loggedSets.single.rir, 0);
-      expect(find.byKey(const ValueKey('rest-timer-bar')), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'isometric_live_hold_timer_logs_exact_seconds',
-    (tester) async {
-      final fake = FakeIronDialRepository()..todayTemplateId = 'pull_b';
-      await tester.pumpWidget(_testApp(fake));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Start Workout'));
-      await _pumpFrames(tester);
-
-      // Navigate to the isometric exercise if present in template.
-      if (find.byKey(const ValueKey('hold-start-button')).evaluate().isNotEmpty) {
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('hold-start-button')),
-        );
-        await tester.tap(find.byKey(const ValueKey('hold-start-button')));
-        await tester.pump(const Duration(seconds: 33));
-        await tester.tap(find.byKey(const ValueKey('hold-stop-button')));
-        await _pumpFrames(tester);
-
-        await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
-        await tester.tap(find.byKey(const ValueKey('log-set-button')));
-        await _pumpFrames(tester, 4);
-
-        final logged = fake.loggedSets.last;
-        expect(logged.reps, 33);
-        expect(logged.setDurationSec, 33);
-      }
-    },
-  );
+      final logged = fake.loggedSets.last;
+      expect(logged.reps, 33);
+      expect(logged.setDurationSec, 33);
+    }
+  });
 
   testWidgets(
     'swap_loads_swapped_exercise_recommendation_and_unset_bw_never_shows_seconds',
@@ -1128,48 +1123,45 @@ void main() {
     },
   );
 
-  testWidgets(
-    'edit_set_preserves_and_edits_segments',
-    (tester) async {
-      final fake = FakeIronDialRepository();
-      await tester.pumpWidget(_testApp(fake));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Start Workout'));
-      await _pumpFrames(tester);
+  testWidgets('edit_set_preserves_and_edits_segments', (tester) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
 
-      // Log a 2-segment set.
-      await tester.ensureVisible(find.byKey(const ValueKey('rep-preset-3')));
-      await tester.tap(find.byKey(const ValueKey('rep-preset-3')));
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('log-rep-break-button')),
-      );
-      await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
-      await tester.pump(const Duration(seconds: 5));
-      await tester.tap(find.byKey(const ValueKey('rep-preset-2')));
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('log-rep-break-button')),
-      );
-      await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
-      await _pumpFrames(tester);
-      await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
-      await tester.tap(find.byKey(const ValueKey('log-set-button')));
-      await _pumpFrames(tester, 4);
+    // Log a 2-segment set.
+    await tester.ensureVisible(find.byKey(const ValueKey('rep-preset-3')));
+    await tester.tap(find.byKey(const ValueKey('rep-preset-3')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('log-rep-break-button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.byKey(const ValueKey('rep-preset-2')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('log-rep-break-button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
+    await _pumpFrames(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
 
-      // Skip rest bar so the logged-sets list is unobstructed, then open edit set.
-      await tester.tap(find.byKey(const ValueKey('rest-skip')));
-      await _pumpFrames(tester);
-      final editFinder = find.byKey(
-        ValueKey('edit-set-${fake.loggedSets.single.id}'),
-      );
-      await _scrollPlayerUntilFound(tester, editFinder);
-      tester.widget<IconButton>(editFinder).onPressed!();
-      await _pumpFrames(tester, 4);
+    // Skip rest bar so the logged-sets list is unobstructed, then open edit set.
+    await tester.tap(find.byKey(const ValueKey('rest-skip')));
+    await _pumpFrames(tester);
+    final editFinder = find.byKey(
+      ValueKey('edit-set-${fake.loggedSets.single.id}'),
+    );
+    await _scrollPlayerUntilFound(tester, editFinder);
+    tester.widget<IconButton>(editFinder).onPressed!();
+    await _pumpFrames(tester, 4);
 
-      await tester.tap(find.text('Save'));
-      await _pumpFrames(tester, 4);
+    await tester.tap(find.text('Save'));
+    await _pumpFrames(tester, 4);
 
-      expect(fake.loggedSets.single.repSegments, hasLength(2));
-      expect(fake.loggedSets.single.repSegments[0].breakAfterSec, isNotNull);
-    },
-  );
+    expect(fake.loggedSets.single.repSegments, hasLength(2));
+    expect(fake.loggedSets.single.repSegments[0].breakAfterSec, isNotNull);
+  });
 }

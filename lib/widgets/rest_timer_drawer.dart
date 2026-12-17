@@ -227,10 +227,10 @@ class RestTimerDrawerState extends State<RestTimerDrawer> {
                     clockText,
                     key: const ValueKey('rest-clock-text'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: _overtimeSeconds > 0
-                              ? Theme.of(context).colorScheme.error
-                              : null,
-                        ),
+                      color: _overtimeSeconds > 0
+                          ? Theme.of(context).colorScheme.error
+                          : null,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

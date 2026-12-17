@@ -694,9 +694,7 @@ fn todays_recommendation_impl(
             let trimmed = (u16::from(recommendation.suggested_sets) * 4 / 5).max(2);
             let trimmed_u8 = u8::try_from(trimmed).unwrap_or(u8::MAX);
             recommendation.suggested_sets = trimmed_u8;
-            recommendation
-                .set_targets
-                .truncate(usize::from(trimmed_u8));
+            recommendation.set_targets.truncate(usize::from(trimmed_u8));
             recommendation.rationale.push_str(" Readiness trim −20%.");
         }
         entries.push(TodayExerciseEntry {
@@ -1056,9 +1054,13 @@ pub fn update_set(
     set_type: SetType,
     rir: u8,
 ) -> BridgeResult<LoggedSet> {
-    Ok(state
-        .lock_db()?
-        .update_set_segments(&set_id, &rep_segments, added_weight_lbs, set_type, rir)?)
+    Ok(state.lock_db()?.update_set_segments(
+        &set_id,
+        &rep_segments,
+        added_weight_lbs,
+        set_type,
+        rir,
+    )?)
 }
 
 /// Compute a fresh [`NextTargetRecommendation`] for a specific exercise
@@ -1129,9 +1131,7 @@ pub fn recommendation_for_exercise(
         let trimmed = (u16::from(recommendation.suggested_sets) * 4 / 5).max(2);
         let trimmed_u8 = u8::try_from(trimmed).unwrap_or(u8::MAX);
         recommendation.suggested_sets = trimmed_u8;
-        recommendation
-            .set_targets
-            .truncate(usize::from(trimmed_u8));
+        recommendation.set_targets.truncate(usize::from(trimmed_u8));
         recommendation.rationale.push_str(" Readiness trim −20%.");
     }
     Ok(recommendation)
