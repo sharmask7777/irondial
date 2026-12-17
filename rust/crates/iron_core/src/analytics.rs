@@ -28,7 +28,7 @@
 //! garbage (e.g. a 180 lb / 40 s hold would read as ~420 lb).
 
 use crate::db::SessionDetail;
-use crate::models::{ExerciseDefinition, LoadType, LoggedSet, MuscleGroup};
+use crate::models::{ExerciseDefinition, LoadType, LoggedSet, MuscleGroup, SetType};
 use crate::recovery::{exercise_lookup, muscle_weight, ALL_MUSCLE_GROUPS};
 use chrono::{DateTime, Duration, Utc};
 use std::collections::HashMap;
@@ -50,6 +50,10 @@ pub fn estimate_1rm(weight_lbs: f64, reps: u32) -> f64 {
     weight_lbs * (1.0 + f64::from(reps) / 30.0)
 }
 
+fn is_warmup_set(set: &LoggedSet) -> bool {
+    set.is_warmup || set.set_type == SetType::Warmup
+}
+
 /// Best (maximum) estimated 1RM across the given sets, **ignoring warmup
 /// sets, `IsometricSeconds` sets (whose `reps` field stores seconds, not
 /// repetitions), and sets whose exercise is not in `exercises`**. Pass
@@ -60,14 +64,17 @@ pub fn estimate_1rm(weight_lbs: f64, reps: u32) -> f64 {
 pub fn best_estimated_1rm(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> Option<f64> {
     let by_id = exercise_lookup(exercises);
     sets.iter()
-        .filter(|set| !set.is_warmup)
+        .filter(|set| !is_warmup_set(set))
         .filter_map(|set| {
             let exercise = by_id.get(set.exercise_id.as_str())?;
             if exercise.load_type == LoadType::IsometricSeconds {
                 return None;
             }
-            Some(estimate_1rm(set.weight_lbs, set.reps))
+            Some(set.effective_segments())
         })
+        .flatten()
+        .filter(|seg| seg.weight_lbs.is_finite() && seg.weight_lbs > 0.0 && seg.reps > 0)
+        .map(|seg| estimate_1rm(seg.weight_lbs, seg.reps))
         .filter(|estimate| *estimate > 0.0)
         .reduce(f64::max)
 }
@@ -91,15 +98,17 @@ fn tonnage_multiplier(load_type: LoadType) -> f64 {
 pub fn session_tonnage(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> f64 {
     let by_id = exercise_lookup(exercises);
     sets.iter()
-        .filter(|set| !set.is_warmup)
+        .filter(|set| !is_warmup_set(set))
         .map(|set| {
             let Some(exercise) = by_id.get(set.exercise_id.as_str()) else {
                 return 0.0;
             };
-            if !set.weight_lbs.is_finite() || set.weight_lbs < 0.0 {
-                return 0.0;
-            }
-            set.weight_lbs * f64::from(set.reps) * tonnage_multiplier(exercise.load_type)
+            let multiplier = tonnage_multiplier(exercise.load_type);
+            set.effective_segments()
+                .into_iter()
+                .filter(|seg| seg.weight_lbs.is_finite() && seg.weight_lbs >= 0.0)
+                .map(|seg| seg.weight_lbs * f64::from(seg.reps) * multiplier)
+                .sum::<f64>()
         })
         .sum()
 }
@@ -112,7 +121,7 @@ pub fn session_tonnage(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> 
 pub fn total_hold_seconds(exercises: &[ExerciseDefinition], sets: &[LoggedSet]) -> u32 {
     let by_id = exercise_lookup(exercises);
     sets.iter().fold(0u32, |total, set| {
-        let is_hold = !set.is_warmup
+        let is_hold = !is_warmup_set(set)
             && by_id
                 .get(set.exercise_id.as_str())
                 .is_some_and(|exercise| exercise.load_type == LoadType::IsometricSeconds);
@@ -166,7 +175,7 @@ fn weekly_muscle_sets_from_set_refs(
         .collect();
 
     for set in sets {
-        if set.is_warmup || set.completed_at < window_start || set.completed_at > now {
+        if is_warmup_set(set) || set.completed_at < window_start || set.completed_at > now {
             continue;
         }
         let Some(exercise) = by_id.get(set.exercise_id.as_str()) else {

@@ -6,7 +6,7 @@ use iron_core::analytics::{
 use iron_core::db::SessionDetail;
 use iron_core::models::{
     BenchAngle, DipBarHeight, ExerciseDefinition, KneeLoad, LoadType, LoggedSet, MuscleGroup,
-    RecoveryZone, WorkoutSession,
+    RecoveryZone, RepSegment, SetType, WorkoutSession,
 };
 use iron_core::recovery::{compute_muscle_recovery, compute_muscle_recovery_from_sets};
 
@@ -479,4 +479,107 @@ fn test_from_sets_variants_match_session_detail_variants() {
     assert_close(weekly_from_sets[&MuscleGroup::Biceps], 0.5);
     assert_close(weekly_from_sets[&MuscleGroup::Calves], 0.0);
     assert_eq!(weekly_from_sets.len(), ALL_MUSCLES.len());
+}
+
+#[test]
+fn test_session_tonnage_sums_rep_segments_for_drop_set() {
+    let exercises = vec![press()];
+    let mut multi_seg_set = set_full("s1", "press", hours_ago(1), 30.0, 10, false, None);
+    multi_seg_set.rep_segments = vec![
+        RepSegment {
+            weight_lbs: 30.0,
+            added_weight_lbs: None,
+            reps: 5,
+            failed_reps: 0,
+            break_after_sec: Some(10),
+        },
+        RepSegment {
+            weight_lbs: 20.0,
+            added_weight_lbs: None,
+            reps: 5,
+            failed_reps: 0,
+            break_after_sec: None,
+        },
+    ];
+
+    let mut drop_set = set_full("s2", "press", hours_ago(1), 15.0, 8, false, None);
+    drop_set.set_type = SetType::DropSet;
+
+    let mut warmup_set = set_full("s3", "press", hours_ago(1), 10.0, 10, true, None);
+    warmup_set.set_type = SetType::Warmup;
+
+    // Multi-segment: (30*5 + 20*5) * 2 = 500.0
+    assert_close(session_tonnage(&exercises, &[multi_seg_set.clone()]), 500.0);
+
+    // Multi-segment + DropSet (15*8*2 = 240.0) + Warmup (excluded) = 740.0
+    assert_close(
+        session_tonnage(&exercises, &[multi_seg_set, drop_set, warmup_set]),
+        740.0,
+    );
+}
+
+#[test]
+fn test_best_estimated_1rm_evaluates_per_segment_and_skips_bodyweight_zero() {
+    let bw = exercise(
+        "dips",
+        LoadType::Bodyweight,
+        vec![MuscleGroup::ChestLower],
+        vec![MuscleGroup::Triceps],
+    );
+    let iso = exercise(
+        "plank",
+        LoadType::IsometricSeconds,
+        vec![MuscleGroup::Core],
+        vec![],
+    );
+    let exercises = vec![press(), bw, iso];
+
+    let mut multi_seg_set = set_full("s1", "press", hours_ago(1), 30.0, 10, false, None);
+    multi_seg_set.rep_segments = vec![
+        RepSegment {
+            weight_lbs: 30.0,
+            added_weight_lbs: None,
+            reps: 5,
+            failed_reps: 0,
+            break_after_sec: Some(10),
+        },
+        RepSegment {
+            weight_lbs: 20.0,
+            added_weight_lbs: None,
+            reps: 5,
+            failed_reps: 0,
+            break_after_sec: None,
+        },
+    ];
+
+    // max(estimate_1rm(30, 5), estimate_1rm(20, 5)) = max(35.0, 23.333...) = 35.0
+    // (never 30 * (1 + 10/30) = 40.0)
+    let best = best_estimated_1rm(&exercises, &[multi_seg_set]).unwrap();
+    assert_close(best, 35.0);
+
+    // Bodyweight with weight_lbs == 0.0 and IsometricSeconds are skipped -> None
+    let bw_zero = set_full("bw1", "dips", hours_ago(1), 0.0, 12, false, None);
+    let iso_set = set_full("iso1", "plank", hours_ago(1), 180.0, 45, false, None);
+    assert_eq!(best_estimated_1rm(&exercises, &[bw_zero, iso_set]), None);
+}
+
+#[test]
+fn test_weekly_sets_and_recovery_include_dropsets_and_exclude_warmups() {
+    let exercises = vec![press()];
+    let mut drop_set = set_full("d1", "press", hours_ago(2), 15.0, 10, false, None);
+    drop_set.set_type = SetType::DropSet;
+
+    let mut warmup_set = set_full("w1", "press", hours_ago(1), 10.0, 10, false, None);
+    // Even if is_warmup was false, SetType::Warmup must be excluded.
+    warmup_set.set_type = SetType::Warmup;
+
+    let sets = vec![drop_set, warmup_set];
+    let weekly = weekly_muscle_sets_from_sets(&sets, &exercises, now());
+    assert_close(weekly[&MuscleGroup::ChestMid], 1.0);
+    assert_close(weekly[&MuscleGroup::FrontDelts], 0.5);
+    assert_close(weekly[&MuscleGroup::Triceps], 0.5);
+
+    let recovery = compute_muscle_recovery_from_sets(&sets, &exercises, now());
+    assert_eq!(recovery[&MuscleGroup::ChestMid], RecoveryZone::Fatigued);
+    assert_eq!(recovery[&MuscleGroup::FrontDelts], RecoveryZone::Ready);
 }
