@@ -26,7 +26,10 @@ pub use portability::{
     export_backup, export_csv, import_backup, PortabilityError, PortabilityResult,
     BACKUP_SCHEMA_VERSION, CSV_HEADER,
 };
-pub use progression::{recommend_next_target, should_suggest_deload, warmup_sets_for};
+pub use progression::{
+    adapt_next_set, auto_classify_set, recommend_next_target, should_suggest_deload,
+    training_week_state, warmup_sets_for, TrainingWeekState,
+};
 pub use recovery::{compute_muscle_recovery, compute_muscle_recovery_from_sets, ALL_MUSCLE_GROUPS};
 pub use seed::{all_exercises, cooldown_checklist, templates, warmup_checklist};
 pub use tracker::{bodyweight_trend, compute_readiness, compute_streak};
