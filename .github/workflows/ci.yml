@@ -251,17 +251,72 @@ jobs:
             echo "[$(date '+%Y-%m-%d %H:%M:%S %z')] ANR pre-dismiss bound reached (10 attempts); proceeding to Maestro regardless"
             return 0
           }
+          # Wait for adb to report the emulator online and responsive.
+          # Between-flow transport drops ("device offline" /
+          # DeviceServerDiedException) are transient; reconnect nudges a
+          # wedged adb transport instead of failing the remaining suite.
+          wait_for_device_online() {
+            local attempt state
+            for attempt in $(seq 1 30); do
+              state="$(timeout 5 adb get-state 2>/dev/null | tr -d '\r' || true)"
+              if [ "$state" = "device" ] && timeout 10 adb shell getprop sys.boot_completed >/dev/null 2>&1; then
+                return 0
+              fi
+              echo "[adb] device state '$state' (attempt $attempt/30); reconnecting"
+              timeout 5 adb reconnect >/dev/null 2>&1 || true
+              sleep 2
+            done
+            return 1
+          }
+          # Run each flow in its own invocation and retry a failed flow up to
+          # two times after waiting for the device to recover. A single adb
+          # transport hiccup then cannot fail every remaining flow in
+          # milliseconds, and the retries absorb transient emulator/adb
+          # offline races while a real assertion failure still fails all
+          # attempts.
+          run_flow() {
+            local flow="$1"
+            local name attempt rc
+            name="$(basename "$flow" .yaml)"
+            for attempt in 1 2 3; do
+              wait_for_device_online || echo "[maestro] device still offline before $name (attempt $attempt/3)"
+              echo "[maestro] running $name (attempt $attempt/3)"
+              timeout 240 maestro test "$flow"
+              rc=$?
+              if [ "$rc" -eq 0 ]; then
+                return 0
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                echo "[maestro] $name failed (rc=$rc); waiting for device and retrying"
+                sleep 2
+              fi
+            done
+            echo "[maestro] $name failed after 3 attempts"
+            return 1
+          }
           # Suppress new system ANR/crash dialogs (Pixel Launcher / System UI
           # "isn't responding") so they cannot occlude the app mid-flow.
           adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
           dismiss_anr_before_maestro || true
           set +e
-          maestro test .maestro/01_dashboard.yaml .maestro/02_log_set.yaml .maestro/03_finish_history.yaml .maestro/04_tracker.yaml .maestro/05_howto.yaml .maestro/06_regimen.yaml
-          RC=$?
+          FAILED=0
+          for flow in \
+            .maestro/01_dashboard.yaml \
+            .maestro/02_log_set.yaml \
+            .maestro/03_finish_history.yaml \
+            .maestro/04_tracker.yaml \
+            .maestro/05_howto.yaml \
+            .maestro/06_regimen.yaml; do
+            run_flow "$flow" || FAILED=1
+          done
           # Bounded diagnostics dump: adb can hang when the emulator is gone.
           timeout 20 adb logcat -d > maestro-logcat.txt 2>/dev/null || true
-          echo "Maestro exited with code $RC"
-          exit "$RC"
+          if [ "$FAILED" -ne 0 ]; then
+            echo "Maestro suite failed"
+            exit 1
+          fi
+          echo "Maestro suite passed (6/6 flows)"
+          exit 0
           EOS
       - name: Build + install + Maestro test on emulator
         uses: reactivecircus/android-emulator-runner@v2
