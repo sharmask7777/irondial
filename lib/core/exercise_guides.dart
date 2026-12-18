@@ -155,14 +155,14 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
       'Press both dumbbells overhead until your arms are straight above your shoulders.',
       'Keep your back pressed into the pad and your ribs down throughout.',
       'Lower both dumbbells back to shoulder height under control.',
-      'Pause briefly at the shoulders before pressing again.',
+      'Touch shoulder height under control without bouncing before pressing again.',
     ],
     breathe:
         'Inhale as you lower to your shoulders, exhale as you press overhead.',
     mistakes: [
       '✗ Arching your lower back and pushing with your legs — keep your back glued to the pad and feet passive.',
       '✗ Pressing the dumbbells forward instead of up — press in a straight line over your shoulders.',
-      '✗ Bouncing the weights at shoulder height — lower under control and pause before pressing.',
+      '✗ Bouncing the weights at shoulder height — lower under control without bouncing before pressing.',
     ],
     diagramVariantNote: 'Barbell in diagram; IronDial uses dumbbells. Seated posture is correct.',
     eccentricVerb: 'Lower',
@@ -477,7 +477,7 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
   'cs_db_row_wide': ExerciseGuide(
     setup: [
       'Set the bench to an incline of 30° and lie face down with your chest anchored to the pad.',
-      'Hold one PowerBell in each hand with arms hanging straight down, palms facing each other.',
+      'Hold one PowerBell in each hand with arms hanging straight down, palms facing behind you (or angled slightly inward).',
       'Keep your feet resting lightly behind the bench with no leg drive.',
     ],
     steps: [
@@ -718,7 +718,7 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
   ),
   'standing_hip_extension': ExerciseGuide(
     setup: [
-      'Stand tall beside a flat bench with a single PowerBell hooked behind the working knee, holding the bench with one hand for support.',
+      'Stand tall beside a wall or dip bar for balance with one hand, holding a single PowerBell against the back of the working thigh with your free hand.',
       'Keep both knees straight and your torso upright, with your hips square to the front.',
       'Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.',
     ],

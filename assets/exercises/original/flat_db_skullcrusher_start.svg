@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: flat DB skullcrusher start position (supine on flat bench,
+       upper arms vertical and stabilized, forearms extended straight up). -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- bench -->
+    <rect x="55" y="255" width="490" height="14" fill="#ffffff" stroke-width="8"/>
+    <path d="M95 269 V335 M505 269 V335" stroke-width="8"/>
+    <!-- legs with feet flat on floor -->
+    <path d="M322 244 L420 244 L435 335"/>
+    <path d="M435 335 L460 335"/>
+    <!-- torso along bench -->
+    <path d="M150 242 L322 244"/>
+    <!-- head resting on bench -->
+    <circle cx="122" cy="236" r="21"/>
+    <!-- upper arm (vertical, stabilized) -->
+    <path d="M195 240 L195 165"/>
+    <!-- forearm (extended straight up) -->
+    <path d="M195 165 L195 95"/>
+    <!-- dumbbell -->
+    <path d="M175 95 L215 95" stroke-width="10"/>
+    <rect x="171" y="83" width="8" height="24" rx="2" fill="#111111" stroke="none"/>
+    <rect x="211" y="83" width="8" height="24" rx="2" fill="#111111" stroke="none"/>
+  </g>
+</svg>
