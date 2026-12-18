@@ -733,7 +733,7 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
     mistakes: [
       '✗ Arching your low back to lift the weight higher — move only at the hip and stop where the back stays neutral.',
       '✗ Bending the working knee or swinging the leg — keep the knee straight and lift slowly from the glute.',
-      '✗ Leaning your torso forward or using momentum — stay tall with your hand on the bench for support and move under control.',
+      '✗ Leaning your torso forward or using momentum — stay tall with your hand on the wall or dip bar for support and move under control.',
     ],
     eccentricVerb: 'Lower',
     concentricVerb: 'Extend back',
