@@ -944,52 +944,21 @@ void main() {
     expect(rust.MuscleGroup.calves, isNotNull);
   });
 
-  testWidgets(
-    'option_a_logs_rep_segments_with_intra_set_break_and_discards_trailing_clock',
-    (tester) async {
-      final fake = FakeIronDialRepository();
-      await tester.pumpWidget(_testApp(fake));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Start Workout'));
-      await _pumpFrames(tester);
+  testWidgets('player_omits_rep_pills_and_log_rep_break_button', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
 
-      // Select 3 reps preset and tap LOG REP(S) & START BREAK.
-      await tester.ensureVisible(find.byKey(const ValueKey('rep-preset-3')));
-      await tester.tap(find.byKey(const ValueKey('rep-preset-3')));
-      await _pumpFrames(tester);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('log-rep-break-button')),
-      );
-      await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
-      await tester.pump(const Duration(seconds: 5));
-
-      // Select 2 reps preset and tap LOG REP(S) & START BREAK again.
-      await tester.tap(find.byKey(const ValueKey('rep-preset-2')));
-      await _pumpFrames(tester);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('log-rep-break-button')),
-      );
-      await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
-      await tester.pump(const Duration(seconds: 4));
-
-      // Timeline chips should be visible.
-      expect(find.byKey(const ValueKey('in-set-timeline')), findsOneWidget);
-
-      // Finish set -> discards trailing break clock, logs 2 segments.
-      await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
-      await tester.tap(find.byKey(const ValueKey('log-set-button')));
-      await _pumpFrames(tester, 4);
-
-      expect(fake.loggedSets, hasLength(1));
-      final logged = fake.loggedSets.single;
-      expect(logged.repSegments, hasLength(2));
-      expect(logged.repSegments[0].reps, 3);
-      expect(logged.repSegments[0].breakAfterSec, isNotNull);
-      expect(logged.repSegments[0].breakAfterSec!, greaterThanOrEqualTo(5));
-      expect(logged.repSegments[1].reps, 2);
-      expect(logged.repSegments[1].breakAfterSec, isNull);
-    },
-  );
+    for (final preset in const [1, 2, 3, 5]) {
+      expect(find.byKey(ValueKey('rep-preset-$preset')), findsNothing);
+    }
+    expect(find.byKey(const ValueKey('log-rep-break-button')), findsNothing);
+    expect(find.byKey(const ValueKey('log-set-button')), findsOneWidget);
+  });
 
   testWidgets('straight_set_finish_logs_single_unbroken_segment_in_one_tap', (
     tester,
@@ -1054,9 +1023,9 @@ void main() {
     await tester.tap(find.text('Start Workout'));
     await _pumpFrames(tester);
 
-    // Select RIR 0 and low reps (e.g. 3) below repMin.
-    await tester.ensureVisible(find.byKey(const ValueKey('rep-preset-3')));
-    await tester.tap(find.byKey(const ValueKey('rep-preset-3')));
+    // Select RIR 0 and reduce reps below repMin.
+    await tester.ensureVisible(find.byKey(const ValueKey('reps-minus')));
+    await tester.tap(find.byKey(const ValueKey('reps-minus')));
     await tester.ensureVisible(find.byKey(const ValueKey('rir-0')));
     await tester.tap(find.byKey(const ValueKey('rir-0')));
     await _pumpFrames(tester);
@@ -1125,32 +1094,63 @@ void main() {
 
   testWidgets('edit_set_preserves_and_edits_segments', (tester) async {
     final fake = FakeIronDialRepository();
-    await tester.pumpWidget(_testApp(fake));
+    final started = DateTime.now().toUtc();
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'session-seg',
+        templateId: 'push_a',
+        startedAt: started,
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 0,
+      ),
+    );
+    fake.loggedSets.add(
+      rust.LoggedSet(
+        id: 'seg-set-1',
+        sessionId: 'session-seg',
+        exerciseId: 'flat_db_press',
+        exerciseOrder: 1,
+        setNumber: 1,
+        weightLbs: 20,
+        reps: 5,
+        rir: 1,
+        isWarmup: false,
+        setType: rust.SetType.working,
+        repSegments: const [
+          rust.RepSegment(
+            weightLbs: 20,
+            addedWeightLbs: 0,
+            reps: 3,
+            failedReps: 0,
+            breakAfterSec: 5,
+          ),
+          rust.RepSegment(
+            weightLbs: 20,
+            addedWeightLbs: 0,
+            reps: 2,
+            failedReps: 0,
+          ),
+        ],
+        completedAt: started,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IronDialApp(),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start Workout'));
+
+    container.read(routerProvider).go('/workout/session-seg');
     await _pumpFrames(tester);
 
-    // Log a 2-segment set.
-    await tester.ensureVisible(find.byKey(const ValueKey('rep-preset-3')));
-    await tester.tap(find.byKey(const ValueKey('rep-preset-3')));
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('log-rep-break-button')),
-    );
-    await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
-    await tester.pump(const Duration(seconds: 5));
-    await tester.tap(find.byKey(const ValueKey('rep-preset-2')));
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('log-rep-break-button')),
-    );
-    await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
-    await _pumpFrames(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
-    await tester.tap(find.byKey(const ValueKey('log-set-button')));
-    await _pumpFrames(tester, 4);
-
-    // Skip rest bar so the logged-sets list is unobstructed, then open edit set.
-    await tester.tap(find.byKey(const ValueKey('rest-skip')));
-    await _pumpFrames(tester);
     final editFinder = find.byKey(
       ValueKey('edit-set-${fake.loggedSets.single.id}'),
     );
@@ -1162,7 +1162,7 @@ void main() {
     await _pumpFrames(tester, 4);
 
     expect(fake.loggedSets.single.repSegments, hasLength(2));
-    expect(fake.loggedSets.single.repSegments[0].breakAfterSec, isNotNull);
+    expect(fake.loggedSets.single.repSegments[0].breakAfterSec, 5);
   });
 
   testWidgets(
@@ -1190,10 +1190,8 @@ void main() {
       expect(fake.loggedSets, hasLength(1));
       expect(find.byKey(const ValueKey('rest-timer-bar')), findsOneWidget);
 
-      // Set 2: even while rest bar is open, both rep-break and finish-set
-      // buttons (and rest-skip) must be directly tappable without scrolling.
-      await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
-      await _pumpFrames(tester, 2);
+      // Set 2: even while rest bar is open, finish-set button and rest-skip
+      // must be directly tappable without scrolling.
       await tester.tap(find.byKey(const ValueKey('log-set-button')));
       await _pumpFrames(tester, 4);
       expect(fake.loggedSets, hasLength(2));
