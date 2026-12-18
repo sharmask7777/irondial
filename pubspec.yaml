@@ -68,3 +68,4 @@ flutter:
     - assets/audio/chime.wav
     - assets/exercises/cc/
     - assets/exercises/original/
+    - assets/exercises/cooldown/

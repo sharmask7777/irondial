@@ -89,6 +89,20 @@ Everkinetic set:
   calf raise holding a PowerBell pair at the sides (start feet flat; end
   risen onto the balls of the feet).
 
+### Cooldown stretches (`assets/exercises/cooldown/`)
+
+Original start/end SVG pairs authored for the cooldown checklist under **CC BY-SA 4.0**:
+
+- `cooldown_lat_stretch_start.svg` / `_end.svg` — assisted lat stretch
+  holding the High 93 cm dip bar (start standing upright; end hips hinged
+  back with working arm lengthened).
+- `cooldown_thoracic_rotation_start.svg` / `_end.svg` — seated bench
+  thoracic rotation (start facing forward on 0° flat bench; end upper
+  torso rotated with knees anchored forward).
+- `cooldown_wrist_stretch_start.svg` / `_end.svg` — wrist flexor &
+  extensor stretch (start palm-forward flexor stretch; end palm-inward
+  extensor stretch).
+
 ## Deliberately not vendored (see provenance.csv variant notes)
 
 - `dip_bar_leg_raise`: the Commons `Legraises.gif` by Wensceslao

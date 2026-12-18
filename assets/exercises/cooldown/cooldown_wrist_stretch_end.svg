@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: wrist extensor stretch (upper-body side
+       view, working arm extended straight at shoulder height with wrist
+       flexed downward and opposite hand gently pressing the back of the
+       hand toward the body). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- head and upper torso -->
+    <circle cx="170" cy="95" r="24"/>
+    <path d="M170 124 V340"/>
+    <!-- working arm extended straight forward -->
+    <path d="M170 154 H425" stroke-width="10"/>
+    <!-- wrist flexed downward: fingers pointing down toward body -->
+    <path d="M425 154 L416 206" stroke-width="10"/>
+    <!-- opposite hand gently pressing back of hand toward body -->
+    <path d="M174 166 L268 234 L392 224 L438 196 L422 184" stroke-width="8" stroke-opacity="0.65"/>
+  </g>
+</svg>

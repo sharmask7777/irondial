@@ -37,6 +37,7 @@ class DiagramAsset {
 
 const _cc = 'assets/exercises/cc';
 const _orig = 'assets/exercises/original';
+const _cooldown = 'assets/exercises/cooldown';
 
 DiagramAsset _pair(String base, String stem, [String ext = 'svg']) =>
     DiagramAsset(DiagramAssetKind.pair, [
@@ -94,9 +95,19 @@ final Map<String, DiagramAsset> kDiagramAssets = {
   'standing_calf_raise': _pair(_orig, 'standing_calf_raise'),
 };
 
+/// Cooldown stretch diagram pairs (`assets/exercises/cooldown/`).
+/// Kept separate from [kDiagramAssets] so [kDiagramAssets] remains
+/// 1:1 with `assets/exercises/provenance.csv` and `seed.rs`.
+final Map<String, DiagramAsset> kCooldownDiagramAssets = {
+  'cooldown_lat_stretch': _pair(_cooldown, 'cooldown_lat_stretch'),
+  'cooldown_thoracic_rotation': _pair(_cooldown, 'cooldown_thoracic_rotation'),
+  'cooldown_wrist_stretch': _pair(_cooldown, 'cooldown_wrist_stretch'),
+};
+
 /// Diagram asset for [poseKey] (`ExerciseDefinition.svgPoseKey`),
 /// or null when the pose is unknown.
-DiagramAsset? diagramAssetFor(String poseKey) => kDiagramAssets[poseKey];
+DiagramAsset? diagramAssetFor(String poseKey) =>
+    kDiagramAssets[poseKey] ?? kCooldownDiagramAssets[poseKey];
 
 /// Animated start/end diagram for one exercise.
 ///

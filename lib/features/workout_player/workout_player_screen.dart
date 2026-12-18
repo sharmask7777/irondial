@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/cooldown_exercises.dart';
 import '../../core/regimen.dart';
 import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
@@ -1232,20 +1233,43 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                   ),
                   const SizedBox(height: 12),
                   const Text('Cooldown checklist'),
-                  for (var i = 0; i < 3; i++)
-                    CheckboxListTile(
-                      key: ValueKey('cooldown-$i'),
-                      title: Text(
-                        const [
-                          'Assisted lat stretch holding Dip Bar '
-                              '(High 93 cm) — 30s/side.',
-                          'Seated bench thoracic rotation — 30s/side.',
-                          'Wrist flexor & extensor stretch — 30s.',
-                        ][i],
-                      ),
-                      value: cooldown[i],
-                      onChanged: (value) =>
-                          setModalState(() => cooldown[i] = value ?? false),
+                  for (var i = 0; i < kCooldownStretches.length; i++)
+                    Row(
+                      children: [
+                        Checkbox(
+                          key: ValueKey('cooldown-$i'),
+                          value: cooldown[i],
+                          onChanged: (value) =>
+                              setModalState(() => cooldown[i] = value ?? false),
+                        ),
+                        Expanded(
+                          child: InkWell(
+                            key: ValueKey('cooldown-label-$i'),
+                            onTap: () => showHowToSheet(
+                              context,
+                              kCooldownStretches[i].exercise,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 4,
+                              ),
+                              child: Text(kCooldownStretches[i].checklistLabel),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: ValueKey('cooldown-howto-$i'),
+                          tooltip:
+                              'How to: ${kCooldownStretches[i].exercise.name}',
+                          icon: const Icon(Icons.info_outline),
+                          onPressed: () => showHowToSheet(
+                            context,
+                            kCooldownStretches[i].exercise,
+                          ),
+                        ),
+                      ],
                     ),
                   const SizedBox(height: 12),
                   if (resultTonnage == null)
