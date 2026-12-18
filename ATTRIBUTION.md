@@ -40,12 +40,11 @@ same Everkinetic artwork is used instead:
 ### Everkinetic (Greg Priday) — CC BY-SA 4.0 (GitHub) / 3.0 (Commons noted above)
 
 Start/end SVG pairs for: flat DB press, incline DB press, chest dips,
-upright tricep dips, bench dips, DB flyes, lying DB triceps extension
-(skullcrusher), seated two-arm DB triceps extension, DB bent-arm
-pullover, bent-over rear deltoid raise with head on bench (rear-delt
-fly), alternating incline curl, hammer curl, front DB raise, seated
-military press, lateral DB raises, shoulder shrugs, seated one-leg calf
-raise, spider curl with barbell, push-ups. Licence:
+upright tricep dips, bench dips, DB flyes, seated two-arm DB triceps
+extension, DB bent-arm pullover, bent-over rear deltoid raise with head
+on bench (rear-delt fly), alternating incline curl, hammer curl, front
+DB raise, seated military press, lateral DB raises, shoulder shrugs,
+seated one-leg calf raise, spider curl with barbell, push-ups. Licence:
 <https://creativecommons.org/licenses/by-sa/4.0/> (3.0 copies:
 <https://creativecommons.org/licenses/by-sa/3.0/>). Sources are listed
 per exercise in `provenance.csv`.
@@ -72,9 +71,13 @@ Everkinetic set:
 
 - `dead_bug_bench_start.svg` / `_end.svg` — supine-on-bench dead-bug
   start/peak stick diagrams.
-- `standing_hip_extension_start.svg` / `_end.svg` — bench-supported
-  standing straight-leg hip extension with a single PowerBell behind the
-  working knee (start leg down; end leg extended straight back).
+- `flat_db_skullcrusher_start.svg` / `_end.svg` — flat DB skullcrusher
+  with upper arms stabilized vertical and only the forearms hinging at
+  the elbows (replaces Everkinetic 0181, which showed shoulder drift).
+- `standing_hip_extension_start.svg` / `_end.svg` — wall-supported
+  standing straight-leg hip extension with a single PowerBell held
+  against the back of the working thigh (start leg down; end leg
+  extended straight back).
 - `side_lying_hip_abduction_start.svg` / `_end.svg` — side-lying
   straight-knee hip abduction with a light single PowerBell on the outer
   thigh (start legs stacked; end top leg raised straight toward the

@@ -158,6 +158,40 @@ void main() {
       );
     });
 
+    test('standing hip extension guide has no bench or knee-hook cue', () {
+      final guide = kExerciseGuides['standing_hip_extension']!;
+      final all = [
+        ...guide.setup,
+        ...guide.steps,
+        guide.breathe,
+        ...guide.mistakes,
+      ].join(' ').toLowerCase();
+      expect(all, isNot(contains('bench')));
+      expect(all, isNot(contains('flat bench')));
+      expect(all, isNot(contains('behind the knee')));
+      expect(setupText('standing_hip_extension'), contains('wall or dip bar'));
+      expect(
+        setupText('standing_hip_extension'),
+        contains('back of the working thigh'),
+      );
+    });
+
+    test('seated OHP cue matches 2-0-1-0 tempo without a bottom pause', () {
+      final guide = kExerciseGuides['seated_db_ohp']!;
+      final steps = guide.steps.join(' ').toLowerCase();
+      final mistakes = guide.mistakes.join(' ').toLowerCase();
+      expect(steps, contains('touch shoulder height under control'));
+      expect(steps, isNot(contains('pause')));
+      expect(mistakes, isNot(contains('pause before pressing')));
+      expect(mistakes, contains('without bouncing'));
+    });
+
+    test('wide-grip row grip cue matches the 45–60° elbow path', () {
+      final setup = setupText('cs_db_row_wide');
+      expect(setup, contains('palms facing behind you'));
+      expect(setup, isNot(contains('palms facing each other')));
+    });
+
     test('exercise-aware verbs match the spec examples', () {
       expect(kExerciseGuides['flat_db_press']!.eccentricVerb, 'Lower');
       expect(kExerciseGuides['flat_db_press']!.concentricVerb, 'Press');
