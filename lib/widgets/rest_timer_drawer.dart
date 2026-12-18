@@ -34,6 +34,7 @@ class RestTimerDrawer extends StatefulWidget {
     required this.onComplete,
     required this.onSkip,
     this.onNext,
+    this.nextButtonLabel = 'Next Exercise',
     this.showNextExerciseButton = false,
     this.compact = false,
     this.soundEnabled = true,
@@ -47,6 +48,7 @@ class RestTimerDrawer extends StatefulWidget {
   final VoidCallback onComplete;
   final VoidCallback onSkip;
   final VoidCallback? onNext;
+  final String nextButtonLabel;
   final bool showNextExerciseButton;
   final bool compact;
   final bool soundEnabled;
@@ -205,9 +207,9 @@ class RestTimerDrawerState extends State<RestTimerDrawer> {
     if (widget.compact) {
       return Card(
         key: const ValueKey('rest-timer-bar'),
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -215,53 +217,62 @@ class RestTimerDrawerState extends State<RestTimerDrawer> {
               Row(
                 children: [
                   SizedBox(
-                    width: 32,
-                    height: 32,
+                    width: 28,
+                    height: 28,
                     child: CircularProgressIndicator(
                       value: progress,
-                      strokeWidth: 4,
+                      strokeWidth: 3.5,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Text(
                     clockText,
                     key: const ValueKey('rest-clock-text'),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: _overtimeSeconds > 0
                           ? Theme.of(context).colorScheme.error
                           : null,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       widget.nextUpText,
                       key: const ValueKey('rest-next-up'),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Wrap(
-                spacing: 8,
+                spacing: 6,
                 runSpacing: 4,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   OutlinedButton(
                     key: const ValueKey('rest-minus-15'),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
                     onPressed: () => _adjust(-15),
                     child: const Text('-15s'),
                   ),
                   OutlinedButton(
                     key: const ValueKey('rest-plus-15'),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
                     onPressed: () => _adjust(15),
                     child: const Text('+15s'),
                   ),
                   TextButton(
                     key: const ValueKey('rest-skip'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
                     onPressed: () {
                       _timer?.cancel();
                       widget.onSkip();
@@ -271,11 +282,14 @@ class RestTimerDrawerState extends State<RestTimerDrawer> {
                   if (showNext)
                     FilledButton(
                       key: const ValueKey('rest-next'),
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
                       onPressed: () {
                         _timer?.cancel();
                         widget.onNext!.call();
                       },
-                      child: const Text('Next Exercise'),
+                      child: Text(widget.nextButtonLabel),
                     ),
                 ],
               ),
@@ -348,7 +362,7 @@ class RestTimerDrawerState extends State<RestTimerDrawer> {
                       _timer?.cancel();
                       widget.onNext!.call();
                     },
-                    child: const Text('Next Exercise'),
+                    child: Text(widget.nextButtonLabel),
                   ),
               ],
             ),

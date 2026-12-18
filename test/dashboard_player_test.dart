@@ -1164,4 +1164,111 @@ void main() {
     expect(fake.loggedSets.single.repSegments, hasLength(2));
     expect(fake.loggedSets.single.repSegments[0].breakAfterSec, isNotNull);
   });
+
+  testWidgets(
+    'phone viewport: multi-set logging and rest controls stay hit-testable without scrolling',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final prevFatal = WidgetController.hitTestWarningShouldBeFatal;
+      WidgetController.hitTestWarningShouldBeFatal = true;
+      addTearDown(
+        () => WidgetController.hitTestWarningShouldBeFatal = prevFatal,
+      );
+
+      final fake = FakeIronDialRepository();
+      await tester.pumpWidget(_testApp(fake));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start Workout'));
+      await _pumpFrames(tester);
+
+      // Set 1: buttons must be directly tappable on phone without scrolling.
+      await tester.tap(find.byKey(const ValueKey('log-set-button')));
+      await _pumpFrames(tester, 4);
+      expect(fake.loggedSets, hasLength(1));
+      expect(find.byKey(const ValueKey('rest-timer-bar')), findsOneWidget);
+
+      // Set 2: even while rest bar is open, both rep-break and finish-set
+      // buttons (and rest-skip) must be directly tappable without scrolling.
+      await tester.tap(find.byKey(const ValueKey('log-rep-break-button')));
+      await _pumpFrames(tester, 2);
+      await tester.tap(find.byKey(const ValueKey('log-set-button')));
+      await _pumpFrames(tester, 4);
+      expect(fake.loggedSets, hasLength(2));
+
+      // Skip rest bar must also be directly tappable.
+      await tester.tap(find.byKey(const ValueKey('rest-skip')));
+      await _pumpFrames(tester, 2);
+      expect(find.byKey(const ValueKey('rest-timer-bar')), findsNothing);
+
+      // Set 3: can still log another set after skipping rest.
+      await tester.tap(find.byKey(const ValueKey('log-set-button')));
+      await _pumpFrames(tester, 4);
+      expect(fake.loggedSets, hasLength(3));
+    },
+  );
+
+  testWidgets(
+    'final exercise: rest bar and player provide Finish Workout CTA to complete session',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fake = FakeIronDialRepository();
+      await tester.pumpWidget(_testApp(fake));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start Workout'));
+      await _pumpFrames(tester);
+
+      // Navigate to the final exercise (order 3 in fake push_a).
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ListView).first,
+          matching: find.text('3'),
+        ),
+      );
+      await _pumpFrames(tester);
+
+      // Log all suggested sets for the final exercise (3 sets).
+      for (var i = 0; i < 3; i++) {
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('log-set-button')),
+        );
+        await tester.tap(find.byKey(const ValueKey('log-set-button')));
+        await _pumpFrames(tester, 4);
+      }
+
+      // Rest bar on the final exercise should say Finish Workout (not Next Exercise).
+      expect(find.byKey(const ValueKey('rest-next')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('rest-next')),
+          matching: find.text('Finish Workout'),
+        ),
+        findsOneWidget,
+      );
+
+      // Skip rest -> a visible Finish Workout button must still be on screen.
+      await tester.tap(find.byKey(const ValueKey('rest-skip')));
+      await _pumpFrames(tester, 2);
+      expect(
+        find.byKey(const ValueKey('finish-workout-button')),
+        findsOneWidget,
+      );
+
+      // Tapping Finish Workout opens the finish sheet and completes the session.
+      await tester.tap(find.byKey(const ValueKey('finish-workout-button')));
+      await _pumpFrames(tester, 6);
+      expect(find.text('Finish workout'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('finish-save')));
+      await _pumpFrames(tester, 6);
+      await tester.tap(find.byKey(const ValueKey('finish-done')));
+      await _pumpFrames(tester, 6);
+      expect(fake.sessions.single.endedAt, isNotNull);
+    },
+  );
 }

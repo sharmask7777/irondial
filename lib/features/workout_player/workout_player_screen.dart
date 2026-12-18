@@ -1366,6 +1366,10 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     final lastLine =
         _lastByExercise[exercise.id] ?? _lastByExercise[entry.exercise.id];
 
+    final isLastExercise = _index + 1 >= _entries.length;
+    final hasLoggedFinalExercise =
+        isLastExercise && _loggedByIndex[_index].any((s) => !s.isWarmup);
+
     return Column(
       children: [
         Padding(
@@ -1630,246 +1634,315 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             ],
           ),
         ),
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_showRest)
-                  RestTimerDrawer(
-                    key: _restDrawerKey,
-                    durationSeconds: _restSeconds,
-                    nextUpText: _nextUpText,
-                    compact: true,
-                    showNextExerciseButton:
-                        _loggedByIndex[_index]
-                            .where((s) => !s.isWarmup)
-                            .length >=
-                        rec.suggestedSets,
-                    soundEnabled: settings?.soundEnabled ?? true,
-                    hapticsEnabled: settings?.hapticsEnabled ?? true,
-                    audioPlayer: _ownedChimePlayer,
-                    onComplete: () {},
-                    onSkip: () {
-                      if (mounted) setState(() => _showRest = false);
-                    },
-                    onNext: () {
-                      if (!mounted) return;
-                      _cancelIntraBreakTimer();
-                      _cancelLiveHoldTimer();
-                      setState(() {
-                        _showRest = false;
-                        if (_index + 1 < _entries.length) _index++;
-                      });
-                    },
-                  ),
-                // Thumb-zone logger: stays visible during non-blocking rest,
-                // hidden only on a finished session (view-only).
-                if (!_finished)
-                  Card(
-                    margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight:
+                MediaQuery.sizeOf(context).height *
+                ((_showRest ||
+                        (_activeSegmentsByIndex[_index] ?? const []).isNotEmpty)
+                    ? 0.62
+                    : 0.42),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_showRest)
+                RestTimerDrawer(
+                  key: _restDrawerKey,
+                  durationSeconds: _restSeconds,
+                  nextUpText: _nextUpText,
+                  compact: true,
+                  nextButtonLabel: isLastExercise
+                      ? 'Finish Workout'
+                      : 'Next Exercise',
+                  showNextExerciseButton:
+                      _loggedByIndex[_index].where((s) => !s.isWarmup).length >=
+                      rec.suggestedSets,
+                  soundEnabled: settings?.soundEnabled ?? true,
+                  hapticsEnabled: settings?.hapticsEnabled ?? true,
+                  audioPlayer: _ownedChimePlayer,
+                  onComplete: () {},
+                  onSkip: () {
+                    if (mounted) setState(() => _showRest = false);
+                  },
+                  onNext: () {
+                    if (!mounted) return;
+                    _cancelIntraBreakTimer();
+                    _cancelLiveHoldTimer();
+                    setState(() {
+                      _showRest = false;
+                      if (!isLastExercise) _index++;
+                    });
+                    if (isLastExercise) {
+                      unawaited(_openFinishSheet());
+                    }
+                  },
+                ),
+              // Thumb-zone logger: stays visible during non-blocking rest,
+              // hidden only on a finished session (view-only). Action buttons
+              // stay pinned at the bottom of the card so they are never
+              // pushed off-screen on mobile viewports.
+              if (!_finished)
+                Flexible(
+                  child: Card(
+                    margin: const EdgeInsets.fromLTRB(8, 2, 8, 6),
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (showsDial)
-                            PowerBellDial(
-                              value:
-                                  _weightByIndex[_index] ??
-                                  _snap(rec.suggestedWeightLbs),
-                              increments: _increments,
-                              weightUnit: _unit,
-                              onChanged: (value) => setState(
-                                () => _weightByIndex[_index] = value,
-                              ),
-                            )
-                          else if (isBodyweight) ...[
-                            Text(
-                              'Bodyweight ${formatWeight(bodyweightLbs, _unit)} + added '
-                              '${formatWeight(added, _unit)} = '
-                              '${formatWeight(totalLoad, _unit)}',
-                            ),
-                            Row(
-                              children: [
-                                IconButton(
-                                  key: const ValueKey('bw-minus'),
-                                  icon: const Icon(Icons.remove),
-                                  onPressed: () => setState(() {
-                                    final next = added - 2.5;
-                                    _addedByIndex[_index] = next < 0 ? 0 : next;
-                                  }),
-                                ),
-                                const Text('Added load'),
-                                IconButton(
-                                  key: const ValueKey('bw-plus'),
-                                  icon: const Icon(Icons.add),
-                                  onPressed: () => setState(
-                                    () => _addedByIndex[_index] = added + 2.5,
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (showsDial)
+                                    PowerBellDial(
+                                      value:
+                                          _weightByIndex[_index] ??
+                                          _snap(rec.suggestedWeightLbs),
+                                      increments: _increments,
+                                      weightUnit: _unit,
+                                      onChanged: (value) => setState(
+                                        () => _weightByIndex[_index] = value,
+                                      ),
+                                    )
+                                  else if (isBodyweight) ...[
+                                    Text(
+                                      'Bodyweight ${formatWeight(bodyweightLbs, _unit)} + added '
+                                      '${formatWeight(added, _unit)} = '
+                                      '${formatWeight(totalLoad, _unit)}',
+                                    ),
+                                    Row(
+                                      children: [
+                                        IconButton(
+                                          key: const ValueKey('bw-minus'),
+                                          icon: const Icon(Icons.remove),
+                                          onPressed: () => setState(() {
+                                            final next = added - 2.5;
+                                            _addedByIndex[_index] = next < 0
+                                                ? 0
+                                                : next;
+                                          }),
+                                        ),
+                                        const Text('Added load'),
+                                        IconButton(
+                                          key: const ValueKey('bw-plus'),
+                                          icon: const Icon(Icons.add),
+                                          onPressed: () => setState(
+                                            () => _addedByIndex[_index] =
+                                                added + 2.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (totalLoad > dipBarMaxLoadLbs)
+                                      Container(
+                                        key: const ValueKey('bw-warning'),
+                                        padding: const EdgeInsets.all(8),
+                                        color: const Color(0xFFEF4444),
+                                        child: Text(
+                                          'Warning: total load exceeds the '
+                                          '${formatWeight(dipBarMaxLoadLbs, _unit)} dip-bar max.',
+                                        ),
+                                      ),
+                                  ] else if (isIsometric)
+                                    Text(
+                                      'Hold: ${formatRestClock(_repsByIndex[_index] ?? 0)}',
+                                      key: const ValueKey('iso-seconds'),
+                                    ),
+                                  Row(
+                                    children: [
+                                      IconButton(
+                                        key: const ValueKey('reps-minus'),
+                                        icon: const Icon(Icons.remove),
+                                        visualDensity: VisualDensity.compact,
+                                        tooltip: isIsometric
+                                            ? 'Fewer seconds'
+                                            : 'Fewer reps',
+                                        onPressed: () => setState(() {
+                                          final current =
+                                              _repsByIndex[_index] ?? 1;
+                                          _repsByIndex[_index] = isIsometric
+                                              ? (current - 5 < 5
+                                                    ? 5
+                                                    : current - 5)
+                                              : (current - 1 < 1
+                                                    ? 1
+                                                    : current - 1);
+                                        }),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          isIsometric
+                                              ? '${_repsByIndex[_index] ?? 0}s'
+                                              : '${_repsByIndex[_index] ?? 0} reps',
+                                          key: const ValueKey('reps-value'),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        key: const ValueKey('reps-plus'),
+                                        icon: const Icon(Icons.add),
+                                        visualDensity: VisualDensity.compact,
+                                        tooltip: isIsometric
+                                            ? 'More seconds'
+                                            : 'More reps',
+                                        onPressed: () => setState(() {
+                                          final current =
+                                              _repsByIndex[_index] ?? 1;
+                                          _repsByIndex[_index] = isIsometric
+                                              ? current + 5
+                                              : current + 1;
+                                        }),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ],
-                            ),
-                            if (totalLoad > dipBarMaxLoadLbs)
-                              Container(
-                                key: const ValueKey('bw-warning'),
-                                padding: const EdgeInsets.all(8),
-                                color: const Color(0xFFEF4444),
-                                child: Text(
-                                  'Warning: total load exceeds the '
-                                  '${formatWeight(dipBarMaxLoadLbs, _unit)} dip-bar max.',
-                                ),
-                              ),
-                          ] else if (isIsometric)
-                            Text(
-                              'Hold: ${formatRestClock(_repsByIndex[_index] ?? 0)}',
-                              key: const ValueKey('iso-seconds'),
-                            ),
-                          Row(
-                            children: [
-                              IconButton(
-                                key: const ValueKey('reps-minus'),
-                                icon: const Icon(Icons.remove),
-                                tooltip: isIsometric
-                                    ? 'Fewer seconds'
-                                    : 'Fewer reps',
-                                onPressed: () => setState(() {
-                                  final current = _repsByIndex[_index] ?? 1;
-                                  _repsByIndex[_index] = isIsometric
-                                      ? (current - 5 < 5 ? 5 : current - 5)
-                                      : (current - 1 < 1 ? 1 : current - 1);
-                                }),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  isIsometric
-                                      ? '${_repsByIndex[_index] ?? 0}s'
-                                      : '${_repsByIndex[_index] ?? 0} reps',
-                                  key: const ValueKey('reps-value'),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                              IconButton(
-                                key: const ValueKey('reps-plus'),
-                                icon: const Icon(Icons.add),
-                                tooltip: isIsometric
-                                    ? 'More seconds'
-                                    : 'More reps',
-                                onPressed: () => setState(() {
-                                  final current = _repsByIndex[_index] ?? 1;
-                                  _repsByIndex[_index] = isIsometric
-                                      ? current + 5
-                                      : current + 1;
-                                }),
-                              ),
-                            ],
-                          ),
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              for (final rir in [0, 1, 2, 3])
-                                ChoiceChip(
-                                  key: ValueKey('rir-$rir'),
-                                  label: Text(rir == 3 ? 'RIR 3+' : 'RIR $rir'),
-                                  selected: (_rirByIndex[_index] ?? 1) == rir,
-                                  onSelected: (_) =>
-                                      setState(() => _rirByIndex[_index] = rir),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          if ((_adviceByIndex[_index] ?? rec.advice).isNotEmpty)
-                            Container(
-                              key: const ValueKey('trainer-advice-banner'),
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .secondaryContainer,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                _adviceByIndex[_index] ?? rec.advice,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                          if ((_activeSegmentsByIndex[_index] ?? const [])
-                              .isNotEmpty)
-                            Padding(
-                              key: const ValueKey('in-set-timeline'),
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  for (final seg
-                                      in _activeSegmentsByIndex[_index]!) ...[
-                                    Chip(
-                                      label: Text(
-                                        '${formatWeight(seg.weightLbs, _unit)} × ${seg.reps}',
+                                  Wrap(
+                                    spacing: 6,
+                                    children: [
+                                      for (final rir in [0, 1, 2, 3])
+                                        ChoiceChip(
+                                          key: ValueKey('rir-$rir'),
+                                          visualDensity: VisualDensity.compact,
+                                          label: Text(
+                                            rir == 3 ? 'RIR 3+' : 'RIR $rir',
+                                          ),
+                                          selected:
+                                              (_rirByIndex[_index] ?? 1) == rir,
+                                          onSelected: (_) => setState(
+                                            () => _rirByIndex[_index] = rir,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  if ((_adviceByIndex[_index] ?? rec.advice)
+                                      .isNotEmpty)
+                                    Container(
+                                      key: const ValueKey(
+                                        'trainer-advice-banner',
+                                      ),
+                                      margin: const EdgeInsets.only(top: 6),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .secondaryContainer,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        _adviceByIndex[_index] ?? rec.advice,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
                                       ),
                                     ),
-                                    if (seg.breakAfterSec != null)
-                                      Chip(
-                                        label: Text('⏱ ${seg.breakAfterSec}s'),
-                                      ),
-                                  ],
-                                  if (_intraBreakStartedAtByIndex[_index] !=
-                                      null)
-                                    Chip(
-                                      label: Text(
-                                        'Break: ${formatRestClock(_intraBreakElapsedByIndex[_index] ?? 0)}',
+                                  if ((_activeSegmentsByIndex[_index] ??
+                                          const [])
+                                      .isNotEmpty)
+                                    Padding(
+                                      key: const ValueKey('in-set-timeline'),
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          for (final seg
+                                              in _activeSegmentsByIndex[_index]!) ...[
+                                            Chip(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              label: Text(
+                                                '${formatWeight(seg.weightLbs, _unit)} × ${seg.reps}',
+                                              ),
+                                            ),
+                                            if (seg.breakAfterSec != null)
+                                              Chip(
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                label: Text(
+                                                  '⏱ ${seg.breakAfterSec}s',
+                                                ),
+                                              ),
+                                          ],
+                                          if (_intraBreakStartedAtByIndex[_index] !=
+                                              null)
+                                            Chip(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              label: Text(
+                                                'Break: ${formatRestClock(_intraBreakElapsedByIndex[_index] ?? 0)}',
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
-                                ],
-                              ),
-                            ),
-                          if (exercise.loadType ==
-                              rust.LoadType.isometricSeconds)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: OutlinedButton.icon(
-                                key: _liveHoldStartedAt == null
-                                    ? const ValueKey('hold-start-button')
-                                    : const ValueKey('hold-stop-button'),
-                                onPressed: () =>
-                                    _toggleLiveHold(entry.planned.repMin),
-                                icon: Icon(
-                                  _liveHoldStartedAt == null
-                                      ? Icons.play_arrow
-                                      : Icons.stop,
-                                ),
-                                label: Text(
-                                  _liveHoldStartedAt == null
-                                      ? 'Start Hold (${_liveHoldSeconds > 0 ? '${_liveHoldSeconds}s' : '${entry.planned.repMin}s'})'
-                                      : 'Stop (${_liveHoldSeconds}s)',
-                                ),
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Wrap(
-                                spacing: 6,
-                                children: [
-                                  for (final preset in const [1, 2, 3, 5])
-                                    ActionChip(
-                                      key: ValueKey('rep-preset-$preset'),
-                                      label: Text(
-                                        '$preset ${preset == 1 ? 'rep' : 'reps'}',
+                                  if (exercise.loadType ==
+                                      rust.LoadType.isometricSeconds)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: OutlinedButton.icon(
+                                        key: _liveHoldStartedAt == null
+                                            ? const ValueKey(
+                                                'hold-start-button',
+                                              )
+                                            : const ValueKey(
+                                                'hold-stop-button',
+                                              ),
+                                        onPressed: () => _toggleLiveHold(
+                                          entry.planned.repMin,
+                                        ),
+                                        icon: Icon(
+                                          _liveHoldStartedAt == null
+                                              ? Icons.play_arrow
+                                              : Icons.stop,
+                                        ),
+                                        label: Text(
+                                          _liveHoldStartedAt == null
+                                              ? 'Start Hold (${_liveHoldSeconds > 0 ? '${_liveHoldSeconds}s' : '${entry.planned.repMin}s'})'
+                                              : 'Stop (${_liveHoldSeconds}s)',
+                                        ),
                                       ),
-                                      onPressed: () => setState(
-                                        () => _repsByIndex[_index] = preset,
+                                    )
+                                  else
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        children: [
+                                          for (final preset in const [
+                                            1,
+                                            2,
+                                            3,
+                                            5,
+                                          ])
+                                            ActionChip(
+                                              key: ValueKey(
+                                                'rep-preset-$preset',
+                                              ),
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              label: Text(
+                                                '$preset ${preset == 1 ? 'rep' : 'reps'}',
+                                              ),
+                                              onPressed: () => setState(
+                                                () => _repsByIndex[_index] =
+                                                    preset,
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                 ],
                               ),
                             ),
+                          ),
+                          const SizedBox(height: 6),
                           Row(
                             children: [
                               if (exercise.loadType !=
@@ -1894,12 +1967,24 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                               ),
                             ],
                           ),
+                          if (hasLoggedFinalExercise)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('finish-workout-button'),
+                                onPressed: _logging
+                                    ? null
+                                    : () => unawaited(_openFinishSheet()),
+                                icon: const Icon(Icons.flag_outlined),
+                                label: const Text('Finish Workout'),
+                              ),
+                            ),
                         ],
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ],
