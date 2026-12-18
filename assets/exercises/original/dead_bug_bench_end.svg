@@ -5,8 +5,8 @@
     <!-- bench -->
     <rect x="55" y="255" width="490" height="14" fill="#ffffff" stroke-width="8"/>
     <path d="M95 269 V335 M505 269 V335" stroke-width="8"/>
-    <!-- far leg (stays tabletop) -->
-    <path d="M315 240 L322 168 L392 164" stroke-width="9"/>
+    <!-- far leg (extended straight, hovering over bench end) -->
+    <path d="M315 240 L415 234 L495 230" stroke-width="9"/>
     <!-- far arm (stays up) -->
     <path d="M205 232 L228 152 L234 102" stroke-width="9"/>
     <!-- torso along bench -->
@@ -15,7 +15,7 @@
     <circle cx="122" cy="236" r="21"/>
     <!-- near arm (extended overhead, past head) -->
     <path d="M185 234 L145 206 L86 212"/>
-    <!-- near leg (extended straight, hovering over bench end) -->
-    <path d="M325 244 L425 238 L505 234"/>
+    <!-- near leg (stays tabletop) -->
+    <path d="M325 244 L332 172 L402 168"/>
   </g>
 </svg>
