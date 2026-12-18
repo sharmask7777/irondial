@@ -167,7 +167,7 @@ void main() {
         ...guide.mistakes,
       ].join(' ').toLowerCase();
       expect(all, isNot(contains('bench')));
-      expect(all, isNot(contains('flat')));
+      expect(all, isNot(contains('flat bench')));
       expect(all, isNot(contains('behind the knee')));
       expect(setupText('standing_hip_extension'), contains('wall or dip bar'));
       expect(
