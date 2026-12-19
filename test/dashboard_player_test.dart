@@ -8,7 +8,7 @@ import 'package:irondial/main.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
 import 'package:material_ui/material_ui.dart'
-    show IconButton, OutlinedButton, PopupMenuButton;
+    show AppBar, IconButton, OutlinedButton, PopupMenuButton;
 
 import 'fake_irondial_repository.dart';
 
@@ -54,6 +54,67 @@ void main() {
 
     expect(fake.sessions, hasLength(1));
     expect(find.text('Flat Dumbbell Bench Press'), findsWidgets);
+  });
+
+  testWidgets('player shows timer in app bar, set progress and tempo label', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Workout'));
+    await _pumpFrames(tester);
+
+    // The elapsed timer belongs to the app bar, not the body header.
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byKey(const ValueKey('elapsed-timer')),
+      ),
+      findsOneWidget,
+    );
+    // Logger shows the working-set progress for the current exercise.
+    expect(find.text('Set 1 of 4'), findsOneWidget);
+    // Tempo chip is labelled, not a bare "3-1-1-0".
+    expect(find.text('Tempo 3-1-1-0'), findsOneWidget);
+    expect(find.text('3-1-1-0'), findsNothing);
+  });
+
+  testWidgets('player lays out cleanly at 1.5x text scale', (tester) async {
+    final fake = FakeIronDialRepository();
+    final started = DateTime.now().toUtc();
+    fake.sessions.add(
+      rust.WorkoutSession(
+        id: 'session-scale',
+        templateId: 'push_a',
+        startedAt: started,
+        weekNumber: 1,
+        isDeload: false,
+        isExpress: false,
+        totalVolumeLbs: 0,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+    );
+    addTearDown(container.dispose);
+    // 1.5x text scale is inherited by the app's own MediaQuery, so
+    // the whole player renders with enlarged text.
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+        child: UncontrolledProviderScope(
+          container: container,
+          child: const IronDialApp(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go('/workout/session-scale');
+    await _pumpFrames(tester);
+
+    expect(find.text('Flat Dumbbell Bench Press'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('logging a set opens rest drawer with Next Up', (tester) async {
@@ -996,7 +1057,9 @@ void main() {
       expect(find.byKey(const ValueKey('rest-timer-bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('log-set-button')), findsOneWidget);
       // Next Up shows Set 2 of current exercise, not next exercise.
-      expect(find.textContaining('Set 2 of'), findsOneWidget);
+      // (The logger's set-progress header also reads "Set 2 of 4", so
+      // scope this to the rest drawer's Next Up line.)
+      expect(find.textContaining('Next Up: Set 2 of'), findsOneWidget);
       expect(find.byKey(const ValueKey('rest-next')), findsNothing);
 
       // Advance past prescribed rest (120s for flat_db_press) into over-rest (+0:05).
