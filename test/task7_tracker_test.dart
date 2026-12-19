@@ -533,6 +533,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a check-in alone fills its weekly strip dot', (tester) async {
+    final fake = FakeIronDialRepository();
+    _useTallSurface(tester);
+    final today = _today();
+    await _seedCheckin(fake, _checkin(date: today));
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    final dot = find.byKey(ValueKey('week-dot-$today'));
+    expect(dot, findsOneWidget);
+    expect(
+      find.descendant(of: dot, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('5-tab shell navigates to Tracker', (tester) async {
     _useTallSurface(tester);
     final fake = FakeIronDialRepository();

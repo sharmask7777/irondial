@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/regimen.dart';
+import '../../core/tracker_dates.dart';
 import '../../providers/clock.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
@@ -323,6 +324,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       )),
     );
     final sessions = ref.watch(sessionsProvider).valueOrNull ?? const [];
+    // Recent check-ins feed the weekly strip so a check-in-only day
+    // fills its dot exactly like it counts toward the streak.
+    final checkins =
+        ref.watch(recentCheckinsProvider).valueOrNull ??
+        const <rust.DayCheckin>[];
     final zones =
         ref.watch(recoveryMapProvider).valueOrNull ??
         const <rust.MuscleGroup, rust.RecoveryZone>{};
@@ -566,7 +572,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 8),
-                        _WeeklyStrip(sessions: sessions, now: now),
+                        _WeeklyStrip(
+                          sessions: sessions,
+                          checkins: checkins,
+                          now: now,
+                        ),
                         const SizedBox(height: 8),
                         Text('Streak: $streak day(s)'),
                         Text('Week $week of $frequency'),
@@ -780,17 +790,28 @@ class _ReadinessCard extends ConsumerWidget {
 }
 
 class _WeeklyStrip extends StatelessWidget {
-  const _WeeklyStrip({required this.sessions, required this.now});
+  const _WeeklyStrip({
+    required this.sessions,
+    required this.checkins,
+    required this.now,
+  });
 
   final List<rust.WorkoutSession> sessions;
+  final List<rust.DayCheckin> checkins;
   final DateTime now;
 
   @override
   Widget build(BuildContext context) {
-    final completedDays = {
+    // A day is active when a workout finished on it or a check-in was
+    // logged for it, mirroring the streak's active dates.
+    final activeDays = <DateTime>{
       for (final session in sessions)
         if (session.endedAt != null) _dateOnly(session.endedAt!.toLocal()),
     };
+    for (final checkin in checkins) {
+      final parsed = DateTime.tryParse(checkin.date);
+      if (parsed != null) activeDays.add(_dateOnly(parsed));
+    }
     final today = _dateOnly(now);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -798,12 +819,15 @@ class _WeeklyStrip extends StatelessWidget {
         for (var offset = 6; offset >= 0; offset--)
           Builder(
             builder: (context) {
-              final day = today.subtract(Duration(days: offset));
-              final done = completedDays.contains(day);
+              // Calendar arithmetic (not Duration) so DST never shifts
+              // a dot onto the neighbouring day.
+              final day = DateTime(today.year, today.month, today.day - offset);
+              final done = activeDays.contains(day);
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
+                    key: ValueKey('week-dot-${localDateString(day)}'),
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
