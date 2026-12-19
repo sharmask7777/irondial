@@ -81,6 +81,10 @@ void main() {
   });
 
   testWidgets('player lays out cleanly at 1.5x text scale', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final fake = FakeIronDialRepository();
     final started = DateTime.now().toUtc();
     fake.sessions.add(
@@ -94,26 +98,49 @@ void main() {
         totalVolumeLbs: 0,
       ),
     );
+    // Start directly on the player: the dashboard is unrelated to this
+    // test and does not fit a 1.5x text scale in the test font.
+    final router = createAppRouter()..go('/workout/session-scale');
+    addTearDown(router.dispose);
     final container = ProviderContainer(
-      overrides: [ironDialRepositoryProvider.overrideWithValue(fake)],
+      overrides: [
+        ironDialRepositoryProvider.overrideWithValue(fake),
+        routerProvider.overrideWithValue(router),
+      ],
     );
     addTearDown(container.dispose);
-    // 1.5x text scale is inherited by the app's own MediaQuery, so
-    // the whole player renders with enlarged text.
+    // Only the text scaler is overridden. A bare MediaQueryData() would
+    // zero the surface size, and the thumb-zone logger sizes itself from
+    // MediaQuery.sizeOf, so it would collapse instead of laying out.
     await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
-        child: UncontrolledProviderScope(
-          container: container,
-          child: const IronDialApp(),
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: UncontrolledProviderScope(
+            container: container,
+            child: const IronDialApp(),
+          ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    container.read(routerProvider).go('/workout/session-scale');
     await _pumpFrames(tester);
 
-    expect(find.text('Flat Dumbbell Bench Press'), findsWidgets);
+    // The logger is the pinned thumb-zone card at the bottom of the
+    // player: its set progress, dial and log button must all lay out.
+    await _scrollPlayerUntilFound(
+      tester,
+      find.byKey(const ValueKey('set-progress')),
+    );
+    expect(find.byKey(const ValueKey('set-progress')), findsOneWidget);
+    expect(find.byKey(const ValueKey('log-set-button')), findsOneWidget);
+
+    // Logging a set opens the rest drawer, which must also lay out.
+    await tester.ensureVisible(find.byKey(const ValueKey('log-set-button')));
+    await tester.tap(find.byKey(const ValueKey('log-set-button')));
+    await _pumpFrames(tester, 4);
+    expect(find.byKey(const ValueKey('rest-timer-bar')), findsOneWidget);
+
     expect(tester.takeException(), isNull);
   });
 

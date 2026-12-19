@@ -64,6 +64,15 @@ class _Region {
 /// dashboard's 326 pt inner width the body scales by ~1.13, so 26 units
 /// render at ~29 pt, above the 28 pt minimum tap target. Regions within a
 /// view never overlap, so each tap resolves to exactly one muscle.
+///
+/// Arms are bilateral and view-correct. Both arm columns (x=30 and
+/// x=140, 30 units wide, y=62..180) are tiled top to bottom with no dead
+/// y-ranges: front view shows the delts at the shoulder, biceps on the
+/// upper arm and forearms on the lower arm; back view shows rear delts,
+/// triceps and forearms. The delt heads stack as full-width bands because
+/// two side-by-side regions could not both stay above the 28 pt minimum
+/// on a 30-unit-wide arm. Core is the abs, so it exists only in the
+/// front view; the back lumbar area is deliberately left uncolored.
 List<_Region> _regions(bool front) {
   if (front) {
     return const [
@@ -72,27 +81,33 @@ List<_Region> _regions(bool front) {
       _Region(rust.MuscleGroup.chestMid, 66, 106, 68, 26),
       _Region(rust.MuscleGroup.chestLower, 68, 132, 64, 26),
       _Region(rust.MuscleGroup.core, 78, 158, 44, 30),
+      // Left arm (viewer-left), then the mirrored right arm.
       _Region(rust.MuscleGroup.frontDelts, 30, 62, 30, 28),
-      _Region(rust.MuscleGroup.biceps, 30, 90, 30, 34),
-      _Region(rust.MuscleGroup.forearms, 30, 124, 30, 34),
-      _Region(rust.MuscleGroup.sideDelts, 140, 62, 30, 28),
-      _Region(rust.MuscleGroup.triceps, 140, 90, 30, 34),
+      _Region(rust.MuscleGroup.sideDelts, 30, 90, 30, 26),
+      _Region(rust.MuscleGroup.biceps, 30, 116, 30, 32),
+      _Region(rust.MuscleGroup.forearms, 30, 148, 30, 32),
+      _Region(rust.MuscleGroup.frontDelts, 140, 62, 30, 28),
+      _Region(rust.MuscleGroup.sideDelts, 140, 90, 30, 26),
+      _Region(rust.MuscleGroup.biceps, 140, 116, 30, 32),
+      _Region(rust.MuscleGroup.forearms, 140, 148, 30, 32),
       _Region(rust.MuscleGroup.quads, 70, 190, 60, 56),
       _Region(rust.MuscleGroup.calves, 70, 252, 60, 36),
     ];
   }
   return const [
     _Region(rust.MuscleGroup.traps, 66, 54, 68, 26),
-    _Region(rust.MuscleGroup.rearDelts, 30, 62, 30, 28),
-    _Region(rust.MuscleGroup.triceps, 30, 90, 30, 34),
-    _Region(rust.MuscleGroup.sideDelts, 140, 62, 30, 28),
-    _Region(rust.MuscleGroup.forearms, 140, 124, 30, 34),
     _Region(rust.MuscleGroup.upperBack, 66, 80, 68, 32),
     _Region(rust.MuscleGroup.lats, 70, 112, 60, 40),
-    _Region(rust.MuscleGroup.core, 78, 152, 44, 34),
     _Region(rust.MuscleGroup.glutes, 70, 190, 60, 30),
     _Region(rust.MuscleGroup.hamstrings, 70, 220, 60, 34),
     _Region(rust.MuscleGroup.calves, 70, 256, 60, 34),
+    // Left arm (viewer-left), then the mirrored right arm.
+    _Region(rust.MuscleGroup.rearDelts, 30, 62, 30, 28),
+    _Region(rust.MuscleGroup.triceps, 30, 90, 30, 46),
+    _Region(rust.MuscleGroup.forearms, 30, 136, 30, 44),
+    _Region(rust.MuscleGroup.rearDelts, 140, 62, 30, 28),
+    _Region(rust.MuscleGroup.triceps, 140, 90, 30, 46),
+    _Region(rust.MuscleGroup.forearms, 140, 136, 30, 44),
   ];
 }
 
@@ -158,6 +173,18 @@ class _MuscleBodySvgState extends State<MuscleBodySvg> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final regions = _regions(_front);
+    // Bilateral groups appear twice per view. The first region (the
+    // viewer-left one) keeps `muscle-<group>` so existing finders stay
+    // valid; its mirror gets `muscle-<group>-right`. Single regions
+    // (torso, legs) keep the unsuffixed key.
+    final seenGroups = <rust.MuscleGroup>{};
+    final regionKeys = [
+      for (final region in regions)
+        ValueKey(
+          'muscle-${region.group.name}'
+          '${seenGroups.add(region.group) ? '' : '-right'}',
+        ),
+    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,26 +225,27 @@ class _MuscleBodySvgState extends State<MuscleBodySvg> {
                       fit: BoxFit.contain,
                     ),
                   ),
-                  for (final region in regions)
+                  for (var i = 0; i < regions.length; i++)
                     Positioned(
-                      left: dx + region.x * scale,
-                      top: dy + region.y * scale,
-                      width: region.w * scale,
-                      height: region.h * scale,
+                      left: dx + regions[i].x * scale,
+                      top: dy + regions[i].y * scale,
+                      width: regions[i].w * scale,
+                      height: regions[i].h * scale,
                       child: Semantics(
                         label:
-                            '${muscleGroupLabel(region.group)} · '
-                            '${recoveryZoneLabel(_zoneOf(region.group))}',
+                            '${muscleGroupLabel(regions[i].group)} · '
+                            '${recoveryZoneLabel(_zoneOf(regions[i].group))}',
                         child: GestureDetector(
-                          key: ValueKey('muscle-${region.group.name}'),
+                          key: regionKeys[i],
                           behavior: HitTestBehavior.opaque,
                           onTap: widget.onMuscleTap == null
                               ? null
-                              : () => widget.onMuscleTap!(region.group),
+                              : () => widget.onMuscleTap!(regions[i].group),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: recoveryZoneColor(_zoneOf(region.group))
-                                  .withValues(alpha: 0.85),
+                              color: recoveryZoneColor(
+                                _zoneOf(regions[i].group),
+                              ).withValues(alpha: 0.85),
                               borderRadius: BorderRadius.circular(5),
                               border: Border.all(color: Colors.black26),
                             ),
