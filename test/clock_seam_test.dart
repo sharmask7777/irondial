@@ -22,26 +22,39 @@ Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
   }
 }
 
+/// Boots the app with the clock pinned to [now] and opens the
+/// analytics heatmap card, which shows the pinned month.
+Future<void> _openAnalyticsWithClock(WidgetTester tester, DateTime now) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ironDialRepositoryProvider.overrideWithValue(FakeIronDialRepository()),
+        nowProvider.overrideWithValue(() => now),
+      ],
+      child: const IronDialApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Analytics'));
+  await tester.pumpAndSettle();
+  await _scrollUntilFound(
+    tester,
+    find.byKey(const ValueKey('heatmap-month-label')),
+  );
+}
+
 void main() {
   testWidgets('analytics pins its month to nowProvider', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ironDialRepositoryProvider.overrideWithValue(
-            FakeIronDialRepository(),
-          ),
-          nowProvider.overrideWithValue(() => DateTime(2026, 12, 19)),
-        ],
-        child: const IronDialApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Analytics'));
-    await tester.pumpAndSettle();
-    await _scrollUntilFound(
-      tester,
-      find.byKey(const ValueKey('heatmap-month-label')),
-    );
+    await _openAnalyticsWithClock(tester, DateTime(2026, 12, 19));
     expect(find.text('December 2026'), findsOneWidget);
+  });
+
+  // Non-current date: the real clock can never render March 2025 when
+  // this suite runs, so this fails if the heatmap reads DateTime.now().
+  testWidgets('analytics month follows a non-current nowProvider date', (
+    tester,
+  ) async {
+    await _openAnalyticsWithClock(tester, DateTime(2025, 3, 9));
+    expect(find.text('March 2025'), findsOneWidget);
   });
 }
