@@ -186,6 +186,38 @@ builds `--simulator`, boots the first available iPhone simulator
 the same flows. E2E is **not** in the pre-push hook; CI + this
 script are the entry points.
 
+### Manual UI screenshot sweep (`.maestro/90_ui_sweep.yaml`)
+
+A manual, self-contained (`clearState`) flow that walks the app and
+captures PNGs with `takeScreenshot` for the visual states reachable
+without scrolling a shell-body list: dashboard, tracker, analytics,
+history (empty and with a finished session), settings, the workout
+picker, the player, the how-to sheet (top + knee-safe cue), the rest
+bar and the finish sheet. CI runs only flows 01-06; this one is run
+on demand when reviewing UI changes:
+
+```sh
+MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 ~/.maestro/bin/maestro test \
+  --udid <SIMULATOR_UDID> .maestro/90_ui_sweep.yaml
+```
+
+One PNG per `takeScreenshot` lands in the Maestro debug output for
+the run (`~/.maestro/tests/<timestamp>/`, or pass
+`--debug-output=<dir>`). Reinstall the current build first
+(`tool/run_e2e_local.sh --ios` does build + install + flows) if the
+simulator still has an older app binary.
+
+Known limitation: Maestro 2.12.1 iOS gestures do not scroll the
+shell-body ListViews (three probes produced byte-identical frames),
+so the sweep only scrolls inside modal sheets (`scrollUntilVisible`)
+and never swipes a body list. Lower-page states are covered by the
+golden baselines instead (next section).
+
+Recorded decision: **no Playwright/web harness is added.** The Rust
+core is bridged natively with `flutter_rust_bridge`, so a browser
+cannot run the real app; Maestro against the installed app remains
+the e2e entry point.
+
 ## Golden screenshot tests (`test/ui_visual_test.dart`)
 
 Tagged `golden` and **skipped by default** (`dart_test.yaml`): CI runs

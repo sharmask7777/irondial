@@ -1,0 +1,121 @@
+# IronDial Maestro flow 90: manual UI screenshot sweep (NOT in CI).
+#
+# Captures one PNG per `takeScreenshot` for the states reachable
+# without scrolling a shell-body list: dashboard top, tracker top,
+# analytics top, history (empty), settings top, workout picker,
+# player, how-to top + knee cue, rest bar, finish sheet, and history
+# with a finished session. CI keeps running only flows 01-06; run
+# this one by hand when reviewing visual changes.
+#
+# Scrolling limitation (verified on iOS, Maestro 2.12.1): Maestro's
+# iOS gestures do not scroll the shell-body ListViews (three probes
+# produced byte-identical frames), while modal bottom sheets DO
+# scroll (see 05's how-to sheet). This flow therefore only scrolls
+# inside sheets (`scrollUntilVisible`) and never swipes a body list.
+# Lower-page states (history rows below the fold, the rest of
+# Settings / Tracker) are covered by the golden baselines instead
+# (`test/ui_visual_test.dart`).
+#
+# Playwright/web harness decision: none is added. The Rust core is
+# bridged natively with flutter_rust_bridge, so a browser cannot run
+# the real app; Maestro against the installed app stays the e2e
+# entry point (see CONTRIBUTING "Maestro e2e").
+#
+# Self-contained: `launchApp` with `clearState: true` wipes app data
+# (fresh seeded DB, same normalization as 01-06), so the flow is
+# re-runnable on a dirty install. It ends by finishing a Push A
+# session, which rotates the dashboard hero; the next run's clearState
+# resets that.
+#
+# Run (booted simulator with the app installed):
+#   MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 ~/.maestro/bin/maestro test \
+#     --udid <SIMULATOR_UDID> .maestro/90_ui_sweep.yaml
+# Screenshots land in the Maestro debug output for the run
+# (~/.maestro/tests/<timestamp>/, or --debug-output=<dir>).
+#
+# Selectors: visible text (Flutter semantics), same conventions as
+# 01-06 (Maestro text matching is anchored; Flutter merges nodes, so
+# patterns are written as `.*Fragment.*`).
+appId: com.irondial.irondial
+---
+- launchApp:
+    clearState: true
+# Settled-layout wait (see 02 header): asserting the readiness card's
+# "Morning check-in" button polls until the expanding card has settled
+# the dashboard layout.
+- assertVisible: "Morning check-in"
+- assertVisible: ".*Push A.*"
+- assertVisible: "Start Workout"
+- takeScreenshot: 01_dashboard_top
+
+# --- Tab tops (no body scrolling) ---
+- tapOn: ".*Tracker.*"
+- assertVisible: ".*training \\+ check-ins.*"
+- assertVisible: ".*Readiness.*"
+- assertVisible: ".*Last 28 days.*"
+- takeScreenshot: 02_tracker_top
+- tapOn: ".*Analytics.*"
+# Flutter merges the volume card's texts into one semantics node
+# ("Weekly muscle volume\nNote: ...\nChest Upper\n..."), and Maestro
+# text matching is anchored - hence the .* wrapper (see 01-06).
+- assertVisible: ".*Weekly muscle volume.*"
+- takeScreenshot: 03_analytics_top
+- tapOn: ".*History.*"
+- assertVisible: ".*No finished workouts yet.*"
+- takeScreenshot: 04_history_empty
+- tapOn: ".*Settings.*"
+- assertVisible: ".*Weight unit.*"
+- takeScreenshot: 05_settings_top
+- tapOn: ".*Today.*"
+- assertVisible: ".*Push A.*"
+
+# --- Workout picker (sheet scrolls, body does not) ---
+- tapOn: "Change workout"
+- assertVisible: ".*Change today's workout.*"
+- assertVisible: ".*Rotation.*"
+- takeScreenshot: 06_workout_picker
+# Dismiss by picking the next-up tile (Day 1 = Push A), so the player
+# below is the default Push A session.
+- tapOn: ".*Day 1.*"
+- assertVisible: "Start Workout"
+
+# --- Player + how-to sheet ---
+- tapOn: "Start Workout"
+- assertVisible: ".*FINISH SET.*"
+- takeScreenshot: 07_player
+- tapOn: "How to"
+- assertVisible: ".*Flat Dumbbell Bench Press animation.*"
+- takeScreenshot: 08_howto_top
+- scrollUntilVisible:
+    element: "Knee-safe cue"
+    direction: DOWN
+- assertVisible: "Knee-safe cue"
+- takeScreenshot: 09_howto_knee_cue
+- scrollUntilVisible:
+    element: "Close"
+    direction: DOWN
+- tapOn: "Close"
+- assertVisible: ".*FINISH SET.*"
+
+# --- Rest bar, finish sheet ---
+- tapOn: ".*FINISH SET.*"
+- assertVisible: ".*Next Up:.*"
+- takeScreenshot: 10_rest_bar
+- tapOn: "Skip"
+- assertVisible: ".*FINISH SET.*"
+- tapOn: "Finish/Discard"
+- tapOn: "Finish"
+- assertVisible: ".*Finish workout.*"
+- assertVisible: ".*Perceived fatigue.*"
+- takeScreenshot: 11_finish_sheet
+- tapOn:
+    text: "^4$"
+- tapOn: "Save"
+- tapOn: "Done"
+- assertVisible: "Start Workout"
+
+# --- History with the finished session ---
+- tapOn: ".*History.*"
+- assertVisible: ".*Push A.*"
+- assertVisible: ".*Fatigue: 4/5.*"
+- takeScreenshot: 12_history_with_session
