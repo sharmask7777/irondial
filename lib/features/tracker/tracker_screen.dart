@@ -275,7 +275,7 @@ class _ReadinessSection extends ConsumerWidget {
                 ),
                 borderData: FlBorderData(
                   show: true,
-                  border: Border.all(color: Colors.white24),
+                  border: Border.all(color: Theme.of(context).dividerColor),
                 ),
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(
@@ -513,7 +513,7 @@ class _BodyweightSection extends ConsumerWidget {
               gridData: const FlGridData(show: true, drawVerticalLine: false),
               borderData: FlBorderData(
                 show: true,
-                border: Border.all(color: Colors.white24),
+                border: Border.all(color: Theme.of(context).dividerColor),
               ),
               titlesData: FlTitlesData(
                 topTitles: const AxisTitles(

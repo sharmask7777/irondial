@@ -412,7 +412,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         gridData: const FlGridData(show: true, drawVerticalLine: false),
         borderData: FlBorderData(
           show: true,
-          border: Border.all(color: Colors.white24),
+          border: Border.all(color: Theme.of(context).dividerColor),
         ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(
