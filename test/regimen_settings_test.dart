@@ -364,4 +364,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('bodyweight-warning')), findsOneWidget);
   });
+
+  testWidgets('section titles are grouped in cards', (tester) async {
+    await _pumpSettings(tester, FakeIronDialRepository());
+    for (final title in [
+      'Weight unit',
+      'Sleep',
+      'Split',
+      'Regimen',
+      'Lower Body',
+      'Deload',
+    ]) {
+      // The settings list is lazy, so later sections only exist once
+      // scrolled into view.
+      final titleFinder = find.text(title);
+      await _scrollUntilFound(tester, titleFinder);
+      expect(
+        find.ancestor(of: titleFinder, matching: find.byType(Card)),
+        findsOneWidget,
+        reason: title,
+      );
+    }
+  });
+
+  testWidgets('settings lays out at 1.5x text scale on a 320x700 screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        ironDialRepositoryProvider.overrideWithValue(FakeIronDialRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(320, 700),
+              textScaler: TextScaler.linear(1.5),
+            ),
+            child: SettingsScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // The settings list is lazy: walk it to the end so every section
+    // lays out at 1.5x, not just the first screenful.
+    for (var i = 0; i < 40; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      final exception = tester.takeException();
+      expect(exception, isNull, reason: 'scroll step $i: $exception');
+    }
+  });
 }

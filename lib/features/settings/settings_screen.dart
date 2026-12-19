@@ -397,366 +397,383 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _sectionTitle(context, 'Weight unit'),
-                SegmentedButton<rust.WeightUnit>(
-                  key: const ValueKey('unit-segmented'),
-                  segments: const [
-                    ButtonSegment(
-                      value: rust.WeightUnit.lbs,
-                      label: Text('lbs'),
-                    ),
-                    ButtonSegment(value: rust.WeightUnit.kg, label: Text('kg')),
-                  ],
-                  selected: {_unit},
-                  onSelectionChanged: (selection) {
-                    final next = selection.first;
-                    if (next == _unit) return;
-                    setState(() {
-                      _convertEditorUnits(_unit, next);
-                      _unit = next;
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  key: const ValueKey('bodyweight-field'),
-                  controller: _bodyweightController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                _sectionCard(context, 'Weight unit', [
+                  SegmentedButton<rust.WeightUnit>(
+                    key: const ValueKey('unit-segmented'),
+                    segments: const [
+                      ButtonSegment(
+                        value: rust.WeightUnit.lbs,
+                        label: Text('lbs'),
+                      ),
+                      ButtonSegment(
+                        value: rust.WeightUnit.kg,
+                        label: Text('kg'),
+                      ),
+                    ],
+                    selected: {_unit},
+                    onSelectionChanged: (selection) {
+                      final next = selection.first;
+                      if (next == _unit) return;
+                      setState(() {
+                        _convertEditorUnits(_unit, next);
+                        _unit = next;
+                      });
+                    },
                   ),
-                  decoration: InputDecoration(
-                    labelText:
-                        'Bodyweight (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
-                    border: const OutlineInputBorder(),
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const ValueKey('bodyweight-field'),
+                    controller: _bodyweightController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText:
+                          'Bodyweight (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() => _bodyweightTouched = true),
                   ),
-                  onChanged: (_) => setState(() => _bodyweightTouched = true),
-                ),
-                if (_bodyweightTouched && !_bodyweightValid)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Bodyweight must be greater than 0.',
-                      key: ValueKey('bodyweight-warning'),
-                      style: TextStyle(color: Color(0xFFEF4444), fontSize: 12),
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                _sectionTitle(context, 'Sleep'),
-                Row(
-                  children: [
-                    const Expanded(child: Text('Sleep target')),
-                    IconButton(
-                      key: const ValueKey('sleep-target-minus'),
-                      icon: const Icon(Icons.remove),
-                      tooltip: 'Less sleep target',
-                      onPressed: _sleepTargetMinutes <= 360
-                          ? null
-                          : () => setState(
-                              () => _sleepTargetMinutes =
-                                  (_sleepTargetMinutes - 30).clamp(360, 600),
-                            ),
-                    ),
-                    Text(
-                      '${_sleepTargetMinutes ~/ 60}h '
-                      '${_sleepTargetMinutes % 60}m',
-                      key: const ValueKey('sleep-target-value'),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    IconButton(
-                      key: const ValueKey('sleep-target-plus'),
-                      icon: const Icon(Icons.add),
-                      tooltip: 'More sleep target',
-                      onPressed: _sleepTargetMinutes >= 600
-                          ? null
-                          : () => setState(
-                              () => _sleepTargetMinutes =
-                                  (_sleepTargetMinutes + 30).clamp(360, 600),
-                            ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _sectionTitle(context, 'Split'),
-                SegmentedButton<rust.SplitMode>(
-                  key: const ValueKey('split-segmented'),
-                  segments: const [
-                    ButtonSegment(
-                      value: rust.SplitMode.fourDay,
-                      label: Text('4-Day'),
-                    ),
-                    ButtonSegment(
-                      value: rust.SplitMode.threeDay,
-                      label: Text('3-Day'),
-                    ),
-                  ],
-                  selected: {_split},
-                  onSelectionChanged: (selection) =>
-                      setState(() => _split = selection.first),
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  key: const ValueKey('express-default-toggle'),
-                  title: const Text('Express 25-Min by default'),
-                  value: _expressDefault,
-                  onChanged: (value) => setState(() => _expressDefault = value),
-                ),
-                SwitchListTile(
-                  key: const ValueKey('include-calves-toggle'),
-                  title: const Text(
-                    'Include optional Seated Calf Raise (knee-flexed, opt-in)',
-                  ),
-                  value: _includeCalves,
-                  onChanged: (value) => setState(() => _includeCalves = value),
-                ),
-                const SizedBox(height: 16),
-                _sectionTitle(context, 'Regimen'),
-                const Text(
-                  'Rotation order',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const Text(
-                  'Rotation advances when you complete a session.',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 4),
-                Column(
-                  children: [
-                    for (var i = 0; i < rotationTemplates.length; i++)
-                      Padding(
-                        key: ValueKey(
-                          'rotation-row-${rotationTemplates[i].id}',
+                  if (_bodyweightTouched && !_bodyweightValid)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Bodyweight must be greater than 0.',
+                        key: ValueKey('bodyweight-warning'),
+                        style: TextStyle(
+                          color: Color(0xFFEF4444),
+                          fontSize: 12,
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 2),
+                      ),
+                    ),
+                ]),
+                _sectionCard(context, 'Sleep', [
+                  Row(
+                    children: [
+                      const Expanded(child: Text('Sleep target')),
+                      IconButton(
+                        key: const ValueKey('sleep-target-minus'),
+                        icon: const Icon(Icons.remove),
+                        tooltip: 'Less sleep target',
+                        onPressed: _sleepTargetMinutes <= 360
+                            ? null
+                            : () => setState(
+                                () => _sleepTargetMinutes =
+                                    (_sleepTargetMinutes - 30).clamp(360, 600),
+                              ),
+                      ),
+                      Text(
+                        '${_sleepTargetMinutes ~/ 60}h '
+                        '${_sleepTargetMinutes % 60}m',
+                        key: const ValueKey('sleep-target-value'),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      IconButton(
+                        key: const ValueKey('sleep-target-plus'),
+                        icon: const Icon(Icons.add),
+                        tooltip: 'More sleep target',
+                        onPressed: _sleepTargetMinutes >= 600
+                            ? null
+                            : () => setState(
+                                () => _sleepTargetMinutes =
+                                    (_sleepTargetMinutes + 30).clamp(360, 600),
+                              ),
+                      ),
+                    ],
+                  ),
+                ]),
+                _sectionCard(context, 'Split', [
+                  SegmentedButton<rust.SplitMode>(
+                    key: const ValueKey('split-segmented'),
+                    segments: const [
+                      ButtonSegment(
+                        value: rust.SplitMode.fourDay,
+                        label: Text('4-Day'),
+                      ),
+                      ButtonSegment(
+                        value: rust.SplitMode.threeDay,
+                        label: Text('3-Day'),
+                      ),
+                    ],
+                    selected: {_split},
+                    onSelectionChanged: (selection) =>
+                        setState(() => _split = selection.first),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    key: const ValueKey('express-default-toggle'),
+                    title: const Text('Express 25-Min by default'),
+                    value: _expressDefault,
+                    onChanged: (value) =>
+                        setState(() => _expressDefault = value),
+                  ),
+                  SwitchListTile(
+                    key: const ValueKey('include-calves-toggle'),
+                    title: const Text(
+                      'Include optional Seated Calf Raise (knee-flexed, opt-in)',
+                    ),
+                    value: _includeCalves,
+                    onChanged: (value) =>
+                        setState(() => _includeCalves = value),
+                  ),
+                ]),
+                _sectionCard(context, 'Regimen', [
+                  const Text(
+                    'Rotation order',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const Text(
+                    'Rotation advances when you complete a session.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 4),
+                  Column(
+                    children: [
+                      for (var i = 0; i < rotationTemplates.length; i++)
+                        Padding(
+                          key: ValueKey(
+                            'rotation-row-${rotationTemplates[i].id}',
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              if (calendarDayLabel(rotationTemplates[i].id)
+                                  case final String dayLabel)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: Text(
+                                    dayLabel,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              Expanded(child: Text(rotationTemplates[i].title)),
+                              IconButton(
+                                key: ValueKey(
+                                  'rotation-up-${rotationTemplates[i].id}',
+                                ),
+                                icon: const Icon(Icons.arrow_upward),
+                                tooltip:
+                                    'Move ${rotationTemplates[i].title} up',
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                onPressed: i == 0
+                                    ? null
+                                    : () => _moveRotationTemplate(
+                                        allTemplates,
+                                        rotationTemplates[i].id,
+                                        -1,
+                                      ),
+                              ),
+                              IconButton(
+                                key: ValueKey(
+                                  'rotation-down-${rotationTemplates[i].id}',
+                                ),
+                                icon: const Icon(Icons.arrow_downward),
+                                tooltip:
+                                    'Move ${rotationTemplates[i].title} down',
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                onPressed: i == rotationTemplates.length - 1
+                                    ? null
+                                    : () => _moveRotationTemplate(
+                                        allTemplates,
+                                        rotationTemplates[i].id,
+                                        1,
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton(
+                      key: const ValueKey('reset-rotation'),
+                      onPressed: allTemplates.isEmpty
+                          ? null
+                          : () => _resetRotationOrder(allTemplates),
+                      child: const Text('Reset order'),
+                    ),
+                  ),
+                ]),
+                _sectionCard(context, 'Lower Body', [
+                  SwitchListTile(
+                    key: const ValueKey('lower-body-toggle'),
+                    title: const Text('Lower Body (Knee-Safe)'),
+                    subtitle: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(lowerBodyDisclaimer),
+                        SizedBox(height: 4),
+                        Text(
+                          'Opt-in extra day that does not advance rotation.',
+                        ),
+                      ],
+                    ),
+                    value: _includeLowerBodyDay,
+                    onChanged: (value) =>
+                        setState(() => _includeLowerBodyDay = value),
+                  ),
+                ]),
+                _sectionCard(context, 'Deload', [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Deload every'),
+                      IconButton(
+                        key: const ValueKey('deload-minus'),
+                        icon: const Icon(Icons.remove),
+                        tooltip: 'Fewer weeks',
+                        onPressed: _deloadFrequency <= 4
+                            ? null
+                            : () => setState(() => _deloadFrequency--),
+                      ),
+                      Text(
+                        '$_deloadFrequency weeks',
+                        key: const ValueKey('deload-freq-value'),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      IconButton(
+                        key: const ValueKey('deload-plus'),
+                        icon: const Icon(Icons.add),
+                        tooltip: 'More weeks',
+                        onPressed: _deloadFrequency >= 8
+                            ? null
+                            : () => setState(() => _deloadFrequency++),
+                      ),
+                    ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonal(
+                      key: const ValueKey('start-deload-button'),
+                      onPressed: deloadQueued ? null : _startDeloadWeek,
+                      child: Text(
+                        deloadQueued
+                            ? 'Deload queued for next workout'
+                            : 'Start Deload Week',
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'Applies to the next workout you start.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ]),
+                _sectionCard(context, 'Rest timers (seconds)', [
+                  const Text(
+                    'Fallback rest (compound/isolation) — exercises '
+                    'with a prescribed rest use it',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('rest-compound-field'),
+                          controller: _restCompoundController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Fallback compound',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('rest-isolation-field'),
+                          controller: _restIsolationController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Fallback isolation',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    key: const ValueKey('haptics-toggle'),
+                    title: const Text('Haptics'),
+                    value: _haptics,
+                    onChanged: (value) => setState(() => _haptics = value),
+                  ),
+                  SwitchListTile(
+                    key: const ValueKey('sound-toggle'),
+                    title: const Text('Sound'),
+                    value: _sound,
+                    onChanged: (value) => setState(() => _sound = value),
+                  ),
+                ]),
+                _sectionCard(
+                  context,
+                  'PowerBell dial increments (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
+                  [
+                    for (var i = 0; i < _dialControllers.length; i++)
+                      Padding(
+                        key: ValueKey('dial-row-$i'),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(
                           children: [
-                            if (calendarDayLabel(rotationTemplates[i].id)
-                                case final String dayLabel)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: Text(
-                                  dayLabel,
-                                  style: const TextStyle(fontSize: 12),
+                            Expanded(
+                              child: TextField(
+                                key: ValueKey('dial-field-$i'),
+                                controller: _dialControllers[i],
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: InputDecoration(
+                                  labelText:
+                                      'Notch ${i + 1} (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
+                                  border: const OutlineInputBorder(),
                                 ),
                               ),
-                            Expanded(child: Text(rotationTemplates[i].title)),
-                            IconButton(
-                              key: ValueKey(
-                                'rotation-up-${rotationTemplates[i].id}',
-                              ),
-                              icon: const Icon(Icons.arrow_upward),
-                              tooltip: 'Move ${rotationTemplates[i].title} up',
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              onPressed: i == 0
-                                  ? null
-                                  : () => _moveRotationTemplate(
-                                      allTemplates,
-                                      rotationTemplates[i].id,
-                                      -1,
-                                    ),
                             ),
                             IconButton(
-                              key: ValueKey(
-                                'rotation-down-${rotationTemplates[i].id}',
-                              ),
-                              icon: const Icon(Icons.arrow_downward),
-                              tooltip:
-                                  'Move ${rotationTemplates[i].title} down',
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              onPressed: i == rotationTemplates.length - 1
-                                  ? null
-                                  : () => _moveRotationTemplate(
-                                      allTemplates,
-                                      rotationTemplates[i].id,
-                                      1,
-                                    ),
+                              key: ValueKey('dial-delete-$i'),
+                              icon: const Icon(Icons.delete_outline),
+                              tooltip: 'Remove notch',
+                              onPressed: () => setState(() {
+                                _dialControllers.removeAt(i).dispose();
+                              }),
                             ),
                           ],
                         ),
                       ),
-                  ],
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton(
-                    key: const ValueKey('reset-rotation'),
-                    onPressed: allTemplates.isEmpty
-                        ? null
-                        : () => _resetRotationOrder(allTemplates),
-                    child: const Text('Reset order'),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _sectionTitle(context, 'Lower Body'),
-                SwitchListTile(
-                  key: const ValueKey('lower-body-toggle'),
-                  title: const Text('Lower Body (Knee-Safe)'),
-                  subtitle: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(lowerBodyDisclaimer),
-                      SizedBox(height: 4),
-                      Text('Opt-in extra day that does not advance rotation.'),
-                    ],
-                  ),
-                  value: _includeLowerBodyDay,
-                  onChanged: (value) =>
-                      setState(() => _includeLowerBodyDay = value),
-                ),
-                const SizedBox(height: 8),
-                _sectionTitle(context, 'Deload'),
-                Row(
-                  children: [
-                    const Text('Deload every'),
-                    IconButton(
-                      key: const ValueKey('deload-minus'),
-                      icon: const Icon(Icons.remove),
-                      tooltip: 'Fewer weeks',
-                      onPressed: _deloadFrequency <= 4
-                          ? null
-                          : () => setState(() => _deloadFrequency--),
-                    ),
-                    Text(
-                      '$_deloadFrequency weeks',
-                      key: const ValueKey('deload-freq-value'),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    IconButton(
-                      key: const ValueKey('deload-plus'),
-                      icon: const Icon(Icons.add),
-                      tooltip: 'More weeks',
-                      onPressed: _deloadFrequency >= 8
-                          ? null
-                          : () => setState(() => _deloadFrequency++),
-                    ),
-                  ],
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.tonal(
-                    key: const ValueKey('start-deload-button'),
-                    onPressed: deloadQueued ? null : _startDeloadWeek,
-                    child: Text(
-                      deloadQueued
-                          ? 'Deload queued for next workout'
-                          : 'Start Deload Week',
-                    ),
-                  ),
-                ),
-                const Text(
-                  'Applies to the next workout you start.',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 16),
-                _sectionTitle(context, 'Rest timers (seconds)'),
-                const Text(
-                  'Fallback rest (compound/isolation) — exercises '
-                  'with a prescribed rest use it',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('rest-compound-field'),
-                        controller: _restCompoundController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Fallback compound',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('rest-isolation-field'),
-                        controller: _restIsolationController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Fallback isolation',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  key: const ValueKey('haptics-toggle'),
-                  title: const Text('Haptics'),
-                  value: _haptics,
-                  onChanged: (value) => setState(() => _haptics = value),
-                ),
-                SwitchListTile(
-                  key: const ValueKey('sound-toggle'),
-                  title: const Text('Sound'),
-                  value: _sound,
-                  onChanged: (value) => setState(() => _sound = value),
-                ),
-                const SizedBox(height: 16),
-                _sectionTitle(
-                  context,
-                  'PowerBell dial increments (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
-                ),
-                for (var i = 0; i < _dialControllers.length; i++)
-                  Padding(
-                    key: ValueKey('dial-row-$i'),
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
                       children: [
-                        Expanded(
-                          child: TextField(
-                            key: ValueKey('dial-field-$i'),
-                            controller: _dialControllers[i],
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText:
-                                  'Notch ${i + 1} (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
-                              border: const OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          key: ValueKey('dial-delete-$i'),
-                          icon: const Icon(Icons.delete_outline),
-                          tooltip: 'Remove notch',
+                        OutlinedButton(
+                          key: const ValueKey('dial-add'),
                           onPressed: () => setState(() {
-                            _dialControllers.removeAt(i).dispose();
+                            _dialControllers.add(TextEditingController());
                           }),
+                          child: const Text('Add notch'),
+                        ),
+                        OutlinedButton(
+                          key: const ValueKey('dial-reset'),
+                          onPressed: () => setState(() {
+                            _setDialValues(PowerBellDial.defaultIncrements);
+                          }),
+                          child: const Text(
+                            'Reset to Cube Club 5–52.5 lb Default',
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    OutlinedButton(
-                      key: const ValueKey('dial-add'),
-                      onPressed: () => setState(() {
-                        _dialControllers.add(TextEditingController());
-                      }),
-                      child: const Text('Add notch'),
-                    ),
-                    const SizedBox(width: 12),
-                    OutlinedButton(
-                      key: const ValueKey('dial-reset'),
-                      onPressed: () => setState(() {
-                        _setDialValues(PowerBellDial.defaultIncrements);
-                      }),
-                      child: const Text('Reset to Cube Club 5–52.5 lb Default'),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 16),
                 ListTile(
                   key: const ValueKey('credits-row'),
                   leading: const Icon(Icons.image_outlined),
@@ -780,5 +797,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget _sectionTitle(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
+
+  /// One grouped settings section: [Card] > [Padding] (16) > [Column]
+  /// with the section title first. The card supplies the 16 gap before
+  /// the next section; children keep their own order and keys.
+  Widget _sectionCard(
+    BuildContext context,
+    String title,
+    List<Widget> children,
+  ) => Card(
+    margin: const EdgeInsets.only(bottom: 16),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_sectionTitle(context, title), ...children],
+      ),
+    ),
   );
 }
