@@ -257,10 +257,10 @@ Future<void> _pump(WidgetTester tester, {ValueChanged<rust.MuscleGroup>? onTap})
   return tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        // 32 pt total padding matches the dashboard card's inner width
-        // (390 - card margins - card padding ≈ 326 pt).
+        // EdgeInsets.all(32) matches the dashboard card's inner width
+        // (390 - list padding 32 - card padding 32 = 326 pt).
         body: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(32),
           child: MuscleBodySvg(
             zones: const {rust.MuscleGroup.chestMid: rust.RecoveryZone.fatigued},
             onMuscleTap: onTap,
