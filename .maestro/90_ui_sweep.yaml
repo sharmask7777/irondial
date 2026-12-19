@@ -12,9 +12,12 @@
 # produced byte-identical frames), while modal bottom sheets DO
 # scroll (see 05's how-to sheet). This flow therefore only scrolls
 # inside sheets (`scrollUntilVisible`) and never swipes a body list.
-# Lower-page states (history rows below the fold, the rest of
-# Settings / Tracker) are covered by the golden baselines instead
-# (`test/ui_visual_test.dart`).
+# Golden coverage of lower-page states is partial: the full-height
+# goldens cover the dashboard and analytics (`dashboard_full`,
+# `analytics_full`) and the player golden covers the player
+# (`player`) - see `test/ui_visual_test.dart`. History, Settings and
+# Tracker lower-page states (rows / sections below the fold) are NOT
+# captured by any harness yet.
 #
 # Playwright/web harness decision: none is added. The Rust core is
 # bridged natively with flutter_rust_bridge, so a browser cannot run

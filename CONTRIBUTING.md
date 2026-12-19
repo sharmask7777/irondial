@@ -210,8 +210,11 @@ simulator still has an older app binary.
 Known limitation: Maestro 2.12.1 iOS gestures do not scroll the
 shell-body ListViews (three probes produced byte-identical frames),
 so the sweep only scrolls inside modal sheets (`scrollUntilVisible`)
-and never swipes a body list. Lower-page states are covered by the
-golden baselines instead (next section).
+and never swipes a body list. Golden coverage of lower-page states is
+partial: the full-height goldens cover the dashboard and analytics
+(`dashboard_full`, `analytics_full`) and the player golden covers the
+player (`player`); History, Settings and Tracker lower-page states
+are not captured by any harness yet (next section).
 
 Recorded decision: **no Playwright/web harness is added.** The Rust
 core is bridged natively with `flutter_rust_bridge`, so a browser
