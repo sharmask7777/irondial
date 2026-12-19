@@ -186,6 +186,33 @@ builds `--simulator`, boots the first available iPhone simulator
 the same flows. E2E is **not** in the pre-push hook; CI + this
 script are the entry points.
 
+## Golden screenshot tests (`test/ui_visual_test.dart`)
+
+Tagged `golden` and **skipped by default** (`dart_test.yaml`): CI runs
+on `macos-latest`, where font rasterization can differ from a
+developer's machine, so a baseline mismatch there would be noise rather
+than a regression. The goldens are a local review tool: the dashboard
+(`dashboard_full`, 390×2600), analytics (`analytics_full`, 390×2600)
+and the workout player (`player`, 390×844), rendered with the real
+Roboto/MaterialIcons fonts from the Flutter SDK and a pinned clock
+(`nowProvider`, 2026-12-19 09:00) against the fake repository.
+
+Run them explicitly:
+
+```sh
+flutter test --run-skipped -t golden test/ui_visual_test.dart
+```
+
+After an intentional UI change, regenerate the baselines in
+`test/goldens/` and review the PNG diff before committing:
+
+```sh
+flutter test --run-skipped -t golden --update-goldens test/ui_visual_test.dart
+```
+
+Known limitation: some button labels render with the test fallback
+font; the goldens detect layout/visual regressions, not typography.
+
 ## CLI harness smoke (CLI-Anything pattern, ADAPT)
 
 `HKUDS/CLI-Anything` was evaluated in Task 14: **adapt the pattern,
