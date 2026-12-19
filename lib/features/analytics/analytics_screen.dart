@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/weight_format.dart';
+import '../../providers/clock.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/muscle_body_svg.dart';
@@ -178,12 +179,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   List<LadderPoint> _points = const [];
   double? _bridgeBest;
   bool _ladderLoading = true;
-  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _month;
   DateTime? _selectedDay;
 
   @override
   void initState() {
     super.initState();
+    final now = ref.read(nowProvider)();
+    _month = DateTime(now.year, now.month);
     unawaited(_loadMeta());
   }
 
@@ -504,7 +507,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
     final leadingBlanks = firstOfMonth.weekday - 1; // Monday-start grid.
     final cellCount = leadingBlanks + daysInMonth;
-    final today = DateTime.now();
+    final today = ref.watch(nowProvider)();
 
     String detailText() {
       final selected = _selectedDay;

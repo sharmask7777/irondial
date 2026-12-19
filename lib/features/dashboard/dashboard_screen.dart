@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/regimen.dart';
+import '../../providers/clock.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/equipment_badges.dart';
@@ -342,7 +343,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           error: (error, _) =>
               Center(child: Text('Recommendation error: $error')),
           data: (today) {
-            final now = DateTime.now();
+            final now = ref.watch(nowProvider)();
             final frequency = settings?.deloadFrequencyWeeks ?? 6;
             final weekState = ref.watch(_trainingWeekStateProvider).valueOrNull;
             final week = weekState != null
