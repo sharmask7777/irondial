@@ -688,6 +688,27 @@ fn contributors_follow_spec_table_order_and_omit_zero_penalties() {
 }
 
 #[test]
+fn contributor_details_do_not_repeat_the_name() {
+    let mut c = perfect_checkin();
+    c.sleep_quality = 3;
+    c.soreness = 1;
+    c.joint_pain = 2;
+    c.morning_fatigue = 4;
+    let report = readiness(Some(&c), &[]);
+    assert!(!report.contributors.is_empty());
+    for contributor in &report.contributors {
+        let name = contributor.name.to_lowercase();
+        let detail = contributor.detail.to_lowercase();
+        assert!(
+            !detail.contains(&name),
+            "{} repeats its name in detail {:?}",
+            contributor.name,
+            contributor.detail
+        );
+    }
+}
+
+#[test]
 fn no_checkin_partial_uses_fatigue_and_acwr_only() {
     let report = readiness(None, &[]);
     assert!(!report.has_checkin);
