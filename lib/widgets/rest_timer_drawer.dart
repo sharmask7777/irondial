@@ -209,7 +209,7 @@ class RestTimerDrawerState extends State<RestTimerDrawer> {
         key: const ValueKey('rest-timer-bar'),
         margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -217,8 +217,9 @@ class RestTimerDrawerState extends State<RestTimerDrawer> {
               Row(
                 children: [
                   SizedBox(
-                    width: 28,
-                    height: 28,
+                    key: const ValueKey('rest-ring'),
+                    width: 36,
+                    height: 36,
                     child: CircularProgressIndicator(
                       value: progress,
                       strokeWidth: 3.5,
@@ -248,8 +249,8 @@ class RestTimerDrawerState extends State<RestTimerDrawer> {
               ),
               const SizedBox(height: 4),
               Wrap(
-                spacing: 6,
-                runSpacing: 4,
+                spacing: 8,
+                runSpacing: 8,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   OutlinedButton(
