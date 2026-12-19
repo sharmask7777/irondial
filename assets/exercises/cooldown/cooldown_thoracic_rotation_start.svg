@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: seated bench thoracic rotation start
+       (front view, seated tall on flat bench with feet planted, knees
+       facing forward, arms crossed over chest). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 345 H560" stroke-width="4"/>
+    <!-- flat bench -->
+    <path d="M185 248 H415" stroke-width="14"/>
+    <path d="M215 255 V345" stroke-width="8"/>
+    <path d="M385 255 V345" stroke-width="8"/>
+    <!-- hips, thighs, knees and feet facing forward -->
+    <path d="M270 238 H330" stroke-width="10"/>
+    <path d="M270 238 L248 264 L248 338" stroke-width="9"/>
+    <path d="M248 338 L234 342" stroke-width="9"/>
+    <path d="M330 238 L352 264 L352 338" stroke-width="9"/>
+    <path d="M352 338 L366 342" stroke-width="9"/>
+    <!-- upright torso, shoulders square, head -->
+    <path d="M300 238 V140"/>
+    <path d="M254 148 H346" stroke-width="10"/>
+    <circle cx="300" cy="96" r="22"/>
+    <!-- arms crossed over chest -->
+    <path d="M254 148 L246 192 L318 166" stroke-width="8"/>
+    <path d="M346 148 L354 192 L282 166" stroke-width="8"/>
+  </g>
+</svg>

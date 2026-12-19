@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: assisted lat stretch end (side view,
+       feet stepped back, hips hinged back, torso lowered with working arm
+       fully lengthened gripping the High 93 cm dip bar). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 345 H560" stroke-width="4"/>
+    <!-- High 93 cm dip bar -->
+    <path d="M110 345 H180" stroke-width="8"/>
+    <path d="M145 345 V165" stroke-width="10"/>
+    <path d="M122 165 H182" stroke-width="10"/>
+    <!-- hinged torso and head clearly below the extended arm -->
+    <circle cx="264" cy="202" r="22"/>
+    <path d="M296 184 L398 220"/>
+    <!-- legs stepped back with soft knee bend -->
+    <path d="M398 220 L392 282 L418 340" stroke-width="9"/>
+    <path d="M418 340 L388 340" stroke-width="9"/>
+    <!-- working arm lengthened overhead gripping the dip bar -->
+    <path d="M296 184 L236 172 L176 165" stroke-width="9"/>
+    <!-- opposite hand resting lightly on thigh for support -->
+    <path d="M302 192 L344 236 L388 262" stroke-width="7" stroke-opacity="0.45"/>
+  </g>
+</svg>

@@ -2,6 +2,7 @@
 // material_ui (same widget library, new package); see pubspec.yaml.
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/cooldown_exercises.dart';
 import '../../core/exercise_guides.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/exercise_diagram.dart';
@@ -36,7 +37,12 @@ class _HowToSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final guide =
-        kExerciseGuides[exercise.svgPoseKey] ?? kExerciseGuides[exercise.id];
+        kExerciseGuides[exercise.svgPoseKey] ??
+        kExerciseGuides[exercise.id] ??
+        kCooldownGuides[exercise.svgPoseKey] ??
+        kCooldownGuides[exercise.id];
+    final holdLabel = kCooldownHoldLabels[exercise.id];
+    final isCooldown = holdLabel != null;
     // Fallback chain: animated skeleton (pilot 10) > diagram.
     final skeletonPose =
         kSkeletonPoses[exercise.svgPoseKey] ?? kSkeletonPoses[exercise.id];
@@ -94,17 +100,18 @@ class _HowToSheet extends StatelessWidget {
               ],
               const SizedBox(height: 12),
               Text(
-                guide == null
-                    ? decodeTempo(
-                        exercise.tempo,
-                        eccentricVerb: 'Lower',
-                        concentricVerb: 'Lift',
-                      )
-                    : decodeTempo(
-                        exercise.tempo,
-                        eccentricVerb: guide.eccentricVerb,
-                        concentricVerb: guide.concentricVerb,
-                      ),
+                holdLabel ??
+                    (guide == null
+                        ? decodeTempo(
+                            exercise.tempo,
+                            eccentricVerb: 'Lower',
+                            concentricVerb: 'Lift',
+                          )
+                        : decodeTempo(
+                            exercise.tempo,
+                            eccentricVerb: guide.eccentricVerb,
+                            concentricVerb: guide.concentricVerb,
+                          )),
                 key: const ValueKey('howto-tempo'),
                 style: theme.textTheme.titleSmall,
               ),
@@ -132,7 +139,10 @@ class _HowToSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('Knee-safe cue', style: theme.textTheme.titleSmall),
+                      Text(
+                        isCooldown ? 'Form cue' : 'Knee-safe cue',
+                        style: theme.textTheme.titleSmall,
+                      ),
                       const SizedBox(height: 4),
                       Text(exercise.formCues.first),
                     ],
