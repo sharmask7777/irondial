@@ -333,4 +333,35 @@ void main() {
     expect(saved.includeLowerBodyDay, isTrue);
     expect(saved.splitMode, rust.SplitMode.fourDay);
   });
+
+  testWidgets('bodyweight warning appears only after editing', (tester) async {
+    final fake = FakeIronDialRepository();
+    final base = fake.settings;
+    fake.settings = rust.UserSettings(
+      unit: base.unit,
+      bodyweightLbs: 0,
+      splitMode: base.splitMode,
+      expressModeDefault: base.expressModeDefault,
+      includeOptionalCalves: base.includeOptionalCalves,
+      deloadFrequencyWeeks: base.deloadFrequencyWeeks,
+      hapticsEnabled: base.hapticsEnabled,
+      soundEnabled: base.soundEnabled,
+      restCompoundSec: base.restCompoundSec,
+      restIsolationSec: base.restIsolationSec,
+      dialIncrementsLbs: base.dialIncrementsLbs,
+      sleepTargetMinutes: base.sleepTargetMinutes,
+      rotationOrder: base.rotationOrder,
+      includeLowerBodyDay: base.includeLowerBodyDay,
+    );
+    await _pumpSettings(tester, fake);
+    expect(find.byKey(const ValueKey('bodyweight-warning')), findsNothing);
+    // The loaded editor text is already '0'; enter a different
+    // spelling of zero so onChanged fires exactly like a user edit.
+    await tester.enterText(
+      find.byKey(const ValueKey('bodyweight-field')),
+      '0.0',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bodyweight-warning')), findsOneWidget);
+  });
 }

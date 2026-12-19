@@ -84,6 +84,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   // whether the user actually edited the field (only then does the
   // save also log today's bodyweight entry, spec §UI Settings).
   String _loadedBodyweightText = '';
+  // Whether the user has edited the bodyweight field this screen
+  // visit; the inline warning stays hidden until then so a loaded
+  // invalid value is not flagged before any interaction.
+  bool _bodyweightTouched = false;
   final TextEditingController _restCompoundController = TextEditingController();
   final TextEditingController _restIsolationController =
       TextEditingController();
@@ -425,9 +429,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         'Bodyweight (${_unit == rust.WeightUnit.kg ? 'kg' : 'lbs'})',
                     border: const OutlineInputBorder(),
                   ),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => setState(() => _bodyweightTouched = true),
                 ),
-                if (!_bodyweightValid)
+                if (_bodyweightTouched && !_bodyweightValid)
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
