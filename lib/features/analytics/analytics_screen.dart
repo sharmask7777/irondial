@@ -639,7 +639,9 @@ class _VolumeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final (min, max) = volumeTargetFor(group);
     final status = classifyVolume(sets, min, max);
+    final statusColor = volumeStatusColor(status);
     final fraction = max > 0 ? (sets / max).clamp(0.0, 1.0) : 0.0;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -649,26 +651,75 @@ class _VolumeRow extends StatelessWidget {
             children: [
               Expanded(child: Text(muscleGroupLabel(group))),
               Text(
-                '${sets.toStringAsFixed(1)} / $min-$max',
+                '${_trimNumber(sets)} / $min–$max',
                 style: const TextStyle(fontSize: 12),
               ),
               const SizedBox(width: 8),
               Chip(
                 label: Text(
                   volumeStatusLabel(status),
-                  style: const TextStyle(fontSize: 11),
+                  style: TextStyle(fontSize: 11, color: statusColor),
                 ),
-                backgroundColor: volumeStatusColor(status)
-                    .withValues(alpha: 0.25),
+                backgroundColor: Colors.transparent,
+                side: BorderSide(color: statusColor),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          LinearProgressIndicator(
-            value: fraction,
-            minHeight: 8,
-            color: volumeStatusColor(status),
-            backgroundColor: Colors.white10,
+          SizedBox(
+            height: 8,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final bandLeft = max > 0
+                    ? (min / max).clamp(0.0, 1.0) * width
+                    : 0.0;
+                final bandWidth = max > 0
+                    ? ((max - min) / max).clamp(0.0, 1.0) * width
+                    : 0.0;
+                return Stack(
+                  children: [
+                    // Full-width track.
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    // Target band: min..max mapped onto the width.
+                    Positioned(
+                      left: bandLeft,
+                      width: bandWidth,
+                      top: 0,
+                      bottom: 0,
+                      child: DecoratedBox(
+                        key: ValueKey('volume-band-${group.name}'),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    // Actual sets.
+                    Positioned(
+                      left: 0,
+                      width: fraction * width,
+                      top: 0,
+                      bottom: 0,
+                      child: DecoratedBox(
+                        key: ValueKey('volume-fill-${group.name}'),
+                        decoration: BoxDecoration(
+                          color: statusColor,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),

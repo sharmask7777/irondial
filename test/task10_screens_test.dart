@@ -332,7 +332,15 @@ void main() {
     expect(find.text('Optimal'), findsWidgets);
     expect(find.text('High'), findsWidgets);
     expect(find.text('Under'), findsWidgets);
-    expect(find.textContaining('14.0 / 12-16'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('volume-band-chestUpper')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('volume-fill-chestUpper')),
+      findsOneWidget,
+    );
+    expect(find.text('14 / 12–16'), findsOneWidget);
     expect(find.textContaining('Bridge best 1RM: 27.5 lb'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
 
