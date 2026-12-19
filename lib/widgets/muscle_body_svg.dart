@@ -1,5 +1,7 @@
 // Flutter 3.50 replaces package:flutter/material.dart with
 // material_ui (same widget library, new package); see pubspec.yaml.
+import 'dart:math' as math;
+
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,77 +42,104 @@ String muscleGroupLabel(rust.MuscleGroup group) => switch (group) {
   rust.MuscleGroup.quads => 'Quads',
 };
 
+/// The authored coordinate space: a 200x300 viewBox.
+const double _viewWidth = 200;
+const double _viewHeight = 300;
+
 class _Region {
   const _Region(this.group, this.x, this.y, this.w, this.h);
+
   final rust.MuscleGroup group;
-  // Coordinates in a 200x300 viewBox.
+
+  // Coordinates in the 200x300 viewBox.
   final double x;
   final double y;
   final double w;
   final double h;
 }
 
-/// Authored body regions (simple labeled rects over a silhouette SVG,
-/// per Task 9 brief) for the front and back views.
+/// Authored body regions over the silhouette for the front and back views.
+///
+/// Every region is at least 26 viewBox units wide and tall: at the
+/// dashboard's 326 pt inner width the body scales by ~1.13, so 26 units
+/// render at ~29 pt, above the 28 pt minimum tap target. Regions within a
+/// view never overlap, so each tap resolves to exactly one muscle.
 List<_Region> _regions(bool front) {
   if (front) {
     return const [
-      _Region(rust.MuscleGroup.traps, 82, 26, 36, 16),
-      _Region(rust.MuscleGroup.chestUpper, 64, 46, 72, 22),
-      _Region(rust.MuscleGroup.chestMid, 64, 70, 72, 22),
-      _Region(rust.MuscleGroup.chestLower, 64, 94, 72, 20),
-      _Region(rust.MuscleGroup.frontDelts, 44, 46, 18, 30),
-      _Region(rust.MuscleGroup.sideDelts, 138, 46, 18, 30),
-      _Region(rust.MuscleGroup.biceps, 40, 80, 16, 36),
-      _Region(rust.MuscleGroup.triceps, 144, 80, 16, 36),
-      _Region(rust.MuscleGroup.lats, 56, 118, 14, 40),
-      _Region(rust.MuscleGroup.core, 76, 118, 48, 52),
-      _Region(rust.MuscleGroup.forearms, 38, 120, 14, 34),
-      _Region(rust.MuscleGroup.quads, 74, 170, 52, 58),
-      _Region(rust.MuscleGroup.calves, 74, 232, 52, 44),
+      _Region(rust.MuscleGroup.traps, 66, 54, 68, 26),
+      _Region(rust.MuscleGroup.chestUpper, 64, 80, 72, 26),
+      _Region(rust.MuscleGroup.chestMid, 66, 106, 68, 26),
+      _Region(rust.MuscleGroup.chestLower, 68, 132, 64, 26),
+      _Region(rust.MuscleGroup.core, 78, 158, 44, 30),
+      _Region(rust.MuscleGroup.frontDelts, 30, 62, 30, 28),
+      _Region(rust.MuscleGroup.biceps, 30, 90, 30, 34),
+      _Region(rust.MuscleGroup.forearms, 30, 124, 30, 34),
+      _Region(rust.MuscleGroup.sideDelts, 140, 62, 30, 28),
+      _Region(rust.MuscleGroup.triceps, 140, 90, 30, 34),
+      _Region(rust.MuscleGroup.quads, 70, 190, 60, 56),
+      _Region(rust.MuscleGroup.calves, 70, 252, 60, 36),
     ];
   }
   return const [
-    _Region(rust.MuscleGroup.traps, 72, 26, 56, 24),
-    _Region(rust.MuscleGroup.rearDelts, 42, 52, 22, 30),
-    _Region(rust.MuscleGroup.sideDelts, 136, 52, 22, 30),
-    _Region(rust.MuscleGroup.upperBack, 68, 52, 64, 40),
-    _Region(rust.MuscleGroup.lats, 66, 96, 68, 52),
-    _Region(rust.MuscleGroup.triceps, 38, 84, 16, 40),
-    _Region(rust.MuscleGroup.biceps, 146, 84, 16, 40),
-    _Region(rust.MuscleGroup.forearms, 36, 128, 14, 32),
-    _Region(rust.MuscleGroup.core, 80, 152, 40, 22),
-    _Region(rust.MuscleGroup.glutes, 76, 174, 48, 28),
-    _Region(rust.MuscleGroup.hamstrings, 74, 202, 52, 28),
-    _Region(rust.MuscleGroup.calves, 74, 232, 52, 44),
+    _Region(rust.MuscleGroup.traps, 66, 54, 68, 26),
+    _Region(rust.MuscleGroup.rearDelts, 30, 62, 30, 28),
+    _Region(rust.MuscleGroup.triceps, 30, 90, 30, 34),
+    _Region(rust.MuscleGroup.sideDelts, 140, 62, 30, 28),
+    _Region(rust.MuscleGroup.forearms, 140, 124, 30, 34),
+    _Region(rust.MuscleGroup.upperBack, 66, 80, 68, 32),
+    _Region(rust.MuscleGroup.lats, 70, 112, 60, 40),
+    _Region(rust.MuscleGroup.core, 78, 152, 44, 34),
+    _Region(rust.MuscleGroup.glutes, 70, 190, 60, 30),
+    _Region(rust.MuscleGroup.hamstrings, 70, 220, 60, 34),
+    _Region(rust.MuscleGroup.calves, 70, 256, 60, 34),
   ];
 }
 
 String _hex(Color color) =>
     '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
 
-String _bodySvg(
-  List<_Region> regions,
-  Map<rust.MuscleGroup, rust.RecoveryZone> zones,
-) {
-  final rects = regions
-      .map(
-        (r) =>
-            '<rect id="${r.group.name}" x="${r.x}" y="${r.y}" '
-            'width="${r.w}" height="${r.h}" rx="4" '
-            'fill="${_hex(recoveryZoneColor(zones[r.group] ?? rust.RecoveryZone.ready))}"/>',
-      )
-      .join();
+/// The body silhouette drawn under the heatmap regions.
+///
+/// Head, neck, torso, arms and legs are composed from simple ellipses,
+/// rects and one torso path in the shared 200x300 viewBox, stroked with
+/// the theme outline and filled with a theme surface color. The back view
+/// adds a spine line so the two views read differently.
+String _bodySvg({
+  required Color outline,
+  required Color fill,
+  required bool front,
+}) {
+  final stroke = _hex(outline);
+  final fillHex = _hex(fill);
+  final spine = front
+      ? ''
+      : '<line x1="100" y1="84" x2="100" y2="176" stroke="$stroke" '
+            'stroke-width="1.5" stroke-opacity="0.5"/>';
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">'
-      '<circle cx="100" cy="14" r="10" fill="none" stroke="#94A3B8" stroke-width="2"/>'
-      '<line x1="100" y1="24" x2="100" y2="280" stroke="#94A3B8" stroke-width="1"/>'
-      '$rects</svg>';
+      '<g fill="$fillHex" stroke="$stroke" stroke-width="2" '
+      'stroke-linejoin="round">'
+      '<ellipse cx="100" cy="30" rx="16" ry="17"/>'
+      '<rect x="91" y="44" width="18" height="16" rx="4"/>'
+      '<path d="M60 58 Q100 50 140 58 L130 148 Q100 156 70 148 Z"/>'
+      '<rect x="68" y="144" width="64" height="46" rx="14"/>'
+      '<rect x="30" y="62" width="30" height="118" rx="15"/>'
+      '<rect x="140" y="62" width="30" height="118" rx="15"/>'
+      '<rect x="70" y="184" width="28" height="110" rx="10"/>'
+      '<rect x="102" y="184" width="28" height="110" rx="10"/>'
+      '<ellipse cx="84" cy="294" rx="15" ry="6"/>'
+      '<ellipse cx="116" cy="294" rx="15" ry="6"/>'
+      '</g>'
+      '$spine'
+      '</svg>';
 }
 
 /// Interactive front/back muscle heatmap (SPEC §6 screen 1).
 ///
 /// Muscles are colored by [zones] (Fatigued/Recovering/Ready) over an
 /// authored SVG silhouette; tapping a region calls [onMuscleTap].
+/// Regions carry no text: each one is a [Semantics] node labelled
+/// `<Muscle> · <Zone>` and the zone legend below explains the colors.
 class MuscleBodySvg extends StatefulWidget {
   const MuscleBodySvg({required this.zones, this.onMuscleTap, super.key});
 
@@ -126,6 +155,8 @@ class _MuscleBodySvgState extends State<MuscleBodySvg> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final regions = _regions(_front);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -146,48 +177,49 @@ class _MuscleBodySvgState extends State<MuscleBodySvg> {
           height: 340,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final w = constraints.maxWidth;
-              final h = constraints.maxHeight;
+              // The silhouette keeps its 200:300 aspect ratio inside the
+              // available box, so regions use the same uniform scale and
+              // centering offsets as the SVG to stay on the body.
+              final scale = math.min(
+                constraints.maxWidth / _viewWidth,
+                constraints.maxHeight / _viewHeight,
+              );
+              final dx = (constraints.maxWidth - _viewWidth * scale) / 2;
+              final dy = (constraints.maxHeight - _viewHeight * scale) / 2;
               return Stack(
                 children: [
                   Positioned.fill(
                     child: SvgPicture.string(
-                      _bodySvg(regions, widget.zones),
+                      _bodySvg(
+                        outline: scheme.outline,
+                        fill: scheme.surfaceContainerHighest,
+                        front: _front,
+                      ),
                       fit: BoxFit.contain,
                     ),
                   ),
                   for (final region in regions)
                     Positioned(
-                      left: region.x / 200 * w,
-                      top: region.y / 300 * h,
-                      width: region.w / 200 * w,
-                      height: region.h / 300 * h,
-                      child: GestureDetector(
-                        key: ValueKey('muscle-${region.group.name}'),
-                        onTap: widget.onMuscleTap == null
-                            ? null
-                            : () => widget.onMuscleTap!(region.group),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: recoveryZoneColor(
-                              widget.zones[region.group] ??
-                                  rust.RecoveryZone.ready,
-                            ).withValues(alpha: 0.88),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: Colors.black26),
-                          ),
-                          alignment: Alignment.center,
-                          child: Padding(
-                            padding: const EdgeInsets.all(1),
-                            child: Text(
-                              muscleGroupLabel(region.group),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
+                      left: dx + region.x * scale,
+                      top: dy + region.y * scale,
+                      width: region.w * scale,
+                      height: region.h * scale,
+                      child: Semantics(
+                        label:
+                            '${muscleGroupLabel(region.group)} · '
+                            '${recoveryZoneLabel(_zoneOf(region.group))}',
+                        child: GestureDetector(
+                          key: ValueKey('muscle-${region.group.name}'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: widget.onMuscleTap == null
+                              ? null
+                              : () => widget.onMuscleTap!(region.group),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: recoveryZoneColor(_zoneOf(region.group))
+                                  .withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(color: Colors.black26),
                             ),
                           ),
                         ),
@@ -199,25 +231,43 @@ class _MuscleBodySvgState extends State<MuscleBodySvg> {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 4,
           children: [
-            for (final zone in rust.RecoveryZone.values) ...[
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: recoveryZoneColor(zone),
-                  shape: BoxShape.circle,
-                ),
+            for (final zone in rust.RecoveryZone.values)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: recoveryZoneColor(zone),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(recoveryZoneLabel(zone)),
+                ],
               ),
-              const SizedBox(width: 4),
-              Text(recoveryZoneLabel(zone)),
-              const SizedBox(width: 12),
-            ],
           ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Tap a muscle for details',
+          key: const ValueKey('muscle-caption'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
   }
+
+  rust.RecoveryZone _zoneOf(rust.MuscleGroup group) =>
+      widget.zones[group] ?? rust.RecoveryZone.ready;
 }
