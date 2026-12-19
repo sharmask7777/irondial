@@ -76,11 +76,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   final Map<int, String> _swappedFromByIndex = {};
   late List<List<rust.LoggedSet>> _loggedByIndex = [];
 
-  // Option A intra-set rep/break segments & live coaching state.
-  final Map<int, List<rust.RepSegment>> _activeSegmentsByIndex = {};
-  final Map<int, DateTime> _intraBreakStartedAtByIndex = {};
-  final Map<int, int> _intraBreakElapsedByIndex = {};
-  Timer? _intraBreakTimer;
+  // Live coaching state.
   final Map<int, String> _adviceByIndex = {};
   final Map<int, List<rust.SetTarget>> _setTargetsByIndex = {};
   DateTime? _restStartedAt;
@@ -266,7 +262,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   @override
   void dispose() {
     _elapsedTimer?.cancel();
-    _intraBreakTimer?.cancel();
     _liveHoldTimer?.cancel();
     final chimePlayer = _chimePlayer;
     _chimePlayer = null;
@@ -435,13 +430,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     return 'Next Up: ${parts.join(' · ')}';
   }
 
-  void _cancelIntraBreakTimer() {
-    _intraBreakTimer?.cancel();
-    _intraBreakTimer = null;
-    _intraBreakStartedAtByIndex.remove(_index);
-    _intraBreakElapsedByIndex.remove(_index);
-  }
-
   void _cancelLiveHoldTimer() {
     _liveHoldTimer?.cancel();
     _liveHoldTimer = null;
@@ -475,66 +463,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     setState(() {});
   }
 
-  void _logRepSegment() {
-    if (_finished || _logging || _entries.isEmpty) return;
-    final entry = _entries[_index];
-    final exercise = _effectiveExercise(_index);
-    final settings = _settings;
-    final double weightLbs;
-    final double addedLbs = _addedByIndex[_index] ?? 0;
-    if (exercise.loadType == rust.LoadType.bodyweight) {
-      weightLbs = (settings?.bodyweightLbs ?? 0) + addedLbs;
-    } else if (exercise.loadType == rust.LoadType.isometricSeconds) {
-      weightLbs = 0;
-    } else {
-      weightLbs =
-          _weightByIndex[_index] ??
-          _snap(entry.recommendation.suggestedWeightLbs);
-    }
-    final reps = _repsByIndex[_index] ?? entry.planned.repMin;
-    final list = _activeSegmentsByIndex.putIfAbsent(_index, () => []);
-    final startedAt = _intraBreakStartedAtByIndex[_index];
-    if (list.isNotEmpty && startedAt != null) {
-      final elapsedTick = _intraBreakElapsedByIndex[_index] ?? 0;
-      final wallSec = DateTime.now().difference(startedAt).inSeconds;
-      final breakSec = (elapsedTick > wallSec ? elapsedTick : wallSec).clamp(
-        1,
-        3600,
-      );
-      final prev = list.removeLast();
-      list.add(
-        rust.RepSegment(
-          weightLbs: prev.weightLbs,
-          addedWeightLbs: prev.addedWeightLbs,
-          reps: prev.reps,
-          failedReps: prev.failedReps,
-          breakAfterSec: breakSec,
-        ),
-      );
-    }
-    list.add(
-      rust.RepSegment(
-        weightLbs: weightLbs,
-        addedWeightLbs: addedLbs,
-        reps: reps,
-        failedReps: 0,
-      ),
-    );
-    _intraBreakTimer?.cancel();
-    _intraBreakStartedAtByIndex[_index] = DateTime.now();
-    _intraBreakElapsedByIndex[_index] = 0;
-    _intraBreakTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      final s = _intraBreakStartedAtByIndex[_index];
-      if (s == null) return;
-      setState(() {
-        _intraBreakElapsedByIndex[_index] =
-            (_intraBreakElapsedByIndex[_index] ?? 0) + 1;
-      });
-    });
-    setState(() {});
-  }
-
   Future<void> _logCurrentSet() async {
     // A finished (e.g. resumed) session is view-only.
     if (_finished || _logging || _entries.isEmpty) return;
@@ -553,8 +481,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
           _snap(entry.recommendation.suggestedWeightLbs);
     }
 
-    _cancelIntraBreakTimer();
-    final activeSegs = _activeSegmentsByIndex.remove(_index);
     final isIso = exercise.loadType == rust.LoadType.isometricSeconds;
     final int? holdDuration = isIso && _liveHoldSeconds > 0
         ? _liveHoldSeconds
@@ -564,17 +490,14 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     }
     final int defaultReps =
         holdDuration ?? (_repsByIndex[_index] ?? entry.planned.repMin);
-    final List<rust.RepSegment> segments =
-        (activeSegs != null && activeSegs.isNotEmpty)
-        ? activeSegs
-        : [
-            rust.RepSegment(
-              weightLbs: weightLbs,
-              addedWeightLbs: addedLbs,
-              reps: defaultReps,
-              failedReps: 0,
-            ),
-          ];
+    final List<rust.RepSegment> segments = [
+      rust.RepSegment(
+        weightLbs: weightLbs,
+        addedWeightLbs: addedLbs,
+        reps: defaultReps,
+        failedReps: 0,
+      ),
+    ];
     final totalReps = segments.fold<int>(0, (sum, s) => sum + s.reps);
     final topWeight = segments.first.weightLbs;
     final isDropSet = segments.any((s) => s.weightLbs < topWeight);
@@ -778,9 +701,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
 
   Future<void> _applySwap(rust.ExerciseDefinition candidate) async {
     final entry = _entries[_index];
-    _cancelIntraBreakTimer();
     _cancelLiveHoldTimer();
-    _activeSegmentsByIndex.remove(_index);
     rust.NextTargetRecommendation? rec;
     try {
       rec = await ref
@@ -1637,11 +1558,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight:
-                MediaQuery.sizeOf(context).height *
-                ((_showRest ||
-                        (_activeSegmentsByIndex[_index] ?? const []).isNotEmpty)
-                    ? 0.62
-                    : 0.42),
+                MediaQuery.sizeOf(context).height * (_showRest ? 0.62 : 0.42),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1667,7 +1584,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                   },
                   onNext: () {
                     if (!mounted) return;
-                    _cancelIntraBreakTimer();
                     _cancelLiveHoldTimer();
                     setState(() {
                       _showRest = false;
@@ -1842,46 +1758,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                                             .bodySmall,
                                       ),
                                     ),
-                                  if ((_activeSegmentsByIndex[_index] ??
-                                          const [])
-                                      .isNotEmpty)
-                                    Padding(
-                                      key: const ValueKey('in-set-timeline'),
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Wrap(
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        children: [
-                                          for (final seg
-                                              in _activeSegmentsByIndex[_index]!) ...[
-                                            Chip(
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              label: Text(
-                                                '${formatWeight(seg.weightLbs, _unit)} × ${seg.reps}',
-                                              ),
-                                            ),
-                                            if (seg.breakAfterSec != null)
-                                              Chip(
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                                label: Text(
-                                                  '⏱ ${seg.breakAfterSec}s',
-                                                ),
-                                              ),
-                                          ],
-                                          if (_intraBreakStartedAtByIndex[_index] !=
-                                              null)
-                                            Chip(
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              label: Text(
-                                                'Break: ${formatRestClock(_intraBreakElapsedByIndex[_index] ?? 0)}',
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
                                   if (exercise.loadType ==
                                       rust.LoadType.isometricSeconds)
                                     Padding(
@@ -1908,35 +1784,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                                               : 'Stop (${_liveHoldSeconds}s)',
                                         ),
                                       ),
-                                    )
-                                  else
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Wrap(
-                                        spacing: 6,
-                                        children: [
-                                          for (final preset in const [
-                                            1,
-                                            2,
-                                            3,
-                                            5,
-                                          ])
-                                            ActionChip(
-                                              key: ValueKey(
-                                                'rep-preset-$preset',
-                                              ),
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              label: Text(
-                                                '$preset ${preset == 1 ? 'rep' : 'reps'}',
-                                              ),
-                                              onPressed: () => setState(
-                                                () => _repsByIndex[_index] =
-                                                    preset,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
                                     ),
                                 ],
                               ),
@@ -1945,19 +1792,6 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                           const SizedBox(height: 6),
                           Row(
                             children: [
-                              if (exercise.loadType !=
-                                  rust.LoadType.isometricSeconds) ...[
-                                Expanded(
-                                  child: FilledButton.tonal(
-                                    key: const ValueKey('log-rep-break-button'),
-                                    onPressed: _logging ? null : _logRepSegment,
-                                    child: const Text(
-                                      'LOG REP(S) & START BREAK',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
                               Expanded(
                                 child: FilledButton(
                                   key: const ValueKey('log-set-button'),
