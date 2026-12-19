@@ -290,15 +290,21 @@ jobs:
           # DeviceServerDiedException) are transient; reconnect nudges a
           # wedged adb transport instead of failing the remaining suite.
           wait_for_device_online() {
-            local attempt state
+            local attempt state boot
             for attempt in $(seq 1 30); do
               state="$(timeout 5 adb get-state 2>/dev/null | tr -d '\r' || true)"
-              if [ "$state" = "device" ] && timeout 10 adb shell getprop sys.boot_completed >/dev/null 2>&1; then
+              boot="$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [ "$state" = "device" ] && [ "$boot" = "1" ]; then
                 return 0
               fi
-              echo "[adb] device state '$state' (attempt $attempt/30); reconnecting"
-              timeout 5 adb reconnect >/dev/null 2>&1 || true
-              sleep 2
+              echo "[adb] device state='$state' boot='$boot' (attempt $attempt/30); reconnecting"
+              timeout 5 adb reconnect offline >/dev/null 2>&1 || true
+              if [ "$attempt" -eq 10 ] || [ "$attempt" -eq 20 ]; then
+                echo "[adb] restarting adb server (attempt $attempt/30)"
+                timeout 10 adb kill-server >/dev/null 2>&1 || true
+                timeout 10 adb start-server >/dev/null 2>&1 || true
+              fi
+              sleep 3
             done
             return 1
           }
@@ -321,8 +327,9 @@ jobs:
                 return 0
               fi
               if [ "$attempt" -lt 3 ]; then
-                echo "[maestro] $name failed (rc=$rc); waiting for device and retrying"
-                sleep 2
+                echo "[maestro] $name failed (rc=$rc); resetting offline adb transport and retrying"
+                timeout 5 adb reconnect offline >/dev/null 2>&1 || true
+                sleep $(( attempt * 5 ))
               fi
             done
             echo "[maestro] $name failed after 3 attempts"
