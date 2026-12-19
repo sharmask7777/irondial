@@ -695,7 +695,10 @@ fn contributor_details_do_not_repeat_the_name() {
     c.joint_pain = 2;
     c.morning_fatigue = 4;
     let report = readiness(Some(&c), &[]);
-    assert!(!report.contributors.is_empty());
+    assert!(
+        !report.contributors.is_empty(),
+        "expected contributors for a full check-in"
+    );
     for contributor in &report.contributors {
         let name = contributor.name.to_lowercase();
         let detail = contributor.detail.to_lowercase();
