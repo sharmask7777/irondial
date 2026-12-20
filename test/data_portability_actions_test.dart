@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/features/portability/data_portability_actions.dart';
@@ -265,9 +265,7 @@ void main() {
     expect(await second.readAsString(), 'b');
   });
 
-  testWidgets('export deletes its temporary directory after sharing', (
-    tester,
-  ) async {
+  test('export deletes its temporary directory after sharing', () async {
     final tempRoot = Directory.systemTemp.createTempSync(
       'irondial-export-root-',
     );
@@ -278,48 +276,48 @@ void main() {
       if (tempRoot.existsSync()) tempRoot.deleteSync(recursive: true);
     });
 
-    // Stub the share_plus method channel: the export must complete
-    // (and only then) clean up its unique directory.
-    final sharedPaths = <String>[];
-    const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(shareChannel, (call) async {
-      if (call.method != 'shareFiles') return null;
-      final arguments = call.arguments as Map;
-      sharedPaths.addAll((arguments['paths'] as List).cast<String>());
-      return 'shared';
-    });
-    addTearDown(() {
-      messenger.setMockMethodCallHandler(shareChannel, null);
-    });
+    String? sharedPath;
+    await exportAndShare(
+      fileName: 'irondial-export.csv',
+      content: 'a',
+      subject: 'IronDial CSV export',
+      sharer: (file, subject) async {
+        sharedPath = file.path;
+        expect(File(file.path).existsSync(), isTrue);
+        expect(subject, 'IronDial CSV export');
+      },
+    );
 
-    final fake = FakeIronDialRepository();
-    await _pumpActions(tester, fake);
-
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const ValueKey('export-json')));
-      // Real I/O runs in this zone: wait until the share resolved and
-      // the finally-deletion removed the directory (bounded).
-      final deadline = DateTime.now().add(const Duration(seconds: 5));
-      while (DateTime.now().isBefore(deadline)) {
-        if (sharedPaths.isNotEmpty &&
-            !Directory(File(sharedPaths.single).parent.path).existsSync()) {
-          break;
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-    });
-    await tester.pumpAndSettle();
-
-    expect(fake.exportBackupCalls, 1);
-    expect(sharedPaths, hasLength(1));
-    final sharedFile = File(sharedPaths.single);
+    expect(sharedPath, isNotNull);
+    final sharedFile = File(sharedPath!);
     expect(sharedFile.existsSync(), isFalse);
     expect(
       sharedFile.parent.existsSync(),
       isFalse,
       reason: 'the unique export directory must be deleted after sharing',
+    );
+    expect(tempRoot.listSync(), isEmpty);
+  });
+
+  test('export deletes its temporary directory when sharing fails', () async {
+    final tempRoot = Directory.systemTemp.createTempSync(
+      'irondial-export-root-',
+    );
+    final previousProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _FakePathProvider(tempRoot.path);
+    addTearDown(() {
+      PathProviderPlatform.instance = previousProvider;
+      if (tempRoot.existsSync()) tempRoot.deleteSync(recursive: true);
+    });
+
+    await expectLater(
+      exportAndShare(
+        fileName: 'irondial-backup.json',
+        content: '{}',
+        subject: 'IronDial backup',
+        sharer: (file, subject) async => throw StateError('share failed'),
+      ),
+      throwsStateError,
     );
     expect(tempRoot.listSync(), isEmpty);
   });

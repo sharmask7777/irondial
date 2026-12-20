@@ -37,6 +37,33 @@ Future<File> writeExportTempFile(String fileName, String content) async {
   return file;
 }
 
+/// Shares [file] with [subject]; injectable so the export cleanup is
+/// testable without the share plugin.
+typedef ExportSharer = Future<void> Function(XFile file, String subject);
+
+Future<void> _shareXFiles(XFile file, String subject) =>
+    Share.shareXFiles([file], subject: subject);
+
+/// Write [content] to a unique temporary file, hand it to [sharer], and
+/// always delete the temporary directory afterwards (success or error).
+Future<void> exportAndShare({
+  required String fileName,
+  required String content,
+  required String subject,
+  ExportSharer sharer = _shareXFiles,
+}) async {
+  final file = await writeExportTempFile(fileName, content);
+  try {
+    await sharer(XFile(file.path), subject);
+  } finally {
+    try {
+      await file.parent.delete(recursive: true);
+    } catch (_) {
+      // Best effort: a leftover temp file is harmless.
+    }
+  }
+}
+
 /// The JSON/CSV export and JSON import actions, shared verbatim by
 /// History and Settings (SPEC §6 screen 4 portability).
 ///
@@ -80,30 +107,18 @@ class _DataPortabilityActionsState
     if (busy.state) return;
     busy.state = true;
     final repository = ref.read(ironDialRepositoryProvider);
-    File? file;
     try {
       final content = csv
           ? await repository.exportCsv()
           : await repository.exportBackup();
-      file = await writeExportTempFile(
-        csv ? 'irondial-export.csv' : 'irondial-backup.json',
-        content,
+      await exportAndShare(
+        fileName: csv ? 'irondial-export.csv' : 'irondial-backup.json',
+        content: content,
+        subject: csv ? 'IronDial CSV export' : 'IronDial backup',
       );
-      await Share.shareXFiles([
-        XFile(file.path),
-      ], subject: csv ? 'IronDial CSV export' : 'IronDial backup');
     } catch (error) {
       _snack('Export failed: ${_errorMessage(error)}');
     } finally {
-      // The share sheet has resolved: the temporary export is no longer
-      // needed (both the file and its unique directory).
-      if (file != null) {
-        try {
-          await file.parent.delete(recursive: true);
-        } catch (_) {
-          // Best effort: a leftover temp file is harmless.
-        }
-      }
       busy.state = false;
     }
   }
