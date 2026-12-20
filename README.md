@@ -28,6 +28,10 @@ Widget tests never load the native library: they override
 `ironDialRepositoryProvider` with a fake (see
 `test/app_smoke_test.dart`).
 
+Release APK signing (stable keystore, updating over an existing install,
+one-time migration from the debug-signed app):
+[CONTRIBUTING.md](CONTRIBUTING.md#android-release-signing--apk-upgrades).
+
 ## Quality gates
 
 ```sh
