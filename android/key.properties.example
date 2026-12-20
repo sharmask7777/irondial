@@ -1,0 +1,7 @@
+# Copy to android/key.properties and fill in the real values.
+# NEVER commit android/key.properties or the keystore it points at.
+# Generate both with: tool/release_apk.sh setup
+storeFile=/absolute/path/to/irondial-release.jks
+storePassword=change-me
+keyAlias=irondial
+keyPassword=change-me
