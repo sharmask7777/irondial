@@ -84,6 +84,22 @@ Widget _host(
 double _opacity(WidgetTester tester, String key) =>
     tester.widget<Opacity>(find.byKey(ValueKey(key))).opacity;
 
+/// Collects the semantics nodes under the diagram.
+List<SemanticsNode> _diagramSemanticsNodes(WidgetTester tester) {
+  final root = tester.semantics.find(find.byType(ExerciseDiagram));
+  final found = <SemanticsNode>[];
+  void visit(SemanticsNode node) {
+    found.add(node);
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+
+  visit(root);
+  return found;
+}
+
 /// Reads provenance.csv. Widget tests run with the package root as
 /// the working directory, and the file ships with the repo (and is
 /// bundled in no asset bundle, so read it from disk directly —
@@ -381,6 +397,7 @@ void main() {
     testWidgets('reduced motion tap toggle exposes button semantics', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         _host(ExerciseDiagram(exercise: _flatPress), disableAnimations: true),
       );
@@ -389,14 +406,61 @@ void main() {
         find.byKey(const ValueKey('diagram-tap-semantics')),
       );
       expect(toggle().properties.button, isTrue);
-      expect(toggle().properties.label, 'Flat Dumbbell Bench Press diagram');
       expect(toggle().properties.value, 'Start position');
       expect(toggle().properties.hint, contains('end position'));
+
+      // The toggle's own value names the shown frame; the child image
+      // labels must not be announced on top of it.
+      var nodes = _diagramSemanticsNodes(tester);
+      expect(
+        nodes.map((node) => node.label),
+        contains('Flat Dumbbell Bench Press diagram'),
+      );
+      expect(
+        nodes.map((node) => node.label),
+        isNot(contains('Flat Dumbbell Bench Press start position')),
+      );
+      expect(nodes.map((node) => node.value), contains('Start position'));
 
       await tester.tap(find.byKey(const ValueKey('diagram-tap-area')));
       await tester.pump();
       expect(toggle().properties.value, 'End position');
       expect(toggle().properties.hint, contains('start position'));
+      nodes = _diagramSemanticsNodes(tester);
+      expect(
+        nodes.map((node) => node.label),
+        isNot(contains('Flat Dumbbell Bench Press end position')),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('reduced motion non-animatable pair: peak, no toggle', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final iso = _ex(
+        id: 'flat_db_press',
+        name: 'Flat Dumbbell Bench Press',
+        tempo: 'Isometric',
+      );
+      await tester.pumpWidget(
+        _host(ExerciseDiagram(exercise: iso), disableAnimations: true),
+      );
+      await tester.pump();
+      // Isometric tempo has no cycle: the static peak shows and there
+      // is no start/end toggle to advertise over it.
+      expect(_opacity(tester, 'diagram-start-opacity'), 0);
+      expect(_opacity(tester, 'diagram-end-opacity'), 1);
+      expect(find.byKey(const ValueKey('diagram-tap-semantics')), findsNothing);
+      expect(
+        _diagramSemanticsNodes(tester).map((node) => node.label),
+        isNot(contains('Flat Dumbbell Bench Press start position')),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('diagram-tap-area')));
+      await tester.pump();
+      expect(_opacity(tester, 'diagram-end-opacity'), 1);
+      handle.dispose();
     });
   });
 
@@ -419,20 +483,8 @@ void main() {
       await tester.pumpWidget(_host(ExerciseDiagram(exercise: _flatPress)));
       await tester.pump();
 
-      List<String> labels() {
-        final root = tester.semantics.find(find.byType(ExerciseDiagram));
-        final found = <String>[];
-        void visit(SemanticsNode node) {
-          if (node.label.isNotEmpty) found.add(node.label);
-          node.visitChildren((child) {
-            visit(child);
-            return true;
-          });
-        }
-
-        visit(root);
-        return found;
-      }
+      Iterable<String> labels() =>
+          _diagramSemanticsNodes(tester).map((node) => node.label);
 
       expect(labels(), contains('Flat Dumbbell Bench Press start position'));
       expect(
@@ -446,6 +498,32 @@ void main() {
       expect(
         labels(),
         isNot(contains('Flat Dumbbell Bench Press start position')),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('at the 0.5 crossfade boundary exactly one layer is kept', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_host(ExerciseDiagram(exercise: _flatPress)));
+      await tester.pump();
+      // Half of the 5s period: both layers are at opacity 0.5.
+      await tester.pump(const Duration(milliseconds: 2500));
+      expect(_opacity(tester, 'diagram-start-opacity'), closeTo(0.5, 0.001));
+      expect(_opacity(tester, 'diagram-end-opacity'), closeTo(0.5, 0.001));
+
+      final labels = _diagramSemanticsNodes(tester)
+          .map((node) => node.label)
+          .toList();
+      final hasStart = labels.contains(
+        'Flat Dumbbell Bench Press start position',
+      );
+      final hasEnd = labels.contains('Flat Dumbbell Bench Press end position');
+      expect(
+        hasStart ^ hasEnd,
+        isTrue,
+        reason: 'a 0.5/0.5 crossfade must announce exactly one frame',
       );
       handle.dispose();
     });

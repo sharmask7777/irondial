@@ -122,12 +122,14 @@ DiagramAsset? diagramAssetFor(String poseKey) =>
 /// chest-supported-row pair is PNG despite its pair kind).
 ///
 /// Reduced motion (`MediaQuery.disableAnimationsOf` or
-/// `.reduceMotionOf`): no animation in any mode. A pair shows the
-/// start still and tapping the diagram toggles to the peak still
-/// (and back); a still's tap is a no-op. There is no transport
-/// button in reduced motion — the diagram itself is the control,
-/// exposed as a semantics button whose value is the shown position.
-/// Across a crossfade only the layer at opacity ≥ 0.5 stays in the
+/// `.reduceMotionOf`): no animation in any mode. An animatable pair
+/// shows the start still and tapping the diagram toggles to the peak
+/// still (and back); a non-animatable pair (isometric/malformed
+/// tempo) keeps the static peak and is not a toggle, and a still's
+/// tap is a no-op. There is no transport button in reduced motion —
+/// the diagram itself is the control, exposed as a semantics button
+/// whose value is the shown position. Across a crossfade only the
+/// more opaque layer (the start frame on a tie) stays in the
 /// semantics tree, so a screen reader never announces both frames.
 ///
 /// The panel has a light "paper" background in both themes: the CC
@@ -280,19 +282,26 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
 
   /// Start/end opacities for pair mode in the current state.
   (double, double) _pairOpacities() {
+    if (!_animatable) {
+      // Isometric/malformed tempo: no cycle to pace, so the static
+      // peak (end) image shows in every motion mode.
+      return (0, 1);
+    }
     if (_reducedMotion) {
       return _showEnd ? (0, 1) : (1, 0);
-    }
-    if (!_animatable) {
-      // Isometric/malformed tempo: static peak.
-      return (0, 1);
     }
     final value = _controller?.value ?? 0;
     return (1 - value, value);
   }
 
   Widget _buildPair(DiagramAsset asset) {
-    Widget layer(String key, String opacityKey, int index, double opacity) {
+    Widget layer(
+      String key,
+      String opacityKey,
+      int index,
+      double opacity, {
+      required bool inSemantics,
+    }) {
       return Positioned.fill(
         child: Opacity(
           key: ValueKey(opacityKey),
@@ -301,7 +310,7 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
           // semantics tree: screen readers would announce both the
           // start and end positions at once.
           child: ExcludeSemantics(
-            excluding: opacity < 0.5,
+            excluding: !inSemantics,
             child: KeyedSubtree(
               key: ValueKey(key),
               child: _imageFor(
@@ -317,6 +326,10 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
 
     Widget stack() {
       final (startOpacity, endOpacity) = _pairOpacities();
+      // Exactly one layer stays in semantics: the more opaque one,
+      // with the start frame winning a 0.5/0.5 tie.
+      final keepStart = startOpacity >= endOpacity;
+      final keepEnd = endOpacity > startOpacity;
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -325,8 +338,15 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
             'diagram-start-opacity',
             0,
             startOpacity,
+            inSemantics: keepStart,
           ),
-          layer('diagram-end-image', 'diagram-end-opacity', 1, endOpacity),
+          layer(
+            'diagram-end-image',
+            'diagram-end-opacity',
+            1,
+            endOpacity,
+            inSemantics: keepEnd,
+          ),
         ],
       );
     }
@@ -339,19 +359,26 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
             builder: (context, _) => stack(),
           )
         : stack();
+    // A non-animatable pair has nothing to toggle: it shows the
+    // static peak in every mode, so reduced motion must not advertise
+    // a "Start position" button over the end frame.
+    final togglable = _reducedMotion && _animatable;
     final Widget tapArea = GestureDetector(
       key: const ValueKey('diagram-tap-area'),
       behavior: HitTestBehavior.opaque,
-      onTap: _reducedMotion ? () => setState(() => _showEnd = !_showEnd) : null,
+      onTap: togglable ? () => setState(() => _showEnd = !_showEnd) : null,
       child: animated,
     );
-    if (!_reducedMotion) return tapArea;
+    if (!togglable) return tapArea;
     // In reduced motion the diagram itself is the only control, so it
-    // must announce itself as a button with the state it toggles.
+    // must announce itself as a button with the state it toggles. The
+    // outer diagram label names it; the child image labels are
+    // excluded because the button's value already names the shown
+    // position.
     return Semantics(
       key: const ValueKey('diagram-tap-semantics'),
       button: true,
-      label: '${widget.exercise.name} diagram',
+      excludeSemantics: true,
       hint: _showEnd
           ? 'Double tap to show the start position'
           : 'Double tap to show the end position',
