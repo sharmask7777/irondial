@@ -28,8 +28,9 @@
 - CSV escaping: exercise/template names may contain commas or quotes and must go through `escape_csv_field`.
 - Duplicate keys across the IndexedStack: both screens stay mounted after first visit, so key prefixes must keep `find.byKey` unambiguous.
 - Import invalidation completeness: the extraction must not drop any provider invalidation (readiness, tracker, templates, sessions, settings) or screen-local cache clearing.
-- Settings staleness after import: `onImported` must reload the form so a later Save cannot overwrite imported settings with pre-import values.
-- Export failures in widget tests: `path_provider`/`share_plus` are unavailable, so tests assert repository call counts, not share success.
+- Settings staleness after import: `importEpochProvider` must reload the form (`_load()`) while `portabilityBusyProvider` keeps Save disabled, so a later Save cannot overwrite imported settings with pre-import values.
+- Shared state: `portabilityBusyProvider` (in `lib/providers/portability.dart`) is the single busy flag for every mounted `DataPortabilityActions`; `importEpochProvider` is the post-import refresh signal.
+- Export failures in widget tests: `path_provider`/`share_plus` are unavailable by default, so tests stub the path_provider platform interface and the share method channel (or assert repository call counts).
 
 ---
 
@@ -87,17 +88,16 @@
 - Produces:
   ```dart
   class DataPortabilityActions extends ConsumerStatefulWidget {
-    const DataPortabilityActions({super.key, this.keyPrefix = '', this.onImported});
+    const DataPortabilityActions({super.key, this.keyPrefix = ''});
     final String keyPrefix;
-    final VoidCallback? onImported;
   }
   ```
   Keys: `'${keyPrefix}export-json'`, `'${keyPrefix}export-csv'`, `'${keyPrefix}import-json'`, `'${keyPrefix}import-cancel'`, `'${keyPrefix}import-confirm'`.
-- Consumes: `ironDialRepositoryProvider` and every provider currently invalidated by `_HistoryScreenState._importJson`.
+- Consumes: `ironDialRepositoryProvider`, `portabilityBusyProvider` and every provider currently invalidated by `_HistoryScreenState._importJson`; writes `importEpochProvider` after the invalidations.
 
 - [ ] Step 1: Baseline `flutter test test/task10_screens_test.dart test/task7_tracker_test.dart test/app_smoke_test.dart` -> green.
-- [ ] Step 2: Create `lib/features/portability/data_portability_actions.dart` by moving `_busy`, `_export`, `_importJson`, `_snack` and `_errorMessage` out of `_HistoryScreenState` verbatim; add `keyPrefix` to every `ValueKey`; after the invalidation block and before the success snackbar call `widget.onImported?.call()`.
-- [ ] Step 3: In `history_screen.dart`, replace the `Wrap` of three buttons (lines ~324-348) with `DataPortabilityActions(onImported: () { _detailFutures.clear(); _expandedFutures.clear(); })`; delete the moved members and the now-unused imports `dart:convert`, `dart:io`, `file_picker`, `path_provider`, `share_plus` (keep `dart:async` for `unawaited(_loadMeta())`).
+- [ ] Step 2: Create `lib/features/portability/data_portability_actions.dart` by moving `_export`, `_importJson`, `_snack` and `_errorMessage` out of `_HistoryScreenState`; add `keyPrefix` to every `ValueKey`; replace the screen-local `_busy` flag with the shared `portabilityBusyProvider`; after the invalidation block bump `importEpochProvider` (no callback parameter).
+- [ ] Step 3: In `history_screen.dart`, replace the `Wrap` of three buttons (lines ~324-348) with `const DataPortabilityActions()`; add `ref.listen(importEpochProvider, ...)` to clear `_detailFutures`/`_expandedFutures` and re-run `_loadMeta()`; delete the moved members and the now-unused imports `dart:convert`, `dart:io`, `file_picker`, `path_provider`, `share_plus` (keep `dart:async` for `unawaited(_loadMeta())`).
 - [ ] Step 4: Re-run Step 1 unchanged -> green; `flutter analyze` -> no issues.
 - [ ] Step 5: Commit `refactor(ui): extract shared data portability actions`.
 
@@ -113,13 +113,12 @@
 - Produces:
   ```dart
   class DataBackupSection extends StatelessWidget {
-    const DataBackupSection({super.key, this.onImported});
-    final VoidCallback? onImported;
+    const DataBackupSection({super.key});
   }
   ```
-  Renders the heading `Data & backup`, a caption, and `DataPortabilityActions(keyPrefix: 'settings-', onImported: onImported)`.
-- Settings consumes: `DataBackupSection(onImported: () => unawaited(_load()))` inserted after the `settings-save` button.
-- Test consumes: `FakeIronDialRepository.importBackupCalls`, `.lastImportJson`, `.exportCsvCalls`, `.getSettingsCalls`.
+  Renders the heading `Data & backup`, a caption, and `const DataPortabilityActions(keyPrefix: 'settings-')`.
+- Settings consumes: `ref.listen(importEpochProvider, ...)` -> `_reloadAfterImport()` (re-runs `_load()`, Save disabled while `_reloading`); `const DataBackupSection()` inserted after the `settings-save` button.
+- Test consumes: `FakeIronDialRepository.importBackupCalls`, `.lastImportJson`, `.exportCsvCalls`, `.getSettingsCalls`, `.getSettingsErrorToThrow`.
 
 - [ ] Step 1: Write `test/data_backup_section_test.dart` with the existing local-test-helper pattern (`_pumpSettings` like `test/regimen_settings_test.dart`, `_scrollUntilFound`, `_tapKey`, a local `_FakeFilePicker`, `_jsonResult`). Tests:
   - `'Settings shows Data & backup export/import actions'`: scroll to `settings-export-json`; expect it plus `settings-export-csv`, `settings-import-json` and `find.text('Data & backup')` each `findsOneWidget`.
