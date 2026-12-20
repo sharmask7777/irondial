@@ -1,21 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: parallel-bar knee raise start (supported on straight arms on
-       the 93 cm dip bars, legs hanging together, trunk braced). Project-owned. -->
+  <!-- Original IronDial artwork: parallel-bar knee raise start (side view, supporting on
+       straight arms with hands pressing down on the 93 cm dip bars, torso above the bars,
+       legs hanging together, trunk braced). Project-owned. -->
   <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
     <!-- floor -->
     <path d="M40 352 H560" stroke-width="4"/>
-    <!-- dip bars (93 cm) -->
-    <path d="M220 120 V352 M380 120 V352" stroke-width="9"/>
-    <path d="M180 120 H420" stroke-width="9"/>
-    <!-- figure supported on the bars: head between the arms, torso, legs hanging -->
-    <circle cx="300" cy="172" r="18"/>
-    <path d="M300 190 L300 260"/>
-    <path d="M300 260 L300 310 L300 345"/>
-    <!-- near arm straight up to the bar -->
-    <path d="M308 192 L322 122" stroke-width="9"/>
-    <!-- far arm (depth) -->
-    <path d="M292 192 L278 122" stroke-width="8"/>
+    <!-- dip bars (93 cm): near bar with posts, far bar thinner behind it -->
+    <path d="M240 222 V352 M360 222 V352" stroke-width="9"/>
+    <path d="M200 222 H400" stroke-width="9"/>
+    <path d="M215 212 H385" stroke-width="7"/>
+    <!-- figure supported above the bars: head, torso down to the hips -->
+    <circle cx="300" cy="140" r="18"/>
+    <path d="M300 158 L300 250"/>
+    <!-- near arm straight down, hand pressing on the near bar -->
+    <path d="M308 168 L322 222" stroke-width="9"/>
+    <circle cx="322" cy="222" r="6" stroke-width="6"/>
+    <!-- far arm (depth), hand on the far bar -->
+    <path d="M292 168 L278 212" stroke-width="8"/>
+    <circle cx="278" cy="212" r="5" stroke-width="5"/>
+    <!-- near leg hanging clear of the floor, knee softly bent -->
+    <path d="M300 250 L314 300 L308 335" stroke-width="9"/>
+    <path d="M308 335 L324 338" stroke-width="8"/>
     <!-- far leg (depth) -->
-    <path d="M292 262 L292 312 L292 345" stroke-width="8"/>
+    <path d="M290 252 L276 302 L282 337" stroke-width="8"/>
+    <path d="M282 337 L298 340" stroke-width="7"/>
   </g>
 </svg>
