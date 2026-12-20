@@ -182,8 +182,9 @@ jobs:
 
   apk-release:
     name: Android release APK (signed)
-    # Fork PRs do not receive secrets, so only run where they exist.
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Fork PRs do not receive secrets, so only run where they exist:
+    # push, workflow_dispatch and same-repository pull requests.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -208,7 +209,7 @@ jobs:
           key: ${{ runner.os }}-android-ndk-${{ env.ANDROID_NDK_VERSION }}
       - name: Accept Android licenses (AGP may fetch the NDK)
         run: yes | flutter doctor --android-licenses || true
-      - name: Decode release keystore and export signing env
+      - name: Validate signing secrets
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -216,22 +217,33 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "ANDROID_KEYSTORE_BASE64 secret is not set" >&2
-            exit 1
-          fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/irondial-release.jks"
-          {
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/irondial-release.jks"
-            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
-            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
-            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
-      - name: flutter build apk --release (with transient retry)
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name secret is not set"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Decode release keystore
         shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/irondial-release.jks"
+          chmod 600 "$RUNNER_TEMP/irondial-release.jks"
+      - name: Build and verify signed release APK (with transient retry)
+        shell: bash
+        env:
+          # Step-scoped only: the signing secrets do not leak into other steps.
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/irondial-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           for attempt in 1 2; do
-            if flutter build apk --release --build-number=${{ github.run_number }}; then
+            if tool/release_apk.sh build --build-number=${{ github.run_number }}; then
               exit 0
             fi
             if [ "$attempt" -eq 2 ]; then
@@ -240,12 +252,6 @@ jobs:
             echo "APK build failed (attempt $attempt/2); retrying after brief pause (handles transient sdkmanager EOF)"
             sleep 10
           done
-      - name: Verify signed release APK
-        shell: bash
-        run: |
-          set -o pipefail
-          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep lib/arm64-v8a/libiron_bridge.so
-          tool/release_apk.sh verify build/app/outputs/flutter-apk/app-release.apk
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
