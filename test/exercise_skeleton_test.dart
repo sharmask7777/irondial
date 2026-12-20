@@ -476,8 +476,8 @@ void main() {
     });
 
     testWidgets('non-pilot exercise still shows the diagram', (tester) async {
-      final ohp = _ex(id: 'seated_db_ohp', name: 'Seated DB Overhead Press');
-      await openSheet(tester, ohp);
+      final lsit = _ex(id: 'dip_bar_lsit_hold', name: 'Dip Bar L-Sit');
+      await openSheet(tester, lsit);
       expect(find.byType(ExerciseSkeleton), findsNothing);
       expect(find.byType(ExerciseDiagram), findsOneWidget);
       // Non-pilot keeps the diagram variant caption.

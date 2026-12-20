@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: parallel-bar knee raise start (supported on straight arms on
+       the 93 cm dip bars, legs hanging together, trunk braced). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- dip bars (93 cm) -->
+    <path d="M220 120 V352 M380 120 V352" stroke-width="9"/>
+    <path d="M180 120 H420" stroke-width="9"/>
+    <!-- figure supported on the bars: head between the arms, torso, legs hanging -->
+    <circle cx="300" cy="172" r="18"/>
+    <path d="M300 190 L300 260"/>
+    <path d="M300 260 L300 310 L300 345"/>
+    <!-- near arm straight up to the bar -->
+    <path d="M308 192 L322 122" stroke-width="9"/>
+    <!-- far arm (depth) -->
+    <path d="M292 192 L278 122" stroke-width="8"/>
+    <!-- far leg (depth) -->
+    <path d="M292 262 L292 312 L292 345" stroke-width="8"/>
+  </g>
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: seated hammer curl peak (85° pad, both arms curled with a
+       neutral grip, elbows pinned at the sides, no torso swing). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- 85° bench: upright back pad, seat, legs -->
+    <path d="M252 118 V280" stroke-width="14"/>
+    <path d="M252 280 H432" stroke-width="14"/>
+    <path d="M280 287 V345 M405 287 V345" stroke-width="8"/>
+    <!-- figure: head, torso, seated leg -->
+    <circle cx="282" cy="148" r="21"/>
+    <path d="M284 270 L278 178"/>
+    <path d="M284 270 L362 270 L367 345 L338 345"/>
+    <!-- near arm curled, elbow pinned -->
+    <path d="M278 186 L300 236 L338 206" stroke-width="9"/>
+    <path d="M342 198 L342 218" stroke-width="7"/>
+    <circle cx="342" cy="198" r="7" stroke-width="7"/>
+    <circle cx="342" cy="218" r="7" stroke-width="7"/>
+    <!-- far arm curled (depth) -->
+    <path d="M270 186 L292 238 L328 212" stroke-width="8"/>
+    <path d="M332 204 L332 224" stroke-width="6"/>
+    <circle cx="332" cy="204" r="6" stroke-width="6"/>
+    <circle cx="332" cy="224" r="6" stroke-width="6"/>
+  </g>
+</svg>

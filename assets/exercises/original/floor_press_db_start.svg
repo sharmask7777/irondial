@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: floor press start (supine on the floor, knees bent, upper arms
+       resting on the floor, one PowerBell per hand at chest height). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- figure supine on the floor: head, torso, bent legs -->
+    <circle cx="150" cy="330" r="20"/>
+    <path d="M180 335 L300 340"/>
+    <path d="M300 340 L370 275 L410 345"/>
+    <path d="M410 345 L435 345"/>
+    <!-- near arm: upper arm on the floor, forearm vertical, dumbbell at chest -->
+    <path d="M250 330 L292 345 L292 278" stroke-width="9"/>
+    <path d="M282 274 L302 274" stroke-width="7"/>
+    <circle cx="282" cy="274" r="7" stroke-width="7"/>
+    <circle cx="302" cy="274" r="7" stroke-width="7"/>
+    <!-- far arm (depth) -->
+    <path d="M258 332 L312 345 L312 282" stroke-width="8"/>
+    <path d="M302 278 L322 278" stroke-width="6"/>
+    <circle cx="302" cy="278" r="6" stroke-width="6"/>
+    <circle cx="322" cy="278" r="6" stroke-width="6"/>
+  </g>
+</svg>

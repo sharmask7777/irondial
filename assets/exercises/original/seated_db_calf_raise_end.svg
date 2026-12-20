@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: seated calf raise peak (flat bench, two PowerBells on the
+       mid-thighs, both heels raised onto the balls of the feet, knees fixed). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- flat bench -->
+    <path d="M210 282 H440" stroke-width="14"/>
+    <path d="M245 289 V345 M405 289 V345" stroke-width="8"/>
+    <!-- figure: head, torso; thighs ride up as the heels lift -->
+    <circle cx="330" cy="150" r="21"/>
+    <path d="M322 274 L326 178"/>
+    <path d="M322 274 L400 256 L403 322 L435 345 L403 345"/>
+    <!-- two PowerBells on the mid-thigh, lifted with the legs -->
+    <path d="M342 244 L362 244" stroke-width="7"/>
+    <circle cx="342" cy="244" r="7" stroke-width="7"/>
+    <circle cx="362" cy="244" r="7" stroke-width="7"/>
+    <path d="M372 244 L392 244" stroke-width="7"/>
+    <circle cx="372" cy="244" r="7" stroke-width="7"/>
+    <circle cx="392" cy="244" r="7" stroke-width="7"/>
+    <!-- arm resting on the thigh -->
+    <path d="M326 186 L352 218 L360 238" stroke-width="9"/>
+  </g>
+</svg>

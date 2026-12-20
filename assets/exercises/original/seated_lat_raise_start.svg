@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: seated lateral raise start (85° upright pad, one PowerBell
+       per hand resting beside the thighs, torso still). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- 85° bench: upright back pad, seat, legs -->
+    <path d="M252 118 V280" stroke-width="14"/>
+    <path d="M252 280 H432" stroke-width="14"/>
+    <path d="M280 287 V345 M405 287 V345" stroke-width="8"/>
+    <!-- figure: head, torso, seated leg -->
+    <circle cx="282" cy="148" r="21"/>
+    <path d="M284 270 L278 178"/>
+    <path d="M284 270 L362 270 L367 345 L338 345"/>
+    <!-- near arm hanging, dumbbell beside the thigh -->
+    <path d="M278 186 L300 234 L318 270" stroke-width="9"/>
+    <path d="M312 272 L332 272" stroke-width="7"/>
+    <circle cx="312" cy="272" r="7" stroke-width="7"/>
+    <circle cx="332" cy="272" r="7" stroke-width="7"/>
+    <!-- far arm hanging (depth) -->
+    <path d="M270 186 L292 236 L310 272" stroke-width="8"/>
+    <path d="M304 280 L324 280" stroke-width="6"/>
+    <circle cx="304" cy="280" r="6" stroke-width="6"/>
+    <circle cx="324" cy="280" r="6" stroke-width="6"/>
+  </g>
+</svg>

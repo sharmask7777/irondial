@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: inverted row (overhand) peak (chest pulled to the bar, elbows
+       driven back, body still straight from heels to head, overhand grip). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- bar frame (86 cm) -->
+    <path d="M140 210 V352 M460 210 V352" stroke-width="9"/>
+    <path d="M100 210 H500" stroke-width="9"/>
+    <!-- figure under the bar: heels -> body -> shoulder, chest pulled up -->
+    <path d="M130 345 L335 255"/>
+    <circle cx="360" cy="240" r="18"/>
+    <!-- near arm bent: shoulder -> elbow back -> hand on the bar -->
+    <path d="M335 255 L372 238 L340 212" stroke-width="9"/>
+    <!-- far arm (depth) -->
+    <path d="M327 257 L364 241 L332 214" stroke-width="8"/>
+  </g>
+</svg>

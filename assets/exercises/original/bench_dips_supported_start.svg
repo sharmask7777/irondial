@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: supported bench dip start (hands on the 79 cm low bar behind,
+       arms straight, hips lifted, legs extended with feet resting lightly on the floor). -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- low dip bar (79 cm) -->
+    <path d="M520 270 V352" stroke-width="9"/>
+    <path d="M400 270 H580" stroke-width="9"/>
+    <!-- figure facing left: head, torso, legs, feet on the floor -->
+    <circle cx="395" cy="185" r="18"/>
+    <path d="M424 195 L300 275"/>
+    <path d="M300 275 L215 310 L160 342"/>
+    <path d="M160 342 L135 342"/>
+    <!-- near arm straight down to the bar -->
+    <path d="M424 195 L430 268" stroke-width="9"/>
+    <!-- far arm (depth) -->
+    <path d="M416 197 L422 270" stroke-width="8"/>
+  </g>
+</svg>

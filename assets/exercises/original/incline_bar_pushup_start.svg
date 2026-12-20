@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: incline push-up start (hands on the 79 cm low dip bar,
+       rigid plank from toes, arms straight, knees unlocked). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- low dip bar (79 cm) -->
+    <path d="M470 270 V352" stroke-width="9"/>
+    <path d="M360 270 H560" stroke-width="9"/>
+    <!-- rigid plank: toes -> hip -> shoulder, head in line -->
+    <path d="M120 345 L280 275 L430 205"/>
+    <circle cx="455" cy="192" r="18"/>
+    <!-- near arm straight to the bar -->
+    <path d="M430 205 L450 268" stroke-width="9"/>
+    <!-- far arm (depth) -->
+    <path d="M422 207 L442 270" stroke-width="8"/>
+  </g>
+</svg>
