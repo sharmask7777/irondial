@@ -229,7 +229,7 @@ class _DataPortabilityActionsState
           onPressed: busy ? null : () => unawaited(_export(csv: false)),
           child: const Text('Export JSON'),
         ),
-        FilledButton.tonal(
+        OutlinedButton(
           key: ValueKey(_key('export-csv')),
           onPressed: busy ? null : () => unawaited(_export(csv: true)),
           child: const Text('Export CSV'),
