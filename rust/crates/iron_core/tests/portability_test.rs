@@ -518,6 +518,29 @@ fn test_non_finite_weight_rejected_and_db_unchanged() {
     assert_unchanged(&db, &snap);
 }
 
+/// Minimal RFC 4180 reader for one CSV line (quoted fields with doubled
+/// quotes). The flat set log never embeds a newline inside a field, so
+/// line-by-line parsing is enough.
+fn parse_csv_line(line: &str) -> Vec<String> {
+    let mut fields = Vec::new();
+    let mut field = String::new();
+    let mut in_quotes = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if in_quotes && chars.peek() == Some(&'"') => {
+                chars.next();
+                field.push('"');
+            }
+            '"' => in_quotes = !in_quotes,
+            ',' if !in_quotes => fields.push(std::mem::take(&mut field)),
+            _ => field.push(c),
+        }
+    }
+    fields.push(field);
+    fields
+}
+
 #[test]
 fn test_csv_export_headers_and_rows() {
     let db = IronDb::open_in_memory().unwrap();
@@ -527,13 +550,13 @@ fn test_csv_export_headers_and_rows() {
     let mut lines = csv.lines();
     assert_eq!(
         lines.next().unwrap(),
-        "session_id,started_at,ended_at,template_id,exercise_id,swapped_from_id,exercise_order,set_number,weight_lbs,reps,rir,is_warmup,completed_at,is_deload,is_express,perceived_fatigue,set_type,added_weight_lbs,rest_before_sec,set_duration_sec,rep_segments"
+        "session_id,started_at,ended_at,template_id,exercise_id,swapped_from_id,exercise_order,set_number,weight_lbs,reps,rir,is_warmup,completed_at,is_deload,is_express,perceived_fatigue,set_type,added_weight_lbs,rest_before_sec,set_duration_sec,rep_segments,exercise_name,template_name"
     );
 
     let rows: Vec<Vec<&str>> = lines.map(|line| line.split(',').collect()).collect();
     assert_eq!(rows.len(), 3, "one flat row per set, warmups included");
     for row in &rows {
-        assert_eq!(row.len(), 21, "row must have 21 fields: {row:?}");
+        assert_eq!(row.len(), 23, "row must have 23 fields: {row:?}");
         assert_eq!(row[0], "session-export-1");
         assert_eq!(row[2], "2026-12-14T11:00:00Z");
         assert_eq!(row[3], "push_a");
@@ -548,17 +571,95 @@ fn test_csv_export_headers_and_rows() {
     assert_eq!(warmup[4], "flat_db_press");
     assert_eq!(warmup[5], "", "no swap origin on the warmup row");
     assert_eq!(warmup[8].parse::<f64>().unwrap(), 10.0);
+    assert_eq!(warmup[21], "Flat Dumbbell Bench Press");
+    assert_eq!(warmup[22], "Push A");
 
     // Swapped working row carries its origin.
     let swapped = rows.iter().find(|row| row[4] == "floor_press_db").unwrap();
     assert_eq!(swapped[5], "flat_db_press");
     assert_eq!(swapped[8].parse::<f64>().unwrap(), 25.0);
     assert_eq!(swapped[11], "false");
+    assert_eq!(swapped[21], "Dumbbell Floor Press");
+
+    let chest_dips = rows.iter().find(|row| row[4] == "chest_dips").unwrap();
+    assert_eq!(chest_dips[21], "Chest Dips (Forward Lean)");
 
     // Empty DB: header only.
     let empty = IronDb::open_in_memory().unwrap();
     let csv = export_csv(&empty).unwrap();
     assert_eq!(csv.lines().count(), 1);
+}
+
+#[test]
+fn test_csv_export_unknown_ids_render_empty_names() {
+    let db = IronDb::open_in_memory().unwrap();
+    let mut session = sample_session();
+    session.id = "session-ghost-ids".to_string();
+    session.template_id = "ghost_template".to_string();
+    db.create_session(&session).unwrap();
+    let mut sets = sample_sets();
+    let mut set = sets.remove(0);
+    set.id = "set-ghost-1".to_string();
+    set.session_id = session.id.clone();
+    set.exercise_id = "ghost_exercise".to_string();
+    db.log_set(&set).unwrap();
+
+    let csv = export_csv(&db).unwrap();
+    let row: Vec<&str> = csv.lines().nth(1).unwrap().split(',').collect();
+    assert_eq!(row.len(), 23);
+    assert_eq!(row[21], "", "unknown exercise id renders an empty name");
+    assert_eq!(row[22], "", "unknown template id renders an empty title");
+}
+
+#[test]
+fn test_csv_export_quotes_fields_with_commas_and_quotes() {
+    use iron_core::models::{RepSegment, SetType};
+
+    let db = IronDb::open_in_memory().unwrap();
+    db.create_session(&sample_session()).unwrap();
+    let mut set = sample_sets().remove(0);
+    set.id = "set-escaped-1".to_string();
+    set.is_warmup = false;
+    set.set_type = SetType::Working;
+    // Two segments make the JSON rep_segments field contain both commas
+    // and double quotes, exercising RFC 4180 quoting.
+    set.rep_segments = vec![
+        RepSegment {
+            weight_lbs: 20.0,
+            added_weight_lbs: None,
+            reps: 8,
+            failed_reps: 0,
+            break_after_sec: Some(60),
+        },
+        RepSegment {
+            weight_lbs: 15.0,
+            added_weight_lbs: Some(2.5),
+            reps: 4,
+            failed_reps: 1,
+            break_after_sec: None,
+        },
+    ];
+    db.log_set(&set).unwrap();
+
+    let csv = export_csv(&db).unwrap();
+    let line = csv.lines().nth(1).unwrap();
+    assert!(
+        line.contains("\"["),
+        "rep_segments field must be quoted: {line}"
+    );
+
+    let row = parse_csv_line(line);
+    assert_eq!(
+        row.len(),
+        23,
+        "23 logical fields despite quoted commas: {row:?}"
+    );
+    let expected = serde_json::to_string(&set.rep_segments).unwrap();
+    assert_eq!(row[20], expected, "quoted JSON round-trips unchanged");
+    assert!(row[20].contains(','));
+    assert!(row[20].contains('"'));
+    // The raw field is the JSON with every quote doubled.
+    assert!(line.contains(&expected.replace('"', "\"\"")));
 }
 
 #[test]

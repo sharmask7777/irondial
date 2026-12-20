@@ -9,9 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/regimen.dart';
 import '../../core/tracker_dates.dart';
 import '../../core/weight_format.dart';
+import '../../providers/portability.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/powerbell_dial.dart';
+import 'data_backup_section.dart';
 
 /// Sanitize raw dial-increment values for saving (pure/testable):
 /// drop non-finite and <= 0 values, clamp each survivor into
@@ -69,6 +71,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _loading = true;
   String? _loadError;
 
+  /// True while an import-triggered reload is in flight; Save stays
+  /// disabled so pre-import editor values can never overwrite the
+  /// imported settings.
+  bool _reloading = false;
+
+  /// A second import arrived while [_reloading]: reload once more
+  /// after the current load finishes instead of racing it.
+  bool _reloadQueued = false;
+
   rust.WeightUnit _unit = rust.WeightUnit.lbs;
   final TextEditingController _bodyweightController = TextEditingController();
   rust.SplitMode _split = rust.SplitMode.fourDay;
@@ -113,10 +124,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _load() async {
+    // A reload (e.g. after an import) must be able to recover from a
+    // previous failed load: without clearing the error the error view
+    // would stay up even when this attempt succeeds.
+    if (_loadError != null) {
+      setState(() => _loadError = null);
+    }
     try {
       final settings = await ref.read(ironDialRepositoryProvider).getSettings();
       if (!mounted) return;
       setState(() {
+        _loadError = null;
         _unit = settings.unit;
         _bodyweightController.text = displayWeightForUnit(
           settings.bodyweightLbs,
@@ -144,6 +162,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// Reload after another screen (or this one) imported a backup.
+  ///
+  /// Import REPLACES the whole DB, so the editor must not keep
+  /// pre-import values: Save is disabled until the reload completes
+  /// (a Save tapped in between would overwrite the imported settings).
+  Future<void> _reloadAfterImport() async {
+    if (_reloading) {
+      _reloadQueued = true;
+      return;
+    }
+    setState(() => _reloading = true);
+    do {
+      _reloadQueued = false;
+      await _load();
+    } while (_reloadQueued && mounted);
+    if (!mounted) return;
+    setState(() => _reloading = false);
   }
 
   /// [values] are canonical lbs; each field displays them converted
@@ -379,6 +416,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Import (from Settings or History) replaced the DB: reload the form
+    // before a Save can write pre-import values back over it.
+    ref.listen(importEpochProvider, (previous, next) {
+      unawaited(_reloadAfterImport());
+    });
     final deloadQueued = ref.watch(manualDeloadProvider);
     final templatesAsync = ref.watch(templatesProvider);
     final allTemplates =
@@ -785,9 +827,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 24),
                 FilledButton(
                   key: const ValueKey('settings-save'),
-                  onPressed: _save,
+                  onPressed: _reloading ? null : _save,
                   child: const Text('Save settings'),
                 ),
+                const SizedBox(height: 24),
+                const DataBackupSection(),
                 const SizedBox(height: 24),
               ],
             ),

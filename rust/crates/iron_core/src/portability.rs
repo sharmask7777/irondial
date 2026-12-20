@@ -98,7 +98,7 @@ use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Backup format version written by `export_backup` (v3 adds rep segments,
 /// rest persistence, and the regimen settings fields `rotation_order` and
@@ -124,11 +124,19 @@ const SLEEP_TARGET_MAX_MINUTES: u16 = 1440;
 /// ordering numbers, load/reps/RIR, warmup flag, completion time), then
 /// the session-level flags repeated on every row (`is_deload`,
 /// `is_express`, `perceived_fatigue`) so each flat row is self-contained
-/// for spreadsheet pivots.
+/// for spreadsheet pivots, and finally the catalog-resolved names
+/// (`exercise_name`, `template_name`).
+///
+/// The format is append-only: existing columns keep their exact position
+/// and meaning, so positional consumers (spreadsheets, scripts) keep
+/// every index they already rely on. An id missing from the stored
+/// catalog renders as an empty field (never the raw id, never a
+/// placeholder).
 pub const CSV_HEADER: &str = "session_id,started_at,ended_at,template_id,exercise_id,\
      swapped_from_id,exercise_order,set_number,weight_lbs,reps,rir,is_warmup,\
      completed_at,is_deload,is_express,perceived_fatigue,\
-     set_type,added_weight_lbs,rest_before_sec,set_duration_sec,rep_segments";
+     set_type,added_weight_lbs,rest_before_sec,set_duration_sec,rep_segments,\
+     exercise_name,template_name";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PortabilityError {
@@ -869,8 +877,11 @@ fn invalid(message: impl Into<String>) -> PortabilityError {
 /// (`started_at`, `ended_at`, `template_id`, `is_deload`, `is_express`,
 /// `perceived_fatigue`) are repeated on each of the session's rows;
 /// absent optionals (`ended_at`, `swapped_from_id`, `perceived_fatigue`)
-/// render as empty fields. Fields containing commas, quotes or newlines
-/// are quoted per RFC 4180.
+/// render as empty fields. The trailing `exercise_name` / `template_name`
+/// columns resolve the opaque ids through the stored catalog
+/// (`list_exercises` / `list_templates`), once per export; ids missing
+/// from the catalog render empty. Fields containing commas, quotes or
+/// newlines are quoted per RFC 4180.
 ///
 /// # Errors
 ///
@@ -878,6 +889,17 @@ fn invalid(message: impl Into<String>) -> PortabilityError {
 /// serializing the backup/CSV, or parsing/validating an imported
 /// backup fails.
 pub fn export_csv(db: &IronDb) -> PortabilityResult<String> {
+    let exercise_names: HashMap<String, String> = db
+        .list_exercises()?
+        .into_iter()
+        .map(|exercise| (exercise.id, exercise.name))
+        .collect();
+    let template_titles: HashMap<String, String> = db
+        .list_templates()?
+        .into_iter()
+        .map(|template| (template.id, template.title))
+        .collect();
+
     let mut sessions = db.list_sessions()?;
     sessions.sort_by(|a, b| {
         a.started_at
@@ -916,6 +938,14 @@ pub fn export_csv(db: &IronDb) -> PortabilityResult<String> {
                 set.rest_before_sec.map_or_default(|sec| sec.to_string()),
                 set.set_duration_sec.map_or_default(|sec| sec.to_string()),
                 serde_json::to_string(&set.rep_segments).unwrap_or_default(),
+                exercise_names
+                    .get(&set.exercise_id)
+                    .cloned()
+                    .unwrap_or_default(),
+                template_titles
+                    .get(&session.template_id)
+                    .cloned()
+                    .unwrap_or_default(),
             ];
             out.push('\n');
             out.push_str(
