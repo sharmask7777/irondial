@@ -25,8 +25,7 @@ class ExerciseGuide {
   final List<String> mistakes;
 
   /// Caption for B-grade/variant diagrams, or null when the diagram
-  /// matches IronDial's setup. [dip_bar_leg_raise] carries the
-  /// honest no-asset note.
+  /// matches IronDial's setup.
   final String? diagramVariantNote;
 
   /// Capitalized eccentric-phase verb phrase (sentence-initial),
@@ -464,7 +463,7 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
       '✗ Arching off the pad or swinging the weight — brace your torso against the pad and isolate the elbows.',
       '✗ Bending at the shoulders — pin your upper arms and move only your forearms.',
     ],
-    diagramVariantNote: 'One arm shown in the diagram; IronDial cups a single PowerBell overhead with both hands.',
+    diagramVariantNote: 'One arm shown, and the torso is pitched forward on a flat bench (no 85° upright pad); IronDial cups a single PowerBell overhead with both hands and braces its torso upright against the pad.',
     eccentricVerb: 'Lower behind your head',
     concentricVerb: 'Extend',
   ),
@@ -508,7 +507,7 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
       '✗ Bending at the hips or pushing through your knees — keep legs straight with a soft micro-bend and heels on the floor.',
       '✗ Shortening the reps — row your chest to the bar, then lower fully.',
     ],
-    diagramVariantNote: 'Single still shows both row positions side by side under a bar; the grip shown is supinated, matching this variant.',
+    diagramVariantNote: 'Shared single still with the overhand row showing both positions side by side; use the underhand grip in the steps.',
     eccentricVerb: 'Lower',
     concentricVerb: 'Row',
   ),

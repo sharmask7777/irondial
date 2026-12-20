@@ -232,11 +232,11 @@ void main() {
       expect(kExerciseGuides['cs_db_row_wide']!.diagramVariantNote, isNotNull);
       expect(
         kExerciseGuides['inv_row_underhand']!.diagramVariantNote,
-        contains('supinated'),
+        contains('underhand'),
       );
       expect(
         kExerciseGuides['seated_oh_tri_ext']!.diagramVariantNote,
-        contains('single'),
+        allOf(contains('single'), contains('torso')),
       );
       // Exact-match diagrams carry no variant note.
       expect(kExerciseGuides['flat_db_press']!.diagramVariantNote, isNull);
