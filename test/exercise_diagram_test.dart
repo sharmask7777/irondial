@@ -2,6 +2,7 @@
 // material_ui (same widget library, new package); see pubspec.yaml.
 import 'dart:io';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/app/theme.dart';
 import 'package:irondial/core/exercise_guides.dart';
@@ -83,6 +84,22 @@ Widget _host(
 double _opacity(WidgetTester tester, String key) =>
     tester.widget<Opacity>(find.byKey(ValueKey(key))).opacity;
 
+/// Collects the semantics nodes under the diagram.
+List<SemanticsNode> _diagramSemanticsNodes(WidgetTester tester) {
+  final root = tester.semantics.find(find.byType(ExerciseDiagram));
+  final found = <SemanticsNode>[];
+  void visit(SemanticsNode node) {
+    found.add(node);
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+
+  visit(root);
+  return found;
+}
+
 /// Reads provenance.csv. Widget tests run with the package root as
 /// the working directory, and the file ships with the repo (and is
 /// bundled in no asset bundle, so read it from disk directly —
@@ -98,27 +115,30 @@ void main() {
         'assets/exercises/cc/flat_db_press_start.svg',
         'assets/exercises/cc/flat_db_press_end.svg',
       ]);
+      // floor press has its own floor-supported pair now.
+      expect(diagramAssetFor('floor_press_db')?.files, [
+        'assets/exercises/original/floor_press_db_start.svg',
+        'assets/exercises/original/floor_press_db_end.svg',
+      ]);
       // Shared files are referenced, not duplicated.
-      expect(
-        diagramAssetFor('floor_press_db')?.files,
-        diagramAssetFor('flat_db_press')?.files,
-      );
       expect(
         diagramAssetFor('cs_db_row_wide')?.files,
         diagramAssetFor('cs_db_row_neutral')?.files,
       );
+      // The inverted rows split: overhand is an authored pair, underhand
+      // keeps the single still.
       expect(
         diagramAssetFor('inv_row_underhand')?.files,
-        diagramAssetFor('inv_row_overhand')?.files,
+        isNot(diagramAssetFor('inv_row_overhand')?.files),
       );
-      // cs rows are svg_pair kind but PNG files (extension drives render).
+      // cs rows share one SVG pair.
       final cs = diagramAssetFor('cs_db_row_neutral')!;
       expect(cs.kind, DiagramAssetKind.pair);
-      expect(cs.files.first, endsWith('.png'));
-      // leg raise: gif kind, no vendored file.
+      expect(cs.files.first, endsWith('.svg'));
+      // leg raise: authored pair, no placeholder.
       final leg = diagramAssetFor('dip_bar_leg_raise')!;
-      expect(leg.kind, DiagramAssetKind.gif);
-      expect(leg.files, isEmpty);
+      expect(leg.kind, DiagramAssetKind.pair);
+      expect(leg.files, hasLength(2));
       // All 33 guide ids resolve.
       for (final id in kExerciseGuides.keys) {
         expect(diagramAssetFor(id), isNotNull, reason: id);
@@ -208,20 +228,17 @@ void main() {
       );
     });
 
-    testWidgets('png pair (cs row) crossfades by extension, not kind', (
-      tester,
-    ) async {
+    testWidgets('cs row pair crossfades', (tester) async {
       await tester.pumpWidget(_host(ExerciseDiagram(exercise: _csRow)));
       await tester.pump();
-      expect(find.byType(Image), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('diagram-start-image')), findsOneWidget);
+      expect(find.byKey(const ValueKey('diagram-end-image')), findsOneWidget);
       expect(find.byKey(const ValueKey('howto-playpause')), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 2000)); // 4s total
       expect(_opacity(tester, 'diagram-end-opacity'), greaterThan(0.2));
     });
 
-    testWidgets('shared floor-press pair renders flat press files', (
-      tester,
-    ) async {
+    testWidgets('floor press renders its own pair', (tester) async {
       await tester.pumpWidget(_host(ExerciseDiagram(exercise: _floorPress)));
       await tester.pump();
       expect(find.byKey(const ValueKey('diagram-start-image')), findsOneWidget);
@@ -271,21 +288,20 @@ void main() {
       expect(find.text('Follow the steps below'), findsNothing);
     });
 
-    testWidgets('inverted-row single still has no transport', (tester) async {
+    testWidgets('inverted-row overhand pair has transport', (tester) async {
       await tester.pumpWidget(_host(ExerciseDiagram(exercise: _invRow)));
       await tester.pump();
-      expect(find.byType(Image), findsOneWidget);
-      expect(find.byKey(const ValueKey('howto-playpause')), findsNothing);
+      expect(find.byKey(const ValueKey('diagram-start-image')), findsOneWidget);
+      expect(find.byKey(const ValueKey('howto-playpause')), findsOneWidget);
     });
 
-    testWidgets('leg_raise gif with no file renders placeholder text', (
-      tester,
-    ) async {
+    testWidgets('leg_raise pair renders both positions', (tester) async {
       await tester.pumpWidget(_host(ExerciseDiagram(exercise: _legRaise)));
       await tester.pump();
-      expect(find.textContaining('Follow the steps'), findsWidgets);
-      expect(find.byKey(const ValueKey('howto-playpause')), findsNothing);
-      expect(find.byType(Image), findsNothing);
+      expect(find.byKey(const ValueKey('diagram-start-image')), findsOneWidget);
+      expect(find.byKey(const ValueKey('diagram-end-image')), findsOneWidget);
+      expect(find.textContaining('Follow the steps'), findsNothing);
+      expect(find.byKey(const ValueKey('howto-playpause')), findsOneWidget);
     });
 
     testWidgets('unknown pose key renders placeholder, never blank/error', (
@@ -308,7 +324,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.dark,
           home: Scaffold(
-            body: Center(child: ExerciseDiagram(exercise: _legRaise)),
+            body: Center(child: ExerciseDiagram(exercise: _unknown)),
           ),
         ),
       );
@@ -377,6 +393,75 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(Image), findsOneWidget);
     });
+
+    testWidgets('reduced motion tap toggle exposes button semantics', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _host(ExerciseDiagram(exercise: _flatPress), disableAnimations: true),
+      );
+      await tester.pump();
+      Semantics toggle() => tester.widget<Semantics>(
+        find.byKey(const ValueKey('diagram-tap-semantics')),
+      );
+      expect(toggle().properties.button, isTrue);
+      expect(toggle().properties.value, 'Start position');
+      expect(toggle().properties.hint, contains('end position'));
+
+      // The toggle's own value names the shown frame; the child image
+      // labels must not be announced on top of it.
+      var nodes = _diagramSemanticsNodes(tester);
+      expect(
+        nodes.map((node) => node.label),
+        contains('Flat Dumbbell Bench Press diagram'),
+      );
+      expect(
+        nodes.map((node) => node.label),
+        isNot(contains('Flat Dumbbell Bench Press start position')),
+      );
+      expect(nodes.map((node) => node.value), contains('Start position'));
+
+      await tester.tap(find.byKey(const ValueKey('diagram-tap-area')));
+      await tester.pump();
+      expect(toggle().properties.value, 'End position');
+      expect(toggle().properties.hint, contains('start position'));
+      nodes = _diagramSemanticsNodes(tester);
+      expect(
+        nodes.map((node) => node.label),
+        isNot(contains('Flat Dumbbell Bench Press end position')),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('reduced motion non-animatable pair: peak, no toggle', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final iso = _ex(
+        id: 'flat_db_press',
+        name: 'Flat Dumbbell Bench Press',
+        tempo: 'Isometric',
+      );
+      await tester.pumpWidget(
+        _host(ExerciseDiagram(exercise: iso), disableAnimations: true),
+      );
+      await tester.pump();
+      // Isometric tempo has no cycle: the static peak shows and there
+      // is no start/end toggle to advertise over it.
+      expect(_opacity(tester, 'diagram-start-opacity'), 0);
+      expect(_opacity(tester, 'diagram-end-opacity'), 1);
+      expect(find.byKey(const ValueKey('diagram-tap-semantics')), findsNothing);
+      expect(
+        _diagramSemanticsNodes(tester).map((node) => node.label),
+        isNot(contains('Flat Dumbbell Bench Press start position')),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('diagram-tap-area')));
+      await tester.pump();
+      expect(_opacity(tester, 'diagram-end-opacity'), 1);
+      handle.dispose();
+    });
   });
 
   group('semantics', () {
@@ -389,6 +474,58 @@ void main() {
         find.bySemanticsLabel('Flat Dumbbell Bench Press diagram'),
         findsWidgets,
       );
+    });
+
+    testWidgets('only the visible crossfade layer stays in semantics', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_host(ExerciseDiagram(exercise: _flatPress)));
+      await tester.pump();
+
+      Iterable<String> labels() =>
+          _diagramSemanticsNodes(tester).map((node) => node.label);
+
+      expect(labels(), contains('Flat Dumbbell Bench Press start position'));
+      expect(
+        labels(),
+        isNot(contains('Flat Dumbbell Bench Press end position')),
+      );
+
+      // 3s into the 5s period: end opacity 0.6, start opacity 0.4.
+      await tester.pump(const Duration(seconds: 3));
+      expect(labels(), contains('Flat Dumbbell Bench Press end position'));
+      expect(
+        labels(),
+        isNot(contains('Flat Dumbbell Bench Press start position')),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('at the 0.5 crossfade boundary exactly one layer is kept', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_host(ExerciseDiagram(exercise: _flatPress)));
+      await tester.pump();
+      // Half of the 5s period: both layers are at opacity 0.5.
+      await tester.pump(const Duration(milliseconds: 2500));
+      expect(_opacity(tester, 'diagram-start-opacity'), closeTo(0.5, 0.001));
+      expect(_opacity(tester, 'diagram-end-opacity'), closeTo(0.5, 0.001));
+
+      final labels = _diagramSemanticsNodes(tester)
+          .map((node) => node.label)
+          .toList();
+      final hasStart = labels.contains(
+        'Flat Dumbbell Bench Press start position',
+      );
+      final hasEnd = labels.contains('Flat Dumbbell Bench Press end position');
+      expect(
+        hasStart ^ hasEnd,
+        isTrue,
+        reason: 'a 0.5/0.5 crossfade must announce exactly one frame',
+      );
+      handle.dispose();
     });
   });
 

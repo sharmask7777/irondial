@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: parallel-bar knee raise peak (side view, still supported on
+       straight arms on the 93 cm dip bars, pelvis curled up and knees lifted toward the
+       chest, no swing). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- dip bars (93 cm): near bar with posts, far bar thinner behind it -->
+    <path d="M240 222 V352 M360 222 V352" stroke-width="9"/>
+    <path d="M200 222 H400" stroke-width="9"/>
+    <path d="M215 222 H385" stroke-width="7"/>
+    <!-- figure supported above the bars: head, torso, pelvis curled up -->
+    <circle cx="300" cy="140" r="18"/>
+    <path d="M300 158 L300 248"/>
+    <!-- near arm straight down, hand pressing on the near bar -->
+    <path d="M308 168 L322 222" stroke-width="9"/>
+    <circle cx="322" cy="222" r="6" stroke-width="6"/>
+    <!-- far arm (depth), hand on the far bar -->
+    <path d="M292 168 L278 222" stroke-width="8"/>
+    <circle cx="278" cy="222" r="5" stroke-width="5"/>
+    <!-- near leg tucked: thigh up toward the chest, shin hanging below the knee -->
+    <path d="M300 248 L346 238 L334 292" stroke-width="9"/>
+    <path d="M334 292 L340 308" stroke-width="8"/>
+    <!-- far leg (depth) -->
+    <path d="M290 250 L336 240 L324 294" stroke-width="8"/>
+    <path d="M324 294 L330 310" stroke-width="7"/>
+  </g>
+</svg>

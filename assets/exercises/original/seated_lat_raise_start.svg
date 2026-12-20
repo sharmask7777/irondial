@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: seated lateral raise start, front view (85° upright pad,
+       one PowerBell per hand resting beside the thighs, torso still). Project-owned. -->
+  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 352 H560" stroke-width="4"/>
+    <!-- 85° bench seen from the front: back pad behind the torso, seat, legs -->
+    <path d="M258 262 V112 H342 V262" stroke-width="10"/>
+    <path d="M228 266 H372" stroke-width="14"/>
+    <path d="M240 273 V345 M360 273 V345" stroke-width="8"/>
+    <!-- figure: head, torso, shoulders -->
+    <circle cx="300" cy="128" r="20"/>
+    <path d="M300 148 L300 256"/>
+    <path d="M274 170 H326"/>
+    <!-- left arm hanging beside the thigh, dumbbell at the hand -->
+    <path d="M274 170 L262 205 L258 238" stroke-width="9"/>
+    <path d="M248 240 H268" stroke-width="7"/>
+    <circle cx="248" cy="240" r="7" stroke-width="7"/>
+    <circle cx="268" cy="240" r="7" stroke-width="7"/>
+    <!-- right arm hanging beside the thigh -->
+    <path d="M326 170 L338 205 L342 238" stroke-width="9"/>
+    <path d="M332 240 H352" stroke-width="7"/>
+    <circle cx="332" cy="240" r="7" stroke-width="7"/>
+    <circle cx="352" cy="240" r="7" stroke-width="7"/>
+    <!-- seated legs: thighs foreshortened toward the viewer, shins down, feet on the floor -->
+    <path d="M294 256 L274 292 L270 340" stroke-width="9"/>
+    <path d="M270 345 H290" stroke-width="8"/>
+    <path d="M306 256 L326 292 L330 340" stroke-width="9"/>
+    <path d="M330 345 H350" stroke-width="8"/>
+  </g>
+</svg>

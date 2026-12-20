@@ -215,31 +215,28 @@ void main() {
     });
 
     test('diagram variant notes mirror provenance mismatches only', () {
-      expect(
-        kExerciseGuides['dip_bar_leg_raise']!.diagramVariantNote,
-        contains('No diagram yet'),
-      );
-      expect(
-        kExerciseGuides['seated_lat_raise']!.diagramVariantNote,
-        contains('Standing'),
-      );
-      expect(
-        kExerciseGuides['seated_db_ohp']!.diagramVariantNote,
-        contains('dumbbells'),
-      );
+      // Replaced media now matches IronDial's setup exactly.
+      expect(kExerciseGuides['dip_bar_leg_raise']!.diagramVariantNote, isNull);
+      expect(kExerciseGuides['seated_lat_raise']!.diagramVariantNote, isNull);
+      expect(kExerciseGuides['seated_db_ohp']!.diagramVariantNote, isNull);
+      expect(kExerciseGuides['floor_press_db']!.diagramVariantNote, isNull);
       expect(
         kExerciseGuides['dip_bar_lsit_hold']!.diagramVariantNote,
         contains('dip bars'),
       );
-      expect(kExerciseGuides['floor_press_db']!.diagramVariantNote, isNotNull);
+      // Shared or residual-variant diagrams keep an honest note.
       expect(
         kExerciseGuides['cs_db_row_neutral']!.diagramVariantNote,
         isNotNull,
       );
       expect(kExerciseGuides['cs_db_row_wide']!.diagramVariantNote, isNotNull);
       expect(
+        kExerciseGuides['inv_row_underhand']!.diagramVariantNote,
+        contains('underhand'),
+      );
+      expect(
         kExerciseGuides['seated_oh_tri_ext']!.diagramVariantNote,
-        contains('single'),
+        allOf(contains('single'), contains('torso')),
       );
       // Exact-match diagrams carry no variant note.
       expect(kExerciseGuides['flat_db_press']!.diagramVariantNote, isNull);

@@ -25,29 +25,23 @@ Attribution-ShareAlike 4.0 International Public License" — and the
 GitHub API reports the repo licence as `CC-BY-SA-4.0`. GitHub-sourced
 Everkinetic files below are therefore **CC BY-SA 4.0**.
 
-Two exceptions, recorded per-row in `provenance.csv`, where the GitHub
+One exception, recorded per-row in `provenance.csv`, where the GitHub
 `dist/` set has no usable file and the Commons CC BY-SA 3.0 copy of the
 same Everkinetic artwork is used instead:
 
 - `seated_arnold_press` — GitHub dist contains no Arnold-press SVG
   (PNG only); Commons `File:Arnold_press_1.svg` / `_2.svg` used.
-- `cs_db_row_*.png` (shared by `cs_db_row_neutral` and `cs_db_row_wide`) —
-  Commons PNG renders `File:Bent-over-rear-delt-row-with-head-on-bench-1.png`
-  / `-2.png`; no GitHub dist equivalent poses this head-supported row.
 
 ## Per-source credits
 
 ### Everkinetic (Greg Priday) — CC BY-SA 4.0 (GitHub) / 3.0 (Commons noted above)
 
 Start/end SVG pairs for: flat DB press, incline DB press, chest dips,
-upright tricep dips, bench dips, DB flyes, seated two-arm DB triceps
-extension, DB bent-arm pullover, bent-over rear deltoid raise with head
-on bench (rear-delt fly), alternating incline curl, hammer curl, front
-DB raise, seated military press, lateral DB raises, shoulder shrugs,
-seated one-leg calf raise, spider curl with barbell, push-ups. Licence:
-<https://creativecommons.org/licenses/by-sa/4.0/> (3.0 copies:
-<https://creativecommons.org/licenses/by-sa/3.0/>). Sources are listed
-per exercise in `provenance.csv`.
+upright tricep dips, DB flyes, DB bent-arm pullover, alternating incline
+curl, seated one-arm overhead DB triceps extension, prone incline DB
+curl. Licence: <https://creativecommons.org/licenses/by-sa/4.0/> (3.0
+copies: <https://creativecommons.org/licenses/by-sa/3.0/>). Sources are
+listed per exercise in `provenance.csv`.
 
 ### BandiSW — CC BY-SA 4.0
 
@@ -57,8 +51,8 @@ per exercise in `provenance.csv`.
 
 ### Gavru (via wger) — CC BY-SA 4.0
 
-Inverted-row still (both positions in one image) for `inv_row_overhand`
-and `inv_row_underhand` (shared), from the wger API
+Inverted-row still (both positions in one image) for
+`inv_row_underhand`, from the wger API
 (exercise 1198, image `864906ac-4ac7-4e52-a886-c6bb97950a9f.jpg`):
 <https://wger.de/media/exercise-images/1198/864906ac-4ac7-4e52-a886-c6bb97950a9f.jpg>
 
@@ -69,28 +63,54 @@ artwork, authored for this project because no freely licensed matching
 diagram exists, and dedicated under **CC BY-SA 4.0** to sit beside the
 Everkinetic set:
 
+- `bench_dips_supported_start.svg` / `_end.svg` — supported bench dip
+  with the feet resting lightly on the floor.
+- `cs_db_row_start.svg` / `_end.svg` — prone chest-supported row on a
+  30° bench (shared by the neutral- and wide-grip rows).
+- `cs_rear_delt_fly_start.svg` / `_end.svg` — prone chest-supported
+  rear delt fly on a 30° bench.
 - `dead_bug_bench_start.svg` / `_end.svg` — supine-on-bench dead-bug
   start/peak stick diagrams.
+- `dip_bar_leg_raise_start.svg` / `_end.svg` — knee raise supported on
+  straight arms on the parallel dip bars (replacing the dropped GIF).
 - `flat_db_skullcrusher_start.svg` / `_end.svg` — flat DB skullcrusher
   with upper arms stabilized vertical and only the forearms hinging at
   the elbows (replaces Everkinetic 0181, which showed shoulder drift).
-- `standing_hip_extension_start.svg` / `_end.svg` — wall-supported
-  standing straight-leg hip extension with a single PowerBell held
-  against the back of the working thigh (start leg down; end leg
-  extended straight back).
+- `floor_press_db_start.svg` / `_end.svg` — floor-supported dumbbell
+  press with the upper arms resting on the floor at the bottom.
+- `incline_bar_pushup_start.svg` / `_end.svg` — push-up with hands on
+  the 79 cm low dip bar, rigid plank from toes.
+- `inv_row_overhand_start.svg` / `_end.svg` — inverted row with an
+  overhand grip under the 86 cm bar.
+- `quad_set_start.svg` / `_end.svg` — bodyweight isometric quad set with a
+  towel under the knee (start leg hovering relaxed; end knee pressed down
+  straight into the towel).
+- `seated_db_calf_raise_start.svg` / `_end.svg` — seated two-leg calf
+  raise with one PowerBell on each mid-thigh.
+- `seated_db_ohp_start.svg` / `_end.svg` — seated overhead press on the
+  85° pad with one PowerBell per hand.
+- `seated_db_shrug_start.svg` / `_end.svg` — seated dumbbell shrug on
+  the bench edge with a 2-second peak squeeze.
+- `seated_front_raise_start.svg` / `_end.svg` — seated two-arm front
+  raise on the 85° pad.
+- `seated_hammer_curl_start.svg` / `_end.svg` — seated neutral-grip
+  hammer curl on the 85° pad.
+- `seated_lat_raise_start.svg` / `_end.svg` — seated lateral raise on
+  the 85° pad (front view so the lateral abduction is visible).
 - `side_lying_hip_abduction_start.svg` / `_end.svg` — side-lying
   straight-knee hip abduction with a light single PowerBell on the outer
   thigh (start legs stacked; end top leg raised straight toward the
   ceiling).
-- `straight_leg_raise_start.svg` / `_end.svg` — bodyweight supine
-  straight-leg raise on the floor with the knee locked straight (start
-  leg low; end leg lifted from the hip).
-- `quad_set_start.svg` / `_end.svg` — bodyweight isometric quad set with a
-  towel under the knee (start leg hovering relaxed; end knee pressed down
-  straight into the towel).
 - `standing_calf_raise_start.svg` / `_end.svg` — standing straight-knee
   calf raise holding a PowerBell pair at the sides (start feet flat; end
   risen onto the balls of the feet).
+- `standing_hip_extension_start.svg` / `_end.svg` — wall-supported
+  standing straight-leg hip extension with a single PowerBell held
+  against the back of the working thigh (start leg down; end leg
+  extended straight back).
+- `straight_leg_raise_start.svg` / `_end.svg` — bodyweight supine
+  straight-leg raise on the floor with the knee locked straight (start
+  leg low; end leg lifted from the hip).
 
 ### Cooldown stretches (`assets/exercises/cooldown/`)
 
@@ -106,15 +126,18 @@ Original start/end SVG pairs authored for the cooldown checklist under **CC BY-S
   extensor stretch (start palm-forward flexor stretch; end palm-inward
   extensor stretch).
 
-## Deliberately not vendored (see provenance.csv variant notes)
+## Considered but not vendored
+
+Where no suitable freely licensed source existed, an IronDial original now
+covers the exercise (see the Originals list above):
 
 - `dip_bar_leg_raise`: the Commons `Legraises.gif` by Wensceslao
   (CC BY-SA 4.0) was downloaded and inspected frame-by-frame — it shows
-  supine floor leg raises, not parallel-bar raises — so no file is
-  bundled for this exercise; it needs an original/skeleton diagram.
+  supine floor leg raises, not parallel-bar raises — so no file was
+  bundled from it; an IronDial original pair now covers this exercise.
 - `floor_press_db`: the wger "Dumbbell Floor Press" still (exercise
   1084) has a blank author field in the wger API, so it was not vendored;
-  this pose reuses the flat DB press pair.
+  an IronDial original floor-press pair now covers this exercise.
 - Everkinetic "Body Row" (GitHub 0086) art for the inverted rows depicts
-  a pull-up, not a body row, and was dropped in favour of the Gavru
-  still above.
+  a pull-up, not a body row, and was dropped: `inv_row_underhand` keeps
+  the Gavru still above and `inv_row_overhand` is an IronDial original.

@@ -22,16 +22,14 @@ enum DiagramAssetKind {
 /// Diagram files for one pose key, derived from
 /// `assets/exercises/provenance.csv` (the source of truth there).
 /// Shared files are referenced by several pose keys but stored once
-/// on disk: `floor_press_db` reuses the flat-press pair, both
-/// chest-supported rows share one PNG pair, and both inverted rows
-/// share one JPG still.
+/// on disk: both chest-supported rows share one SVG pair, and the
+/// underhand inverted row keeps the single JPG still.
 class DiagramAsset {
   const DiagramAsset(this.kind, this.files);
 
   final DiagramAssetKind kind;
 
   /// Asset paths: `[start, end]` for pairs, `[file]` for stills.
-  /// Empty only for the documented dropped `dip_bar_leg_raise` GIF.
   final List<String> files;
 }
 
@@ -47,46 +45,39 @@ DiagramAsset _pair(String base, String stem, [String ext = 'svg']) =>
 
 /// Pose-key → diagram mapping, transcribed from provenance.csv.
 /// Rendering is chosen by FILE EXTENSION (`.svg` vs raster), not by
-/// kind alone: the chest-supported-row entries are kind `pair` here
-/// but their files are PNGs (provenance `asset_kind=svg_pair`).
+/// kind alone: `inv_row_underhand` is a single JPG still.
 final Map<String, DiagramAsset> kDiagramAssets = {
   'flat_db_press': _pair(_cc, 'flat_db_press'),
   'chest_dips': _pair(_cc, 'chest_dips'),
-  'seated_db_ohp': _pair(_cc, 'seated_db_ohp'),
-  'seated_lat_raise': _pair(_cc, 'seated_lat_raise'),
+  'seated_db_ohp': _pair(_orig, 'seated_db_ohp'),
+  'seated_lat_raise': _pair(_orig, 'seated_lat_raise'),
   'flat_db_skullcrusher': _pair(_orig, 'flat_db_skullcrusher'),
-  'cs_db_row_neutral': _pair(_cc, 'cs_db_row', 'png'),
-  'inv_row_overhand': const DiagramAsset(DiagramAssetKind.singleStill, [
-    '$_cc/inv_row.jpg',
-  ]),
+  'cs_db_row_neutral': _pair(_orig, 'cs_db_row'),
+  'inv_row_overhand': _pair(_orig, 'inv_row_overhand'),
   'flat_db_pullover': _pair(_cc, 'flat_db_pullover'),
-  'cs_rear_delt_fly': _pair(_cc, 'cs_rear_delt_fly'),
+  'cs_rear_delt_fly': _pair(_orig, 'cs_rear_delt_fly'),
   'incline_db_curl': _pair(_cc, 'incline_db_curl'),
-  // Dropped after visual verification (Commons Legraises.gif shows
-  // supine floor raises, not parallel-bar raises): no file vendored.
-  // The widget renders a placeholder panel; Task 4's skeleton
-  // replaces it.
-  'dip_bar_leg_raise': const DiagramAsset(DiagramAssetKind.gif, []),
+  'dip_bar_leg_raise': _pair(_orig, 'dip_bar_leg_raise'),
   'incline_db_press': _pair(_cc, 'incline_db_press'),
   'upright_tricep_dips': _pair(_cc, 'upright_tricep_dips'),
   'flat_db_fly': _pair(_cc, 'flat_db_fly'),
   'seated_arnold_press': _pair(_cc, 'seated_arnold_press'),
-  'incline_bar_pushup': _pair(_cc, 'incline_bar_pushup'),
-  'seated_oh_tri_ext': _pair(_cc, 'seated_oh_tri_ext'),
-  'cs_db_row_wide': _pair(_cc, 'cs_db_row', 'png'),
+  'incline_bar_pushup': _pair(_orig, 'incline_bar_pushup'),
+  'seated_oh_tri_ext': _pair(_cc, 'seated_oh_tri_ext_single_arm'),
+  'cs_db_row_wide': _pair(_orig, 'cs_db_row'),
   'inv_row_underhand': const DiagramAsset(DiagramAssetKind.singleStill, [
     '$_cc/inv_row.jpg',
   ]),
-  'seated_db_shrug': _pair(_cc, 'seated_db_shrug'),
-  'seated_hammer_curl': _pair(_cc, 'seated_hammer_curl'),
+  'seated_db_shrug': _pair(_orig, 'seated_db_shrug'),
+  'seated_hammer_curl': _pair(_orig, 'seated_hammer_curl'),
   'dip_bar_lsit_hold': const DiagramAsset(DiagramAssetKind.singleStill, [
     '$_cc/dip_bar_lsit_hold.jpg',
   ]),
-  'seated_db_calf_raise': _pair(_cc, 'seated_db_calf_raise'),
-  'floor_press_db': _pair(_cc, 'flat_db_press'),
-  'bench_dips_supported': _pair(_cc, 'bench_dips_supported'),
-  'cs_incline_curl_spider': _pair(_cc, 'cs_incline_curl_spider'),
-  'seated_front_raise': _pair(_cc, 'seated_front_raise'),
+  'seated_db_calf_raise': _pair(_orig, 'seated_db_calf_raise'),
+  'floor_press_db': _pair(_orig, 'floor_press_db'),
+  'bench_dips_supported': _pair(_orig, 'bench_dips_supported'),
+  'cs_incline_curl_spider': _pair(_cc, 'cs_incline_curl_spider_prone'),
+  'seated_front_raise': _pair(_orig, 'seated_front_raise'),
   'dead_bug_bench': _pair(_orig, 'dead_bug_bench'),
   'standing_hip_extension': _pair(_orig, 'standing_hip_extension'),
   'side_lying_hip_abduction': _pair(_orig, 'side_lying_hip_abduction'),
@@ -131,10 +122,15 @@ DiagramAsset? diagramAssetFor(String poseKey) =>
 /// chest-supported-row pair is PNG despite its pair kind).
 ///
 /// Reduced motion (`MediaQuery.disableAnimationsOf` or
-/// `.reduceMotionOf`): no animation in any mode. A pair shows the
-/// start still and tapping the diagram toggles to the peak still
-/// (and back); a still's tap is a no-op. There is no transport
-/// button in reduced motion — the diagram itself is the control.
+/// `.reduceMotionOf`): no animation in any mode. An animatable pair
+/// shows the start still and tapping the diagram toggles to the peak
+/// still (and back); a non-animatable pair (isometric/malformed
+/// tempo) keeps the static peak and is not a toggle, and a still's
+/// tap is a no-op. There is no transport button in reduced motion —
+/// the diagram itself is the control, exposed as a semantics button
+/// whose value is the shown position. Across a crossfade only the
+/// more opaque layer (the start frame on a tie) stays in the
+/// semantics tree, so a screen reader never announces both frames.
 ///
 /// The panel has a light "paper" background in both themes: the CC
 /// artwork is dark line art on white (and the Arnold-press SVGs are
@@ -286,29 +282,42 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
 
   /// Start/end opacities for pair mode in the current state.
   (double, double) _pairOpacities() {
+    if (!_animatable) {
+      // Isometric/malformed tempo: no cycle to pace, so the static
+      // peak (end) image shows in every motion mode.
+      return (0, 1);
+    }
     if (_reducedMotion) {
       return _showEnd ? (0, 1) : (1, 0);
-    }
-    if (!_animatable) {
-      // Isometric/malformed tempo: static peak.
-      return (0, 1);
     }
     final value = _controller?.value ?? 0;
     return (1 - value, value);
   }
 
   Widget _buildPair(DiagramAsset asset) {
-    Widget layer(String key, String opacityKey, int index, double opacity) {
+    Widget layer(
+      String key,
+      String opacityKey,
+      int index,
+      double opacity, {
+      required bool inSemantics,
+    }) {
       return Positioned.fill(
         child: Opacity(
           key: ValueKey(opacityKey),
           opacity: opacity,
-          child: KeyedSubtree(
-            key: ValueKey(key),
-            child: _imageFor(
-              asset.files[index],
-              semanticLabel:
-                  '${widget.exercise.name} ${index == 0 ? 'start' : 'end'} position',
+          // A nearly invisible crossfade layer must not stay in the
+          // semantics tree: screen readers would announce both the
+          // start and end positions at once.
+          child: ExcludeSemantics(
+            excluding: !inSemantics,
+            child: KeyedSubtree(
+              key: ValueKey(key),
+              child: _imageFor(
+                asset.files[index],
+                semanticLabel:
+                    '${widget.exercise.name} ${index == 0 ? 'start' : 'end'} position',
+              ),
             ),
           ),
         ),
@@ -317,6 +326,10 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
 
     Widget stack() {
       final (startOpacity, endOpacity) = _pairOpacities();
+      // Exactly one layer stays in semantics: the more opaque one,
+      // with the start frame winning a 0.5/0.5 tie.
+      final keepStart = startOpacity >= endOpacity;
+      final keepEnd = endOpacity > startOpacity;
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -325,8 +338,15 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
             'diagram-start-opacity',
             0,
             startOpacity,
+            inSemantics: keepStart,
           ),
-          layer('diagram-end-image', 'diagram-end-opacity', 1, endOpacity),
+          layer(
+            'diagram-end-image',
+            'diagram-end-opacity',
+            1,
+            endOpacity,
+            inSemantics: keepEnd,
+          ),
         ],
       );
     }
@@ -339,11 +359,31 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
             builder: (context, _) => stack(),
           )
         : stack();
-    return GestureDetector(
+    // A non-animatable pair has nothing to toggle: it shows the
+    // static peak in every mode, so reduced motion must not advertise
+    // a "Start position" button over the end frame.
+    final togglable = _reducedMotion && _animatable;
+    final Widget tapArea = GestureDetector(
       key: const ValueKey('diagram-tap-area'),
       behavior: HitTestBehavior.opaque,
-      onTap: _reducedMotion ? () => setState(() => _showEnd = !_showEnd) : null,
+      onTap: togglable ? () => setState(() => _showEnd = !_showEnd) : null,
       child: animated,
+    );
+    if (!togglable) return tapArea;
+    // In reduced motion the diagram itself is the only control, so it
+    // must announce itself as a button with the state it toggles. The
+    // outer diagram label names it; the child image labels are
+    // excluded because the button's value already names the shown
+    // position.
+    return Semantics(
+      key: const ValueKey('diagram-tap-semantics'),
+      button: true,
+      excludeSemantics: true,
+      hint: _showEnd
+          ? 'Double tap to show the start position'
+          : 'Double tap to show the end position',
+      value: _showEnd ? 'End position' : 'Start position',
+      child: tapArea,
     );
   }
 
