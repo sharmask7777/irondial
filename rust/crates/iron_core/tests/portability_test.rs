@@ -518,6 +518,29 @@ fn test_non_finite_weight_rejected_and_db_unchanged() {
     assert_unchanged(&db, &snap);
 }
 
+/// Minimal RFC 4180 reader for one CSV line (quoted fields with doubled
+/// quotes). The flat set log never embeds a newline inside a field, so
+/// line-by-line parsing is enough.
+fn parse_csv_line(line: &str) -> Vec<String> {
+    let mut fields = Vec::new();
+    let mut field = String::new();
+    let mut in_quotes = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if in_quotes && chars.peek() == Some(&'"') => {
+                chars.next();
+                field.push('"');
+            }
+            '"' => in_quotes = !in_quotes,
+            ',' if !in_quotes => fields.push(std::mem::take(&mut field)),
+            _ => field.push(c),
+        }
+    }
+    fields.push(field);
+    fields
+}
+
 #[test]
 fn test_csv_export_headers_and_rows() {
     let db = IronDb::open_in_memory().unwrap();
@@ -586,6 +609,57 @@ fn test_csv_export_unknown_ids_render_empty_names() {
     assert_eq!(row.len(), 23);
     assert_eq!(row[21], "", "unknown exercise id renders an empty name");
     assert_eq!(row[22], "", "unknown template id renders an empty title");
+}
+
+#[test]
+fn test_csv_export_quotes_fields_with_commas_and_quotes() {
+    use iron_core::models::{RepSegment, SetType};
+
+    let db = IronDb::open_in_memory().unwrap();
+    db.create_session(&sample_session()).unwrap();
+    let mut set = sample_sets().remove(0);
+    set.id = "set-escaped-1".to_string();
+    set.is_warmup = false;
+    set.set_type = SetType::Working;
+    // Two segments make the JSON rep_segments field contain both commas
+    // and double quotes, exercising RFC 4180 quoting.
+    set.rep_segments = vec![
+        RepSegment {
+            weight_lbs: 20.0,
+            added_weight_lbs: None,
+            reps: 8,
+            failed_reps: 0,
+            break_after_sec: Some(60),
+        },
+        RepSegment {
+            weight_lbs: 15.0,
+            added_weight_lbs: Some(2.5),
+            reps: 4,
+            failed_reps: 1,
+            break_after_sec: None,
+        },
+    ];
+    db.log_set(&set).unwrap();
+
+    let csv = export_csv(&db).unwrap();
+    let line = csv.lines().nth(1).unwrap();
+    assert!(
+        line.contains("\"["),
+        "rep_segments field must be quoted: {line}"
+    );
+
+    let row = parse_csv_line(line);
+    assert_eq!(
+        row.len(),
+        23,
+        "23 logical fields despite quoted commas: {row:?}"
+    );
+    let expected = serde_json::to_string(&set.rep_segments).unwrap();
+    assert_eq!(row[20], expected, "quoted JSON round-trips unchanged");
+    assert!(row[20].contains(','));
+    assert!(row[20].contains('"'));
+    // The raw field is the JSON with every quote doubled.
+    assert!(line.contains(&expected.replace('"', "\"\"")));
 }
 
 #[test]
