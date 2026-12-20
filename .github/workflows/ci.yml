@@ -13,6 +13,7 @@
 #   codegen     tool/check_codegen.sh (FRB 2.13.0 regen must be
 #               diff-clean)
 #   apk         debug APK build + libiron_bridge.so presence check
+#   apk-release signed release APK (build + signature verify + upload)
 #   e2e-android Maestro flows on an Android emulator
 #   e2e-ios     Maestro flows on an iOS simulator (best effort)
 #
@@ -178,6 +179,80 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 1
+
+  apk-release:
+    name: Android release APK (signed)
+    # Fork PRs do not receive secrets, so only run where they exist.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: flutter pub get
+        run: flutter pub get
+      - name: Cache Android NDK
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ env.ANDROID_NDK_VERSION }}
+          key: ${{ runner.os }}-android-ndk-${{ env.ANDROID_NDK_VERSION }}
+      - name: Accept Android licenses (AGP may fetch the NDK)
+        run: yes | flutter doctor --android-licenses || true
+      - name: Decode release keystore and export signing env
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 secret is not set" >&2
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/irondial-release.jks"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/irondial-release.jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: flutter build apk --release (with transient retry)
+        shell: bash
+        run: |
+          for attempt in 1 2; do
+            if flutter build apk --release --build-number=${{ github.run_number }}; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              exit 1
+            fi
+            echo "APK build failed (attempt $attempt/2); retrying after brief pause (handles transient sdkmanager EOF)"
+            sleep 10
+          done
+      - name: Verify signed release APK
+        shell: bash
+        run: |
+          set -o pipefail
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep lib/arm64-v8a/libiron_bridge.so
+          tool/release_apk.sh verify build/app/outputs/flutter-apk/app-release.apk
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
 
   e2e-android:
     name: Maestro e2e (Android emulator)
