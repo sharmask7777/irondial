@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../providers/portability.dart';
@@ -21,11 +22,16 @@ const int maxImportBytes = 16 * 1024 * 1024;
 
 /// Write [content] to a fresh temporary directory and return the file.
 ///
-/// A unique directory per export keeps a History export and a Settings
-/// export (both mounted at once) from clobbering each other; callers
-/// delete [File.parent] once the share sheet resolves.
+/// The unique directory is created inside the path_provider temporary
+/// directory that share_plus supports (a bare `Directory.systemTemp`
+/// path is outside what the share plugin expects). One directory per
+/// export keeps a History export and a Settings export (both mounted
+/// at once) from clobbering each other; callers delete [File.parent]
+/// once the share sheet resolves.
 Future<File> writeExportTempFile(String fileName, String content) async {
-  final directory = await Directory.systemTemp.createTemp('irondial-export-');
+  final tempDirectory = await getTemporaryDirectory();
+  final directory = await Directory(tempDirectory.path)
+      .createTemp('irondial-export-');
   final file = File('${directory.path}/$fileName');
   await file.writeAsString(content);
   return file;
@@ -111,22 +117,25 @@ class _DataPortabilityActionsState
       // file_picker 10.3.10 (resolved; SPEC §4.3 said ^8.1.7, the
       // pubspec already deviates to ^10 for Android compileSdk — see
       // pubspec.yaml): FilePicker.platform.pickFiles with a custom
-      // type + allowedExtensions, withData for byte access.
+      // type + allowedExtensions. `withData: false` keeps the picker
+      // from buffering the whole file: the size cap below is checked
+      // on the metadata before any bytes/path are read.
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['json'],
-        withData: true,
+        withData: false,
       );
       if (result == null || result.files.isEmpty) return; // cancelled.
       final picked = result.files.first;
       // Reject oversized files before pulling them into memory/decoding.
-      final size = picked.bytes?.length ?? picked.size;
-      if (size > maxImportBytes) {
+      if (picked.size > maxImportBytes) {
         _snack('Could not import: file is larger than 16 MB.');
         return;
       }
       final String json;
       try {
+        // Some platforms still return bytes despite withData: false;
+        // prefer them over a path when present.
         if (picked.bytes != null) {
           json = utf8.decode(picked.bytes!);
         } else if (picked.path != null) {
