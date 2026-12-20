@@ -683,7 +683,18 @@ class FakeIronDialRepository implements IronDialRepository {
   int exportCsvCalls = 0;
   int importBackupCalls = 0;
   int getSettingsCalls = 0;
+  int listExercisesCalls = 0;
+  int listTemplatesCalls = 0;
+  int loadSessionCalls = 0;
   String? lastImportJson;
+
+  /// When set, [getSettings] awaits it (tests hold the post-import
+  /// reload open to observe the Save guard).
+  Completer<void>? getSettingsGate;
+
+  /// When set, [importBackup] awaits it (tests observe the busy state
+  /// while the REPLACE import is in flight).
+  Completer<void>? importBackupGate;
 
   /// When set, [importBackup] throws this (after counting the call).
   Object? importErrorToThrow;
@@ -1010,6 +1021,7 @@ class FakeIronDialRepository implements IronDialRepository {
   @override
   Future<rust.UserSettings> getSettings() async {
     getSettingsCalls++;
+    await getSettingsGate?.future;
     return settings;
   }
 
@@ -1288,14 +1300,20 @@ class FakeIronDialRepository implements IronDialRepository {
   }
 
   @override
-  Future<List<rust.ExerciseDefinition>> listExercises() async => catalog;
+  Future<List<rust.ExerciseDefinition>> listExercises() async {
+    listExercisesCalls++;
+    return catalog;
+  }
 
   @override
   Future<rust.ExerciseDefinition> getExercise(String exerciseId) async =>
       exerciseById(exerciseId);
 
   @override
-  Future<List<rust.WorkoutTemplate>> listTemplates() async => _allTemplates;
+  Future<List<rust.WorkoutTemplate>> listTemplates() async {
+    listTemplatesCalls++;
+    return _allTemplates;
+  }
 
   @override
   Future<rust.WorkoutTemplate> getTemplate(String templateId) async =>
@@ -1461,6 +1479,7 @@ class FakeIronDialRepository implements IronDialRepository {
 
   @override
   Future<rust.SessionDetail> loadSession(String sessionId) async {
+    loadSessionCalls++;
     await loadSessionGate?.future;
     return rust.SessionDetail(
       session: sessions.firstWhere((s) => s.id == sessionId),
@@ -1524,6 +1543,7 @@ class FakeIronDialRepository implements IronDialRepository {
   Future<void> importBackup(String json) async {
     importBackupCalls++;
     lastImportJson = json;
+    await importBackupGate?.future;
     final error = importErrorToThrow;
     if (error != null) throw error;
   }

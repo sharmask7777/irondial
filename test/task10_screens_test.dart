@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/core/weight_format.dart';
 import 'package:irondial/features/history/history_screen.dart';
 import 'package:irondial/main.dart';
+import 'package:irondial/providers/portability.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:irondial/src/rust/api.dart' as rust;
 
@@ -417,6 +418,53 @@ void main() {
     expect(find.textContaining('Warm-up: 10 lb × 10'), findsOneWidget);
     expect(find.byKey(const ValueKey('pr-new-s1')), findsOneWidget);
     expect(find.text('PR'), findsOneWidget);
+  });
+
+  testWidgets('import epoch refreshes History catalog and session caches', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    final start = DateTime.utc(2026, 1, 1, 10);
+    fake.sessions.add(
+      _session(
+        id: 'epoch1',
+        startedAt: start,
+        endedAt: start.add(const Duration(hours: 1)),
+      ),
+    );
+    fake.loggedSets.add(
+      _set(
+        id: 'epoch-s1',
+        sessionId: 'epoch1',
+        exerciseId: 'flat_db_press',
+        weightLbs: 20,
+        reps: 8,
+      ),
+    );
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('session-title-epoch1')));
+    await tester.pumpAndSettle();
+    final templatesBefore = fake.listTemplatesCalls;
+    final exercisesBefore = fake.listExercisesCalls;
+    final loadsBefore = fake.loadSessionCalls;
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HistoryScreen)),
+    );
+    container.read(importEpochProvider.notifier).state++;
+    await tester.pumpAndSettle();
+
+    expect(fake.listTemplatesCalls, templatesBefore + 1);
+    expect(fake.listExercisesCalls, exercisesBefore + 1);
+    expect(
+      fake.loadSessionCalls,
+      greaterThan(loadsBefore),
+      reason: 'cached session futures must be dropped after an import',
+    );
   });
 
   testWidgets('failed import shows BridgeError message', (tester) async {

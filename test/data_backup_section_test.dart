@@ -1,9 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/features/settings/settings_screen.dart';
+import 'package:irondial/providers/portability.dart';
 import 'package:irondial/providers/repository.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +30,26 @@ Future<ProviderContainer> _pumpSettings(
   return container;
 }
 
+/// Install [picker] for one test and restore the previous platform
+/// implementation afterwards (the global must not leak across tests).
+///
+/// `FilePicker.platform` is a late field with no default, so the first
+/// use in a test file has nothing to restore to; only restore when a
+/// previous implementation was actually initialized.
+void _useFilePicker(FilePicker picker) {
+  FilePicker? previous;
+  try {
+    previous = FilePicker.platform;
+  } catch (_) {
+    // Not initialized yet in this test file.
+    previous = null;
+  }
+  FilePicker.platform = picker;
+  addTearDown(() {
+    if (previous != null) FilePicker.platform = previous;
+  });
+}
+
 Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty) {
     // Return to the top, then scan downward (settings is a lazy ListView).
@@ -42,6 +65,7 @@ Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
     await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
   }
+  fail('Could not find $finder after scrolling the settings list.');
 }
 
 Future<void> _tapKey(WidgetTester tester, String key) async {
@@ -77,7 +101,7 @@ FilePickerResult _jsonResult(String content) => FilePickerResult([
   PlatformFile(
     name: 'backup.json',
     size: content.length,
-    bytes: Uint8List.fromList(content.codeUnits),
+    bytes: Uint8List.fromList(utf8.encode(content)),
   ),
 ]);
 
@@ -101,7 +125,7 @@ void main() {
   testWidgets('Settings import cancel never calls importBackup', (
     tester,
   ) async {
-    FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
+    _useFilePicker(_FakeFilePicker(_jsonResult('{"x":1}')));
     final fake = FakeIronDialRepository();
     await _pumpSettings(tester, fake);
 
@@ -114,12 +138,13 @@ void main() {
   });
 
   testWidgets(
-    'Settings import confirm calls importBackup and reloads settings',
+    'Settings import confirm calls importBackup, reloads and bumps epoch',
     (tester) async {
-      FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
+      _useFilePicker(_FakeFilePicker(_jsonResult('{"x":1}')));
       final fake = FakeIronDialRepository();
-      await _pumpSettings(tester, fake);
+      final container = await _pumpSettings(tester, fake);
       final callsBefore = fake.getSettingsCalls;
+      expect(container.read(importEpochProvider), 0);
 
       await _tapKey(tester, 'settings-import-json');
       await _tapKey(tester, 'settings-import-confirm');
@@ -127,9 +152,37 @@ void main() {
       expect(fake.importBackupCalls, 1);
       expect(fake.lastImportJson, '{"x":1}');
       expect(fake.getSettingsCalls, callsBefore + 1);
+      expect(container.read(importEpochProvider), 1);
       expect(find.textContaining('Import complete'), findsOneWidget);
     },
   );
+
+  testWidgets('import epoch reload disables Save until settings reload', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository();
+    final container = await _pumpSettings(tester, fake);
+    final saveFinder = find.byKey(const ValueKey('settings-save'));
+    await _scrollUntilFound(tester, saveFinder);
+    expect(tester.widget<FilledButton>(saveFinder).onPressed, isNotNull);
+
+    final gate = Completer<void>();
+    fake.getSettingsGate = gate;
+    final callsBefore = fake.getSettingsCalls;
+    container.read(importEpochProvider.notifier).state++;
+    await tester.pump();
+
+    expect(fake.getSettingsCalls, callsBefore + 1);
+    expect(
+      tester.widget<FilledButton>(saveFinder).onPressed,
+      isNull,
+      reason: 'Save must not overwrite imported settings mid-reload',
+    );
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(saveFinder).onPressed, isNotNull);
+  });
 
   testWidgets('Settings export CSV calls repository.exportCsv', (tester) async {
     final fake = FakeIronDialRepository();
