@@ -125,7 +125,10 @@ DiagramAsset? diagramAssetFor(String poseKey) =>
 /// `.reduceMotionOf`): no animation in any mode. A pair shows the
 /// start still and tapping the diagram toggles to the peak still
 /// (and back); a still's tap is a no-op. There is no transport
-/// button in reduced motion — the diagram itself is the control.
+/// button in reduced motion — the diagram itself is the control,
+/// exposed as a semantics button whose value is the shown position.
+/// Across a crossfade only the layer at opacity ≥ 0.5 stays in the
+/// semantics tree, so a screen reader never announces both frames.
 ///
 /// The panel has a light "paper" background in both themes: the CC
 /// artwork is dark line art on white (and the Arnold-press SVGs are
@@ -294,12 +297,18 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
         child: Opacity(
           key: ValueKey(opacityKey),
           opacity: opacity,
-          child: KeyedSubtree(
-            key: ValueKey(key),
-            child: _imageFor(
-              asset.files[index],
-              semanticLabel:
-                  '${widget.exercise.name} ${index == 0 ? 'start' : 'end'} position',
+          // A nearly invisible crossfade layer must not stay in the
+          // semantics tree: screen readers would announce both the
+          // start and end positions at once.
+          child: ExcludeSemantics(
+            excluding: opacity < 0.5,
+            child: KeyedSubtree(
+              key: ValueKey(key),
+              child: _imageFor(
+                asset.files[index],
+                semanticLabel:
+                    '${widget.exercise.name} ${index == 0 ? 'start' : 'end'} position',
+              ),
             ),
           ),
         ),
@@ -330,11 +339,24 @@ class _ExerciseDiagramState extends State<ExerciseDiagram>
             builder: (context, _) => stack(),
           )
         : stack();
-    return GestureDetector(
+    final Widget tapArea = GestureDetector(
       key: const ValueKey('diagram-tap-area'),
       behavior: HitTestBehavior.opaque,
       onTap: _reducedMotion ? () => setState(() => _showEnd = !_showEnd) : null,
       child: animated,
+    );
+    if (!_reducedMotion) return tapArea;
+    // In reduced motion the diagram itself is the only control, so it
+    // must announce itself as a button with the state it toggles.
+    return Semantics(
+      key: const ValueKey('diagram-tap-semantics'),
+      button: true,
+      label: '${widget.exercise.name} diagram',
+      hint: _showEnd
+          ? 'Double tap to show the start position'
+          : 'Double tap to show the end position',
+      value: _showEnd ? 'End position' : 'Start position',
+      child: tapArea,
     );
   }
 

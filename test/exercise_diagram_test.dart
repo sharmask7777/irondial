@@ -2,6 +2,7 @@
 // material_ui (same widget library, new package); see pubspec.yaml.
 import 'dart:io';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irondial/app/theme.dart';
 import 'package:irondial/core/exercise_guides.dart';
@@ -376,6 +377,27 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(Image), findsOneWidget);
     });
+
+    testWidgets('reduced motion tap toggle exposes button semantics', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(ExerciseDiagram(exercise: _flatPress), disableAnimations: true),
+      );
+      await tester.pump();
+      Semantics toggle() => tester.widget<Semantics>(
+        find.byKey(const ValueKey('diagram-tap-semantics')),
+      );
+      expect(toggle().properties.button, isTrue);
+      expect(toggle().properties.label, 'Flat Dumbbell Bench Press diagram');
+      expect(toggle().properties.value, 'Start position');
+      expect(toggle().properties.hint, contains('end position'));
+
+      await tester.tap(find.byKey(const ValueKey('diagram-tap-area')));
+      await tester.pump();
+      expect(toggle().properties.value, 'End position');
+      expect(toggle().properties.hint, contains('start position'));
+    });
   });
 
   group('semantics', () {
@@ -388,6 +410,44 @@ void main() {
         find.bySemanticsLabel('Flat Dumbbell Bench Press diagram'),
         findsWidgets,
       );
+    });
+
+    testWidgets('only the visible crossfade layer stays in semantics', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_host(ExerciseDiagram(exercise: _flatPress)));
+      await tester.pump();
+
+      List<String> labels() {
+        final root = tester.semantics.find(find.byType(ExerciseDiagram));
+        final found = <String>[];
+        void visit(SemanticsNode node) {
+          if (node.label.isNotEmpty) found.add(node.label);
+          node.visitChildren((child) {
+            visit(child);
+            return true;
+          });
+        }
+
+        visit(root);
+        return found;
+      }
+
+      expect(labels(), contains('Flat Dumbbell Bench Press start position'));
+      expect(
+        labels(),
+        isNot(contains('Flat Dumbbell Bench Press end position')),
+      );
+
+      // 3s into the 5s period: end opacity 0.6, start opacity 0.4.
+      await tester.pump(const Duration(seconds: 3));
+      expect(labels(), contains('Flat Dumbbell Bench Press end position'));
+      expect(
+        labels(),
+        isNot(contains('Flat Dumbbell Bench Press start position')),
+      );
+      handle.dispose();
     });
   });
 
