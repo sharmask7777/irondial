@@ -123,6 +123,22 @@ FilePickerResult _jsonResult(String content) => FilePickerResult([
   ),
 ]);
 
+/// Install [picker] for one test and restore the previous platform
+/// implementation afterwards (the global must not leak across tests).
+void _useFilePicker(FilePicker picker) {
+  FilePicker? previous;
+  try {
+    previous = FilePicker.platform;
+  } catch (_) {
+    // Not initialized yet in this test file.
+    previous = null;
+  }
+  FilePicker.platform = picker;
+  addTearDown(() {
+    if (previous != null) FilePicker.platform = previous;
+  });
+}
+
 void main() {
   testWidgets('settings toggles persist via saveSettings', (tester) async {
     final fake = FakeIronDialRepository();
@@ -219,7 +235,7 @@ void main() {
   testWidgets('import cancel at confirm dialog never calls importBackup', (
     tester,
   ) async {
-    FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
+    _useFilePicker(_FakeFilePicker(_jsonResult('{"x":1}')));
     final fake = FakeIronDialRepository();
     await tester.pumpWidget(_testApp(fake));
     await tester.pumpAndSettle();
@@ -249,7 +265,7 @@ void main() {
   testWidgets('import confirm calls importBackup once with file content', (
     tester,
   ) async {
-    FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
+    _useFilePicker(_FakeFilePicker(_jsonResult('{"x":1}')));
     final fake = FakeIronDialRepository();
     await tester.pumpWidget(_testApp(fake));
     await tester.pumpAndSettle();
@@ -468,7 +484,7 @@ void main() {
   });
 
   testWidgets('failed import shows BridgeError message', (tester) async {
-    FilePicker.platform = _FakeFilePicker(_jsonResult('not-a-backup'));
+    _useFilePicker(_FakeFilePicker(_jsonResult('not-a-backup')));
     final fake = FakeIronDialRepository()
       ..importErrorToThrow = const rust.BridgeError.db(
         message: 'bad backup: schema v99',

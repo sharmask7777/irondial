@@ -143,6 +143,22 @@ FilePickerResult _jsonResult(String content) => FilePickerResult([
   ),
 ]);
 
+/// Install [picker] for one test and restore the previous platform
+/// implementation afterwards (the global must not leak across tests).
+void _useFilePicker(FilePicker picker) {
+  FilePicker? previous;
+  try {
+    previous = FilePicker.platform;
+  } catch (_) {
+    // Not initialized yet in this test file.
+    previous = null;
+  }
+  FilePicker.platform = picker;
+  addTearDown(() {
+    if (previous != null) FilePicker.platform = previous;
+  });
+}
+
 void main() {
   testWidgets('tracker renders streak, charts and lists from fake', (
     tester,
@@ -680,7 +696,7 @@ void main() {
     // Queue a one-shot apply: a successful import must clear it.
     container.read(readinessApplyProvider.notifier).state = ReadinessApply.trim;
 
-    FilePicker.platform = _FakeFilePicker(_jsonResult('{"x":1}'));
+    _useFilePicker(_FakeFilePicker(_jsonResult('{"x":1}')));
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('import-json')));
