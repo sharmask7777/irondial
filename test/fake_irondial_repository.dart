@@ -692,6 +692,10 @@ class FakeIronDialRepository implements IronDialRepository {
   /// reload open to observe the Save guard).
   Completer<void>? getSettingsGate;
 
+  /// When set, [getSettings] throws this (after counting the call), so
+  /// tests can drive the Settings error view and its recovery.
+  Object? getSettingsErrorToThrow;
+
   /// When set, [importBackup] awaits it (tests observe the busy state
   /// while the REPLACE import is in flight).
   Completer<void>? importBackupGate;
@@ -1022,6 +1026,8 @@ class FakeIronDialRepository implements IronDialRepository {
   Future<rust.UserSettings> getSettings() async {
     getSettingsCalls++;
     await getSettingsGate?.future;
+    final error = getSettingsErrorToThrow;
+    if (error != null) throw error;
     return settings;
   }
 

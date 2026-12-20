@@ -191,4 +191,26 @@ void main() {
     await _tapKey(tester, 'settings-export-csv');
     expect(fake.exportCsvCalls, 1);
   });
+
+  testWidgets('a failed settings load recovers on the next reload', (
+    tester,
+  ) async {
+    final fake = FakeIronDialRepository()
+      ..getSettingsErrorToThrow = StateError('settings unavailable');
+    final container = await _pumpSettings(tester, fake);
+
+    expect(find.textContaining('Settings error'), findsOneWidget);
+
+    fake.getSettingsErrorToThrow = null;
+    // The import epoch is what a post-import reload listens to.
+    container.read(importEpochProvider.notifier).state++;
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Settings error'),
+      findsNothing,
+      reason: 'a successful reload must clear the previous load error',
+    );
+    expect(find.byType(ListView), findsOneWidget);
+  });
 }

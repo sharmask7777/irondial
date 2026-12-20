@@ -124,10 +124,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _load() async {
+    // A reload (e.g. after an import) must be able to recover from a
+    // previous failed load: without clearing the error the error view
+    // would stay up even when this attempt succeeds.
+    if (_loadError != null) {
+      setState(() => _loadError = null);
+    }
     try {
       final settings = await ref.read(ironDialRepositoryProvider).getSettings();
       if (!mounted) return;
       setState(() {
+        _loadError = null;
         _unit = settings.unit;
         _bodyweightController.text = displayWeightForUnit(
           settings.bodyweightLbs,
