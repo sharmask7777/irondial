@@ -286,8 +286,8 @@ void main() {
           .data,
       '${_today()} · 56 · Train trimmed',
     );
-    expect(find.text('Soreness soreness 2/3 (−12)'), findsOneWidget);
-    expect(find.textContaining('joint pain 1/3 (−10)'), findsOneWidget);
+    expect(find.text('Soreness 2/3 (−12)'), findsOneWidget);
+    expect(find.textContaining('Joint pain 1/3 (−10)'), findsOneWidget);
   });
 
   testWidgets('measurement add converts inch input to cm (lbs mode)', (
@@ -531,6 +531,21 @@ void main() {
     );
     expect(find.text('Streak: 3 day(s)'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a check-in alone fills its weekly strip dot', (tester) async {
+    final fake = FakeIronDialRepository();
+    _useTallSurface(tester);
+    final today = _today();
+    await _seedCheckin(fake, _checkin(date: today));
+    await tester.pumpWidget(_testApp(fake));
+    await tester.pumpAndSettle();
+    final dot = find.byKey(ValueKey('week-dot-$today'));
+    expect(dot, findsOneWidget);
+    expect(
+      find.descendant(of: dot, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('5-tab shell navigates to Tracker', (tester) async {

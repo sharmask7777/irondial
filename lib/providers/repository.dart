@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/tracker_dates.dart';
 import '../src/rust/api.dart' as rust;
+import 'clock.dart';
 
 /// Dart-side data access for IronDial (SPEC §4.2 `lib/providers/`).
 ///
@@ -525,7 +526,7 @@ final weeklyMuscleSetsProvider = FutureProvider<Map<rust.MuscleGroup, double>>((
 /// when a check-in is saved (and on session finish / settings save,
 /// per spec §UI), so the dashboard card never goes stale.
 final readinessTodayProvider = FutureProvider<rust.ReadinessReport>((ref) {
-  final now = DateTime.now();
+  final now = ref.watch(nowProvider)();
   return ref
       .watch(ironDialRepositoryProvider)
       .computeReadiness(localDateString(now), now);
@@ -543,7 +544,7 @@ final readinessForDateProvider =
 /// Check-ins for the last 28 local days, oldest first (recent list +
 /// history chart source).
 final recentCheckinsProvider = FutureProvider<List<rust.DayCheckin>>((ref) {
-  final now = DateTime.now();
+  final now = ref.watch(nowProvider)();
   final from = localDateString(DateTime(now.year, now.month, now.day - 27));
   return ref
       .watch(ironDialRepositoryProvider)
@@ -572,7 +573,7 @@ final measurementsProvider = FutureProvider<List<rust.Measurement>>((ref) {
 final streakProvider = FutureProvider<int>((ref) async {
   final repository = ref.watch(ironDialRepositoryProvider);
   final sessions = await ref.watch(sessionsProvider.future);
-  final today = localDateString(DateTime.now());
+  final today = localDateString(ref.watch(nowProvider)());
   final checkins = await repository.listCheckins('0001-01-01', today);
   final activeDates = {
     ...activeWorkoutDates(sessions),

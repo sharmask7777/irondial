@@ -186,6 +186,68 @@ builds `--simulator`, boots the first available iPhone simulator
 the same flows. E2E is **not** in the pre-push hook; CI + this
 script are the entry points.
 
+### Manual UI screenshot sweep (`.maestro/90_ui_sweep.yaml`)
+
+A manual, self-contained (`clearState`) flow that walks the app and
+captures PNGs with `takeScreenshot` for the visual states reachable
+without scrolling a shell-body list: dashboard, tracker, analytics,
+history (empty and with a finished session), settings, the workout
+picker, the player, the how-to sheet (top + knee-safe cue), the rest
+bar and the finish sheet. CI runs only flows 01-06; this one is run
+on demand when reviewing UI changes:
+
+```sh
+MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 ~/.maestro/bin/maestro test \
+  --udid <SIMULATOR_UDID> .maestro/90_ui_sweep.yaml
+```
+
+One PNG per `takeScreenshot` lands in the Maestro debug output for
+the run (`~/.maestro/tests/<timestamp>/`, or pass
+`--debug-output=<dir>`). Reinstall the current build first
+(`tool/run_e2e_local.sh --ios` does build + install + flows) if the
+simulator still has an older app binary.
+
+Known limitation: Maestro 2.12.1 iOS gestures do not scroll the
+shell-body ListViews (three probes produced byte-identical frames),
+so the sweep only scrolls inside modal sheets (`scrollUntilVisible`)
+and never swipes a body list. Golden coverage of lower-page states is
+partial: the full-height goldens cover the dashboard and analytics
+(`dashboard_full`, `analytics_full`) and the player golden covers the
+player (`player`); History, Settings and Tracker lower-page states
+are not captured by any harness yet (next section).
+
+Recorded decision: **no Playwright/web harness is added.** The Rust
+core is bridged natively with `flutter_rust_bridge`, so a browser
+cannot run the real app; Maestro against the installed app remains
+the e2e entry point.
+
+## Golden screenshot tests (`test/ui_visual_test.dart`)
+
+Tagged `golden` and **skipped by default** (`dart_test.yaml`): CI runs
+on `macos-latest`, where font rasterization can differ from a
+developer's machine, so a baseline mismatch there would be noise rather
+than a regression. The goldens are a local review tool: the dashboard
+(`dashboard_full`, 390×2600), analytics (`analytics_full`, 390×2600)
+and the workout player (`player`, 390×844), rendered with the real
+Roboto/MaterialIcons fonts from the Flutter SDK and a pinned clock
+(`nowProvider`, 2026-12-19 09:00) against the fake repository.
+
+Run them explicitly:
+
+```sh
+flutter test --run-skipped -t golden test/ui_visual_test.dart
+```
+
+After an intentional UI change, regenerate the baselines in
+`test/goldens/` and review the PNG diff before committing:
+
+```sh
+flutter test --run-skipped -t golden --update-goldens test/ui_visual_test.dart
+```
+
+Known limitation: some button labels render with the test fallback
+font; the goldens detect layout/visual regressions, not typography.
+
 ## CLI harness smoke (CLI-Anything pattern, ADAPT)
 
 `HKUDS/CLI-Anything` was evaluated in Task 14: **adapt the pattern,

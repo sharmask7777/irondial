@@ -1750,21 +1750,21 @@ class FakeIronDialRepository implements IronDialRepository {
         _fakeContributor(
           'Sleep quality',
           (checkin.sleepQuality >= 5 ? 0 : 5 - checkin.sleepQuality) * 4,
-          'sleep quality ${checkin.sleepQuality}/5',
+          '${checkin.sleepQuality}/5',
         ),
       );
       add(
         _fakeContributor(
           'Soreness',
           checkin.soreness * 6,
-          'soreness ${checkin.soreness}/3',
+          '${checkin.soreness}/3',
         ),
       );
       add(
         _fakeContributor(
           'Joint pain',
           checkin.jointPain * 10,
-          'joint pain ${checkin.jointPain}/3',
+          '${checkin.jointPain}/3',
         ),
       );
     }
@@ -1810,7 +1810,7 @@ class FakeIronDialRepository implements IronDialRepository {
         _fakeContributor(
           'Morning fatigue',
           penalty,
-          'morning fatigue ${checkin.morningFatigue}/5',
+          '${checkin.morningFatigue}/5',
         ),
       );
     }
@@ -1851,13 +1851,7 @@ class FakeIronDialRepository implements IronDialRepository {
       final ratioText = chronicAvg == 0
           ? 'inf'
           : (acuteVolume / chronicAvg).toStringAsFixed(2);
-      add(
-        _fakeContributor(
-          'ACWR',
-          penalty,
-          'acute-to-chronic workload ratio $ratioText',
-        ),
-      );
+      add(_fakeContributor('ACWR', penalty, 'ratio $ratioText'));
     }
 
     var totalPenalty = 0;

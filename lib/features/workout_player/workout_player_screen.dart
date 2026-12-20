@@ -1263,6 +1263,14 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
           ),
           title: Text(_templateTitle),
           actions: [
+            Center(
+              child: Text(
+                formatRestClock(_elapsedSeconds),
+                key: const ValueKey('elapsed-timer'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(width: 4),
             PopupMenuButton<String>(
               key: const ValueKey('workout-menu'),
               tooltip: 'Finish/Discard',
@@ -1314,24 +1322,22 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     final isLastExercise = _index + 1 >= _entries.length;
     final hasLoggedFinalExercise =
         isLastExercise && _loggedByIndex[_index].any((s) => !s.isWarmup);
+    final loggedWorking = _loggedByIndex[_index]
+        .where((s) => !s.isWarmup)
+        .length;
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(
-            children: [
-              Text(
-                formatRestClock(_elapsedSeconds),
-                key: const ValueKey('elapsed-timer'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(width: 12),
-              if (_isDeload) const Chip(label: Text('DELOAD')),
-              if (_isExpress) const Chip(label: Text('EXPRESS')),
-            ],
+        if (_isDeload || _isExpress)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                if (_isDeload) const Chip(label: Text('DELOAD')),
+                if (_isExpress) const Chip(label: Text('EXPRESS')),
+              ],
+            ),
           ),
-        ),
         if (_isExtra)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
@@ -1394,7 +1400,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                                 'Dial ${formatWeight(_weightByIndex[_index] ?? 0, _unit)}',
                               ),
                             ),
-                          Chip(label: Text(exercise.tempo)),
+                          Chip(label: Text('Tempo ${exercise.tempo}')),
                         ],
                       ),
                       if (exercise.formCues.isNotEmpty) ...[
@@ -1632,6 +1638,12 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Text(
+                            'Set ${loggedWorking + 1} of ${rec.suggestedSets}',
+                            key: const ValueKey('set-progress'),
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 6),
                           Flexible(
                             child: SingleChildScrollView(
                               child: Column(

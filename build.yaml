@@ -1,0 +1,13 @@
+# build_runner scope for the codegen drift check (tool/check_codegen.sh).
+#
+# Only the freezed builder is used, and it only needs to generate
+# lib/src/rust/api.freezed.dart. Restricting the sources to lib/ keeps
+# build_runner from analyzing test/ and integration_test/, where the
+# pinned (transitive) analyzer cannot parse Dart 3.14 syntax and
+# deadlocks the build after logging
+# "Missing implementation of visitDotShorthandPropertyAccess".
+targets:
+  $default:
+    sources:
+      - lib/**
+      - pubspec.yaml

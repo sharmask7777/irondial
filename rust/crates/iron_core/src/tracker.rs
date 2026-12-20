@@ -64,17 +64,17 @@ fn checkin_contributors(
         contributor(
             "Sleep quality",
             quality_penalty,
-            format!("sleep quality {}/5", checkin.sleep_quality),
+            format!("{}/5", checkin.sleep_quality),
         ),
         contributor(
             "Soreness",
             i32::from(checkin.soreness) * 6,
-            format!("soreness {}/3", checkin.soreness),
+            format!("{}/3", checkin.soreness),
         ),
         contributor(
             "Joint pain",
             i32::from(checkin.joint_pain) * 10,
-            format!("joint pain {}/3", checkin.joint_pain),
+            format!("{}/3", checkin.joint_pain),
         ),
     ]
     .into_iter()
@@ -112,7 +112,7 @@ fn morning_fatigue_contributor(checkin: &DayCheckin) -> Option<ReadinessContribu
     contributor(
         "Morning fatigue",
         penalty,
-        format!("morning fatigue {}/5", checkin.morning_fatigue),
+        format!("{}/5", checkin.morning_fatigue),
     )
 }
 
@@ -161,11 +161,7 @@ fn acwr_contributor(
     } else {
         15
     };
-    contributor(
-        "ACWR",
-        penalty,
-        format!("acute-to-chronic workload ratio {ratio:.2}"),
-    )
+    contributor("ACWR", penalty, format!("ratio {ratio:.2}"))
 }
 
 /// Readiness score for `date` as of `as_of`: base 100 minus each

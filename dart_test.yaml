@@ -1,0 +1,3 @@
+tags:
+  golden:
+    skip: "visual baselines: run with --run-skipped -t golden"

@@ -332,7 +332,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         : () => unawaited(_export(csv: false)),
                     child: const Text('Export JSON'),
                   ),
-                  FilledButton.tonal(
+                  OutlinedButton(
                     key: const ValueKey('export-csv'),
                     onPressed: _busy
                         ? null

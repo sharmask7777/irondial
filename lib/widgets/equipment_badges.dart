@@ -3,7 +3,6 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app/theme.dart';
 import '../src/rust/api.dart' as rust;
 
 /// Human label for a [rust.BenchAngle] badge (`null` for none).
@@ -23,8 +22,11 @@ String? dipBarLabel(rust.DipBarHeight height) => switch (height) {
   rust.DipBarHeight.high93Cm => 'High 93 cm',
 };
 
-String _benchSvg(rust.BenchAngle angle) {
-  const stroke = '#A3E635';
+/// `#RRGGBB` for [color], as used inside the inline SVG markup.
+String _hexColor(Color color) =>
+    '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+String _benchSvg(rust.BenchAngle angle, Color stroke) {
   final body = switch (angle) {
     rust.BenchAngle.flat0 =>
       '<line x1="4" y1="10" x2="28" y2="10"/>'
@@ -45,12 +47,11 @@ String _benchSvg(rust.BenchAngle angle) {
     rust.BenchAngle.none => '',
   };
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 24" '
-      'fill="none" stroke="$stroke" stroke-width="2" '
+      'fill="none" stroke="${_hexColor(stroke)}" stroke-width="2" '
       'stroke-linecap="round">$body</svg>';
 }
 
-String _dipSvg(rust.DipBarHeight height) {
-  const stroke = '#A3E635';
+String _dipSvg(rust.DipBarHeight height, Color stroke) {
   final barY = switch (height) {
     rust.DipBarHeight.low79Cm => 14,
     rust.DipBarHeight.mid86Cm => 10,
@@ -58,7 +59,7 @@ String _dipSvg(rust.DipBarHeight height) {
     rust.DipBarHeight.none => 10,
   };
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 24" '
-      'fill="none" stroke="$stroke" stroke-width="2" '
+      'fill="none" stroke="${_hexColor(stroke)}" stroke-width="2" '
       'stroke-linecap="round">'
       '<line x1="5" y1="$barY" x2="27" y2="$barY"/>'
       '<line x1="8" y1="$barY" x2="8" y2="21"/>'
@@ -67,12 +68,17 @@ String _dipSvg(rust.DipBarHeight height) {
       '<line x1="20" y1="21" x2="28" y2="21"/></svg>';
 }
 
-Widget _badge({required String label, required String svg, required Key key}) {
+Widget _badge({
+  required String label,
+  required String svg,
+  required Color background,
+  required Key key,
+}) {
   return Container(
     key: key,
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
-      color: AppColors.surfaceRaisedDark,
+      color: background,
       borderRadius: BorderRadius.circular(999),
     ),
     child: Row(
@@ -96,9 +102,11 @@ class BenchBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = benchAngleLabel(angle);
     if (label == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
     return _badge(
       label: label,
-      svg: _benchSvg(angle),
+      svg: _benchSvg(angle, theme.colorScheme.primary),
+      background: theme.colorScheme.surfaceContainerLow,
       key: const ValueKey('bench-badge'),
     );
   }
@@ -115,9 +123,11 @@ class DipBarBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = dipBarLabel(height);
     if (label == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
     return _badge(
       label: label,
-      svg: _dipSvg(height),
+      svg: _dipSvg(height, theme.colorScheme.primary),
+      background: theme.colorScheme.surfaceContainerLow,
       key: const ValueKey('dip-badge'),
     );
   }
