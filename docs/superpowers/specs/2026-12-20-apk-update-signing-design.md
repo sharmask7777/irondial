@@ -42,7 +42,8 @@ a documented one-time migration for users already on the debug-signed app.
 
 ## Constraints
 
-- No secrets in the repo: `android/key.properties`, `*.jks`, `*.keystore` are gitignored.
+- No secrets in the repo: `android/key.properties` and Android keystores
+  (`android/**/*.jks`, `android/**/*.keystore`) are gitignored.
 - The keystore is the app's long-term identity. It must be backed up; losing it forces the
   migration again (uninstall + reimport).
 - Android needs the same certificate **and** `versionCode` >= installed. CI passes
@@ -54,7 +55,7 @@ a documented one-time migration for users already on the debug-signed app.
 ## Approaches Considered
 
 - **A (chosen): Real release signing config + external keystore + signed CI artifact.**
-  Stable identity, debuggable=false, R8 enabled, and the same key locally and in CI.
+  Stable identity, debuggable=false, and the same key locally and in CI.
 - **B: Pin and share the debug keystore instead.** Same certificate, but the app stays
   `debuggable`, unoptimized, and the "debug" identity is a foot-gun that is easy to overwrite;
   it also conflicts with the e2e debug APK. Rejected.
@@ -73,15 +74,21 @@ a documented one-time migration for users already on the debug-signed app.
   A partially configured release is treated as *not* configured (warn, don't fail the build).
 - **D3 CI secrets:** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. CI decodes the base64 keystore to
-  `$RUNNER_TEMP/irondial-release.jks` and exports the D2 env vars (no `key.properties` in CI).
+  `$RUNNER_TEMP/irondial-release.jks` (mode 600) and passes the D2 env vars to the
+  build step only (no `key.properties` in CI, no job-wide `$GITHUB_ENV` export).
 - **D4 CI job:** a separate `apk-release` job (not folded into `apk`), gated to
-  `push` to main + `workflow_dispatch` because fork PRs do not receive secrets. Universal APK,
-  artifact `android-release-apk`, retention 30 days, version code `github.run_number`.
-- **D5 Signature assertion:** `apksigner verify --print-certs` must pass and the signer DN must
-  not contain `CN=Android Debug`; the APK must also contain `lib/arm64-v8a/libiron_bridge.so`.
-  Shared by CI and local runs via `tool/release_apk.sh verify <apk>`.
-- **D6 One helper script:** `tool/release_apk.sh` with `setup` (generate keystore, write
-  `key.properties`, print secret values), `build` (release build + verify), `verify <apk>`.
+  `push` to main, `workflow_dispatch`, and same-repository pull requests (fork PRs
+  do not receive secrets). Universal APK, artifact `android-release-apk`,
+  retention 30 days, version code `github.run_number`.
+- **D5 Signature assertion:** `tool/release_apk.sh verify <apk>` is the single
+  shared assertion: the APK contains `lib/arm64-v8a/libiron_bridge.so`,
+  `apksigner verify --print-certs` passes, the signer is not the Android debug
+  certificate (`CN=Android Debug`), and its identity is the IronDial release
+  certificate (`CN=IronDial`, or a SHA-256 digest pinned via
+  `IRONDIAL_CERT_SHA256` for rotation).
+- **D6 One helper script:** `tool/release_apk.sh` with `setup` (generate keystore,
+  write `key.properties`, write the secret values to an owner-only file),
+  `build --build-number N` (release build + verify; N required), `verify <apk>`.
 - **D7 Migration docs in `CONTRIBUTING.md`** (with a README pointer): the app already exports
   and imports JSON backups from the History screen (`exportBackup` / `importBackup`), so the
   instructions match shipped functionality.

@@ -104,7 +104,7 @@ Runs on every PR and push to `main`. Job → local equivalent:
 | `flutter` | macos | `flutter analyze`, scoped `dart format` check, `flutter test --coverage` + `tool/check_coverage.py` (84.0), integration test `-d macos` |
 | `codegen` | ubuntu | `tool/check_codegen.sh` (FRB 2.13.0 regen + freezed patch must be diff-clean) |
 | `apk` | ubuntu | `flutter build apk --debug` + `unzip -l` must list `libiron_bridge.so` |
-| `apk-release` | ubuntu | signed `flutter build apk --release --build-number=<run>` + `tool/release_apk.sh verify`; artifact `android-release-apk` (push/dispatch only: fork PRs get no secrets) |
+| `apk-release` | ubuntu | `tool/release_apk.sh build --build-number=<run>` (signed release APK + signature identity check); artifact `android-release-apk` (same-repo PRs, push and dispatch: fork PRs get no secrets) |
 | `e2e-android` | ubuntu | Maestro flows on an emulator (API 35 `google_apis` x86_64; local runs use API 37.0 arm64 — see below) |
 | `e2e-ios` | macos | Maestro flows on an iOS simulator (best effort) |
 
@@ -121,7 +121,7 @@ history). Release APKs are therefore signed with one project-owned keystore, use
 identically locally and in CI.
 
 ```sh
-tool/release_apk.sh setup    # keystore + android/key.properties, prints the CI secret values
+tool/release_apk.sh setup    # keystore + android/key.properties + ci-secrets.env
 tool/release_apk.sh build --build-number 42
 tool/release_apk.sh verify build/app/outputs/flutter-apk/app-release.apk
 ```
@@ -129,7 +129,9 @@ tool/release_apk.sh verify build/app/outputs/flutter-apk/app-release.apk
 `setup` writes `android/key.properties` (gitignored: never commit it) and creates
 `$HOME/.irondial-signing/irondial-release.jks` (RSA 2048, 10000 days, alias
 `irondial`, DN `CN=IronDial`). It refuses to overwrite an existing keystore without
-`--force`, because replacing it changes the app identity.
+`--force`, because replacing it changes the app identity. The four GitHub Actions
+secret values are written to `$HOME/.irondial-signing/ci-secrets.env` (mode 600);
+add `--print-secrets` to also print them.
 
 **Back up the keystore and its password.** It is the app's long-term identity:
 losing it means every user must uninstall (wiping history) and re-import a backup
@@ -138,7 +140,9 @@ before updates work again.
 Gradle reads `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`,
 `keyPassword`) or, for CI, `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`,
 `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. With no (or a partial) configuration it
-warns and debug-signs the APK, which `verify` rejects.
+warns and debug-signs the APK, which `verify` rejects. `verify` also asserts the
+signer identity: `CN=IronDial`, or the SHA-256 digest pinned in
+`IRONDIAL_CERT_SHA256` after a key rotation.
 
 CI secrets (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64`
 (`base64 < keystore | tr -d '\n'`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
@@ -152,7 +156,7 @@ Needed once per device; afterwards updates install over each other and keep hist
 1. In the installed app: History → **Export JSON** and save the backup file.
 2. Uninstall the old app (this deletes its database; the backup is the only copy).
 3. Install the signed APK (`adb install app-release.apk`).
-4. In the new app: History → **Import backup** (**Import JSON** → pick the file → Replace).
+4. In the new app: History → **Import JSON** → pick the file → **Replace**.
 
 Skipping step 1 loses all history. Import is validated and atomic: an invalid file is
 rejected without touching existing data, and a valid one replaces the database after
