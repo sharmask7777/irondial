@@ -6,9 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/weight_format.dart';
+import '../../providers/portability.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
-import '../../widgets/data_portability_actions.dart';
+import '../portability/data_portability_actions.dart';
 
 /// Sets of one exercise within a session detail, in logged order.
 class SessionExerciseGroup {
@@ -183,6 +184,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // An import (from this screen or Settings) replaces the whole DB:
+    // drop the per-session futures and reload the catalog maps.
+    ref.listen(importEpochProvider, (previous, next) {
+      _detailFutures.clear();
+      _expandedFutures.clear();
+      unawaited(_loadMeta());
+    });
     final unit =
         ref.watch(settingsProvider).valueOrNull?.unit ?? rust.WeightUnit.lbs;
     final sessionsAsync = ref.watch(sessionsProvider);
@@ -198,12 +206,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              DataPortabilityActions(
-                onImported: () {
-                  _detailFutures.clear();
-                  _expandedFutures.clear();
-                },
-              ),
+              const DataPortabilityActions(),
               const SizedBox(height: 16),
               if (sessions.isEmpty)
                 const Text('No finished workouts yet.')

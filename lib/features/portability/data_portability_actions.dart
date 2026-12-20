@@ -7,34 +7,44 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../providers/repository.dart';
-import '../src/rust/api.dart' as rust;
+import '../../providers/portability.dart';
+import '../../providers/repository.dart';
+import '../../src/rust/api.dart' as rust;
 
 String _errorMessage(Object error) =>
     error is rust.BridgeError ? error.message : '$error';
 
+/// Largest JSON backup accepted by the import picker, in bytes.
+const int maxImportBytes = 16 * 1024 * 1024;
+
+/// Write [content] to a fresh temporary directory and return the file.
+///
+/// A unique directory per export keeps a History export and a Settings
+/// export (both mounted at once) from clobbering each other; callers
+/// delete [File.parent] once the share sheet resolves.
+Future<File> writeExportTempFile(String fileName, String content) async {
+  final directory = await Directory.systemTemp.createTemp('irondial-export-');
+  final file = File('${directory.path}/$fileName');
+  await file.writeAsString(content);
+  return file;
+}
+
 /// The JSON/CSV export and JSON import actions, shared verbatim by
 /// History and Settings (SPEC §6 screen 4 portability).
 ///
-/// Owns the busy state, the temporary-file + share export path, the file
-/// picker import path, the mandatory REPLACE confirmation dialog, the
-/// post-import global provider invalidations and the snackbars.
+/// Owns the shared busy state ([portabilityBusyProvider]), the
+/// temporary-file + share export path, the file picker import path,
+/// the mandatory REPLACE confirmation dialog, the post-import global
+/// provider invalidations and the [importEpochProvider] bump that
+/// refreshes the other mounted screens.
 class DataPortabilityActions extends ConsumerStatefulWidget {
-  const DataPortabilityActions({
-    super.key,
-    this.keyPrefix = '',
-    this.onImported,
-  });
+  const DataPortabilityActions({super.key, this.keyPrefix = ''});
 
-  /// Prefix for every widget key this widget creates.
+  /// Prefix for every widget key this widget creates. Must be empty or
+  /// end with `-` (asserted in [_DataPortabilityActionsState._key]).
   final String keyPrefix;
-
-  /// Called after a successful import and the shared provider
-  /// invalidations; screens clear their local caches here.
-  final VoidCallback? onImported;
 
   @override
   ConsumerState<DataPortabilityActions> createState() =>
@@ -43,7 +53,15 @@ class DataPortabilityActions extends ConsumerStatefulWidget {
 
 class _DataPortabilityActionsState
     extends ConsumerState<DataPortabilityActions> {
-  bool _busy = false;
+  /// Centralized key scheme: History keeps the original unprefixed keys,
+  /// Settings prefixes its mounted copy so `find.byKey` stays unambiguous.
+  String _key(String action) {
+    assert(
+      widget.keyPrefix.isEmpty || widget.keyPrefix.endsWith('-'),
+      'keyPrefix must be empty or end with "-", got "${widget.keyPrefix}"',
+    );
+    return '${widget.keyPrefix}$action';
+  }
 
   void _snack(String message) {
     if (!mounted) return;
@@ -52,31 +70,43 @@ class _DataPortabilityActionsState
   }
 
   Future<void> _export({required bool csv}) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    final busy = ref.read(portabilityBusyProvider.notifier);
+    if (busy.state) return;
+    busy.state = true;
     final repository = ref.read(ironDialRepositoryProvider);
+    File? file;
     try {
       final content = csv
           ? await repository.exportCsv()
           : await repository.exportBackup();
-      final directory = await getTemporaryDirectory();
-      final fileName = csv ? 'irondial-export.csv' : 'irondial-backup.json';
-      final file = File('${directory.path}/$fileName');
-      await file.writeAsString(content);
+      file = await writeExportTempFile(
+        csv ? 'irondial-export.csv' : 'irondial-backup.json',
+        content,
+      );
       await Share.shareXFiles([
         XFile(file.path),
       ], subject: csv ? 'IronDial CSV export' : 'IronDial backup');
     } catch (error) {
       _snack('Export failed: ${_errorMessage(error)}');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      // The share sheet has resolved: the temporary export is no longer
+      // needed (both the file and its unique directory).
+      if (file != null) {
+        try {
+          await file.parent.delete(recursive: true);
+        } catch (_) {
+          // Best effort: a leftover temp file is harmless.
+        }
+      }
+      busy.state = false;
     }
   }
 
   Future<void> _importJson() async {
-    if (_busy) return;
+    final busy = ref.read(portabilityBusyProvider.notifier);
+    if (busy.state) return;
+    busy.state = true;
     final repository = ref.read(ironDialRepositoryProvider);
-    setState(() => _busy = true);
     try {
       // file_picker 10.3.10 (resolved; SPEC §4.3 said ^8.1.7, the
       // pubspec already deviates to ^10 for Android compileSdk — see
@@ -89,12 +119,25 @@ class _DataPortabilityActionsState
       );
       if (result == null || result.files.isEmpty) return; // cancelled.
       final picked = result.files.first;
+      // Reject oversized files before pulling them into memory/decoding.
+      final size = picked.bytes?.length ?? picked.size;
+      if (size > maxImportBytes) {
+        _snack('Could not import: file is larger than 16 MB.');
+        return;
+      }
       final String json;
-      if (picked.bytes != null) {
-        json = utf8.decode(picked.bytes!);
-      } else if (picked.path != null) {
-        json = await File(picked.path!).readAsString();
-      } else {
+      try {
+        if (picked.bytes != null) {
+          json = utf8.decode(picked.bytes!);
+        } else if (picked.path != null) {
+          json = await File(picked.path!).readAsString();
+        } else {
+          _snack('Could not read the picked file.');
+          return;
+        }
+      } catch (_) {
+        // Unreadable bytes (invalid UTF-8) or path: never surface the
+        // raw FormatException/FileSystemException to the user.
         _snack('Could not read the picked file.');
         return;
       }
@@ -112,12 +155,12 @@ class _DataPortabilityActionsState
           ),
           actions: [
             TextButton(
-              key: ValueKey('${widget.keyPrefix}import-cancel'),
+              key: ValueKey(_key('import-cancel')),
               onPressed: () => Navigator.of(context).pop(false),
               child: const Text('Cancel'),
             ),
             FilledButton(
-              key: ValueKey('${widget.keyPrefix}import-confirm'),
+              key: ValueKey(_key('import-confirm')),
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Replace'),
             ),
@@ -131,6 +174,9 @@ class _DataPortabilityActionsState
         _snack(_errorMessage(error));
         return;
       }
+      // The import may have outlived this branch (tab switch, dialog
+      // dismissal): never touch ref/state after dispose.
+      if (!mounted) return;
       // The whole DB was replaced, so a queued one-shot readiness
       // apply from before the import is stale.
       ref.read(readinessApplyProvider.notifier).state = null;
@@ -150,34 +196,38 @@ class _DataPortabilityActionsState
       ref.invalidate(bodyweightTrendProvider);
       ref.invalidate(measurementsProvider);
       ref.invalidate(streakProvider);
-      widget.onImported?.call();
+      // Other mounted screens (History's local futures, Settings'
+      // editor state) reload from this epoch.
+      ref.read(importEpochProvider.notifier).state++;
       _snack('Import complete — data replaced.');
     } catch (error) {
       _snack(_errorMessage(error));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      busy.state = false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // One shared busy flag: both mounted copies disable together.
+    final busy = ref.watch(portabilityBusyProvider);
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         FilledButton(
-          key: ValueKey('${widget.keyPrefix}export-json'),
-          onPressed: _busy ? null : () => unawaited(_export(csv: false)),
+          key: ValueKey(_key('export-json')),
+          onPressed: busy ? null : () => unawaited(_export(csv: false)),
           child: const Text('Export JSON'),
         ),
         FilledButton.tonal(
-          key: ValueKey('${widget.keyPrefix}export-csv'),
-          onPressed: _busy ? null : () => unawaited(_export(csv: true)),
+          key: ValueKey(_key('export-csv')),
+          onPressed: busy ? null : () => unawaited(_export(csv: true)),
           child: const Text('Export CSV'),
         ),
         OutlinedButton(
-          key: ValueKey('${widget.keyPrefix}import-json'),
-          onPressed: _busy ? null : () => unawaited(_importJson()),
+          key: ValueKey(_key('import-json')),
+          onPressed: busy ? null : () => unawaited(_importJson()),
           child: const Text('Import JSON'),
         ),
       ],
