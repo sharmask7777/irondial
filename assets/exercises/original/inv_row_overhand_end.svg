@@ -8,18 +8,19 @@
     <path d="M140 210 V352 M460 210 V352" stroke-width="9"/>
     <path d="M100 210 H500" stroke-width="9"/>
     <!-- near leg: hip -> knee -> ankle, then heel down and toes up -->
-    <path d="M350 296 L402 328 L435 338" stroke-width="9"/>
+    <path d="M359 294 L405 329 L437 343" stroke-width="9"/>
     <path d="M420 350 H450" stroke-width="8"/>
-    <!-- torso: hip -> shoulder, head below the line -->
-    <path d="M350 296 L250 243"/>
-    <circle cx="222" cy="248" r="18"/>
+    <!-- torso: hip -> shoulder, head in line (the whole body is the start frame
+         rotated about the heel, so the hip angle does not change) -->
+    <path d="M359 294 L266 247"/>
+    <circle cx="239" cy="233" r="18"/>
     <!-- near arm bent: shoulder -> elbow driven back -> hand on the bar -->
-    <path d="M250 243 L312 252 L312 212" stroke-width="9"/>
+    <path d="M266 247 L320 252 L312 212" stroke-width="9"/>
     <circle cx="312" cy="212" r="6" stroke-width="6"/>
     <!-- far leg and arm (depth) -->
-    <path d="M360 305 L412 336 L445 342" stroke-width="8"/>
+    <path d="M368 300 L414 337 L446 348" stroke-width="8"/>
     <path d="M430 351 H460" stroke-width="7"/>
-    <path d="M258 246 L302 254 L302 214" stroke-width="7"/>
+    <path d="M275 251 L310 257 L302 214" stroke-width="7"/>
     <circle cx="302" cy="214" r="5" stroke-width="5"/>
   </g>
 </svg>

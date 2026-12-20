@@ -28,8 +28,8 @@
 - `seated_oh_tri_ext` and `cs_db_row_wide` are the two PARTIAL poses; their
   residual mismatches are named in their `diagramVariantNote`s and below.
 - Gates: `python3 tool/check_exercise_assets.py` → OK (33 rows, 62 files,
-  518,366 bytes); `flutter analyze` → no issues; the three exercise test files
-  → 63 tests pass.
+  518,524 bytes); `flutter analyze` → no issues; the three exercise test files
+  → 65 tests pass.
 
 ## Expected-depiction rubric
 
@@ -155,7 +155,7 @@ changed poses.
 16. incline_bar_pushup — S2 — AUTHOR-ORIGINAL — FIXED: hands on the 79 cm bar, rigid plank from toes.
 17. seated_oh_tri_ext — S3 — REPLACE-SOURCE — PARTIAL: Everkinetic 0191 single-DB extension is used; its torso is pitched forward on a flat bench (no 85° pad), named in the note.
 18. cs_db_row_wide — S2 — AUTHOR-ORIGINAL (shared pair) — PARTIAL: shares the corrected chest-supported pair; the wide elbow path is carried by the steps (split deferred, see Deferred).
-19. inv_row_underhand — S0 — KEEP-DOCUMENTED — supinated grip matches this variant; note restored (media unchanged). KEEP
+19. inv_row_underhand — S0 — KEEP-DOCUMENTED — supinated grip matches this variant; note preserved by invariant (its sharing claim is stale). KEEP
 20. seated_db_shrug — S2 — AUTHOR-ORIGINAL — FIXED: seated on the bench edge, shrug at the peak.
 21. seated_hammer_curl — S2 — AUTHOR-ORIGINAL — FIXED: seated on the 85° pad, neutral grip, both arms curled.
 22. dip_bar_lsit_hold — S4 — KEEP-DOCUMENTED — parallette photo instead of dip bars; L-sit position right. KEEP
@@ -173,7 +173,7 @@ changed poses.
 
 ## Fix queue
 
-Sorted by severity then pose key. All S1–S3 items are resolved.
+Sorted by severity then pose key. All S1–S3 items are resolved or documented PARTIAL.
 
 | severity | pose_key | decision | source candidate | residual mismatch | status |
 | --- | --- | --- | --- | --- | --- |
@@ -196,7 +196,7 @@ Sorted by severity then pose key. All S1–S3 items are resolved.
 
 ## Note reconciliation (the 21 documented notes)
 
-| pose_key | note (short) | verdict (`ACCURATE` / `STALE` / `MISLEADING`) |
+| pose_key | note (short) | verdict (`ACCURATE` / `STALE` / `MISLEADING` / `PRESERVED (invariant)`) |
 | --- | --- | --- |
 | chest_dips | front view; knees bent | ACCURATE |
 | seated_db_ohp | barbell in diagram; seated correct | STALE (removed with the replaced media) |
@@ -209,8 +209,8 @@ Sorted by severity then pose key. All S1–S3 items are resolved.
 | upright_tricep_dips | front view on parallel bars | ACCURATE |
 | incline_bar_pushup | floor push-up in diagram | STALE (removed) |
 | seated_oh_tri_ext | two dumbbells sweeping back | ACCURATE (extended: now also names the forward torso on a flat bench) |
-| cs_db_row_wide | shared diagram with neutral row | ACCURATE (rewritten: wide elbows carried by the steps) |
-| inv_row_underhand | shared still; use underhand grip | ACCURATE (restored unchanged — media unchanged) |
+| cs_db_row_wide | shared diagram with neutral row | ACCURATE (wide elbows carried by the steps) |
+| inv_row_underhand | shared still; use underhand grip | PRESERVED (invariant); sharing claim stale |
 | seated_db_shrug | standing in diagram | STALE (removed) |
 | seated_hammer_curl | standing in diagram | STALE (removed) |
 | dip_bar_lsit_hold | parallette photo; straight-leg correct | ACCURATE |
@@ -244,7 +244,7 @@ pair below was viewed as an image, start and end.
 | cs_db_row_wide | shares `original/cs_db_row_{start,end}.svg` | `before/cs_db_row_{start,end}.png` | `after/cs_db_row_{start,end}.svg.png` | PASS (grip carried by the steps) |
 | inv_row_overhand | `original/inv_row_overhand_{start,end}.svg` | `before/inv_row.jpg` | `after/inv_row_overhand_{start,end}.svg.png` | PASS |
 | cs_rear_delt_fly | `original/cs_rear_delt_fly_{start,end}.svg` | `before/cs_rear_delt_fly_{start,end}.svg.png` | `after/cs_rear_delt_fly_{start,end}.svg.png` | PASS |
-| dip_bar_leg_raise | `original/dip_bar_leg_raise_{start,end}.svg` | none (no asset — placeholder) | `after/dip_bar_leg_raise_{start,end}.svg.png` | PASS |
+| dip_bar_leg_raise | `original/dip_bar_leg_raise_{start,end}.svg` | none (animated skeleton fallback) | `after/dip_bar_leg_raise_{start,end}.svg.png` | PASS |
 | incline_bar_pushup | `original/incline_bar_pushup_{start,end}.svg` | `before/incline_bar_pushup_{start,end}.svg.png` | `after/incline_bar_pushup_{start,end}.svg.png` | PASS |
 | seated_oh_tri_ext | `cc/seated_oh_tri_ext_single_arm_{start,end}.svg` | `before/seated_oh_tri_ext_{start,end}.svg.png` | `after/seated_oh_tri_ext_single_arm_{start,end}.svg.png` | PASS (pose PARTIAL: torso position documented) |
 | seated_db_shrug | `original/seated_db_shrug_{start,end}.svg` | `before/seated_db_shrug_{start,end}.svg.png` | `after/seated_db_shrug_{start,end}.svg.png` | PASS |
@@ -275,7 +275,7 @@ pair below was viewed as an image, start and end.
 ## Gates run
 
 ```sh
-python3 tool/check_exercise_assets.py        # OK: 33 rows, 62 files, 518,366 bytes
+python3 tool/check_exercise_assets.py        # OK: 33 rows, 62 files, 518,524 bytes
 ~/flutter/bin/flutter analyze               # No issues found
-~/flutter/bin/flutter test test/exercise_guides_test.dart test/exercise_diagram_test.dart test/exercise_skeleton_test.dart  # 63 passed
+~/flutter/bin/flutter test test/exercise_guides_test.dart test/exercise_diagram_test.dart test/exercise_skeleton_test.dart  # 65 passed
 ```

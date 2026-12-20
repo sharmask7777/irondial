@@ -8,7 +8,7 @@
     <!-- dip bars (93 cm): near bar with posts, far bar thinner behind it -->
     <path d="M240 222 V352 M360 222 V352" stroke-width="9"/>
     <path d="M200 222 H400" stroke-width="9"/>
-    <path d="M215 212 H385" stroke-width="7"/>
+    <path d="M215 222 H385" stroke-width="7"/>
     <!-- figure supported above the bars: head, torso down to the hips -->
     <circle cx="300" cy="140" r="18"/>
     <path d="M300 158 L300 250"/>
@@ -16,8 +16,8 @@
     <path d="M308 168 L322 222" stroke-width="9"/>
     <circle cx="322" cy="222" r="6" stroke-width="6"/>
     <!-- far arm (depth), hand on the far bar -->
-    <path d="M292 168 L278 212" stroke-width="8"/>
-    <circle cx="278" cy="212" r="5" stroke-width="5"/>
+    <path d="M292 168 L278 222" stroke-width="8"/>
+    <circle cx="278" cy="222" r="5" stroke-width="5"/>
     <!-- near leg hanging clear of the floor, knee softly bent -->
     <path d="M300 250 L314 300 L308 335" stroke-width="9"/>
     <path d="M308 335 L324 338" stroke-width="8"/>

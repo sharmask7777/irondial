@@ -8,12 +8,13 @@
     <!-- flat bench -->
     <path d="M210 282 H440" stroke-width="14"/>
     <path d="M245 289 V345 M405 289 V345" stroke-width="8"/>
-    <!-- figure: head, torso, thigh and shin identical to the start frame -->
+    <!-- figure: head, torso, thigh unchanged; the shin keeps its start length
+         (66.2) as it tilts forward over the planted foot -->
     <circle cx="330" cy="150" r="21"/>
     <path d="M322 274 L326 178"/>
-    <path d="M322 274 L400 274 L407 334"/>
+    <path d="M322 274 L400 274 L423 336"/>
     <!-- foot rotated at the ankle: heel lifted, toes planted on the floor -->
-    <path d="M407 334 L436 345"/>
+    <path d="M423 336 L436 345"/>
     <!-- two PowerBells on the mid-thigh, same placement as the start frame -->
     <path d="M342 262 L362 262" stroke-width="7"/>
     <circle cx="342" cy="262" r="7" stroke-width="7"/>
