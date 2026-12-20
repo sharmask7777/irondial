@@ -23,7 +23,7 @@
 - Keep `kDiagramAssets` 1:1 with `provenance.csv` (kind, stem, extension).
 - Preserve IDs, `BenchAngle`, `DipBarHeight`, tempo and `KneeLoad` in `seed.rs`.
 - Render at 512: `qlmanage -t -s 512 -o <outdir> <file.svg>`; inspect the PNG with `read`.
-- Use `/Users/shaleensharma/flutter/bin/flutter`; work on `fix/exercise-diagram-accuracy`, never commit to `main`.
+- Use `~/flutter/bin/flutter`; work on `fix/exercise-diagram-accuracy`, never commit to `main`.
 
 ## Review Focus
 
@@ -91,7 +91,7 @@
 - [ ] **Step 5: Update the CSV row:** `file`, `source_url` (one per file, same order), `license`, `author`, `variant_note` (empty if exact, honest residual otherwise).
 - [ ] **Step 6: Update `ATTRIBUTION.md`** (per-source credit section or Originals list; keep the not-vendored section truthful).
 - [ ] **Step 7: Update consumers:** `kDiagramAssets` in `lib/widgets/exercise_diagram.dart` if stem/extension/kind changed; `diagramVariantNote` in `lib/core/exercise_guides.dart` and the pinned expectations in `test/exercise_guides_test.dart` in the same commit.
-- [ ] **Step 8: Gate the change:** `python3 tool/check_exercise_assets.py` → `OK`; `/Users/shaleensharma/flutter/bin/flutter test test/exercise_guides_test.dart test/exercise_diagram_test.dart` → pass.
+- [ ] **Step 8: Gate the change:** `python3 tool/check_exercise_assets.py` → `OK`; `~/flutter/bin/flutter test test/exercise_guides_test.dart test/exercise_diagram_test.dart` → pass.
 - [ ] **Step 9: Verify visually.** Render the new file(s), view them next to the archived before render, set status `FIXED`/`PARTIAL`, and record the verdict.
 - [ ] **Step 10: Commit:** `git commit -m "fix: correct <pose> exercise diagram"` (one commit per pose, or one batch commit listing the poses in the body).
 
@@ -165,8 +165,8 @@
 - Produces: a green branch with an audit report where no S1–S3 item is `OPEN` without a reason, plus a list of deferred poses as open risks.
 
 - [ ] **Step 1:** `python3 tool/check_exercise_assets.py` → `OK`, total bytes ≤ 2,500,000.
-- [ ] **Step 2:** `/Users/shaleensharma/flutter/bin/flutter analyze` → clean.
-- [ ] **Step 3:** `/Users/shaleensharma/flutter/bin/flutter test test/exercise_guides_test.dart test/exercise_diagram_test.dart test/exercise_skeleton_test.dart` → pass.
+- [ ] **Step 2:** `~/flutter/bin/flutter analyze` → clean.
+- [ ] **Step 3:** `~/flutter/bin/flutter test test/exercise_guides_test.dart test/exercise_diagram_test.dart test/exercise_skeleton_test.dart` → pass.
 - [ ] **Step 4:** `tool/check_all.sh` → green (run `--full` if Dart coverage moved).
 - [ ] **Step 5:** Final side-by-side review: for every changed pose key, render the new start/end/still and view it next to the archived before render; record PASS/FAIL. Any FAIL goes back to its owning batch task.
 - [ ] **Step 6:** Confirm the findings report has no `OPEN` S1–S3 item without a `DEFERRED` reason, and copy deferred poses into the PR's open-risks section.
