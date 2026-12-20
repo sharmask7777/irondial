@@ -26,11 +26,14 @@ val releaseKeyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
 
 // A partially configured release is treated as not configured: warn and fall
 // back to debug signing instead of failing the build.
-val hasReleaseSigning = releaseStoreFile != null &&
+// key.properties lives in android/, so a relative storeFile resolves against
+// the root project (android/), not this app module.
+val releaseStoreFileResolved = releaseStoreFile?.let { rootProject.file(it) }
+val hasReleaseSigning = releaseStoreFileResolved != null &&
     releaseStorePassword != null &&
     releaseKeyAlias != null &&
     releaseKeyPassword != null &&
-    file(releaseStoreFile).exists()
+    releaseStoreFileResolved.exists()
 
 // Flutter invokes Gradle with -q, which hides logger.warn; println survives it,
 // so the debug-signing fallback is never silent.
@@ -70,7 +73,7 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(releaseStoreFile!!)
+                storeFile = releaseStoreFileResolved
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
