@@ -79,7 +79,7 @@
 ### Task 2: Extract `DataPortabilityActions` and refactor History
 
 **Files:**
-- Create: `lib/widgets/data_portability_actions.dart`
+- Create: `lib/features/portability/data_portability_actions.dart`
 - Modify: `lib/features/history/history_screen.dart`
 - Test: `test/task10_screens_test.dart`, `test/task7_tracker_test.dart`, `test/app_smoke_test.dart` (no test edits expected)
 
@@ -96,7 +96,7 @@
 - Consumes: `ironDialRepositoryProvider` and every provider currently invalidated by `_HistoryScreenState._importJson`.
 
 - [ ] Step 1: Baseline `flutter test test/task10_screens_test.dart test/task7_tracker_test.dart test/app_smoke_test.dart` -> green.
-- [ ] Step 2: Create `lib/widgets/data_portability_actions.dart` by moving `_busy`, `_export`, `_importJson`, `_snack` and `_errorMessage` out of `_HistoryScreenState` verbatim; add `keyPrefix` to every `ValueKey`; after the invalidation block and before the success snackbar call `widget.onImported?.call()`.
+- [ ] Step 2: Create `lib/features/portability/data_portability_actions.dart` by moving `_busy`, `_export`, `_importJson`, `_snack` and `_errorMessage` out of `_HistoryScreenState` verbatim; add `keyPrefix` to every `ValueKey`; after the invalidation block and before the success snackbar call `widget.onImported?.call()`.
 - [ ] Step 3: In `history_screen.dart`, replace the `Wrap` of three buttons (lines ~324-348) with `DataPortabilityActions(onImported: () { _detailFutures.clear(); _expandedFutures.clear(); })`; delete the moved members and the now-unused imports `dart:convert`, `dart:io`, `file_picker`, `path_provider`, `share_plus` (keep `dart:async` for `unawaited(_loadMeta())`).
 - [ ] Step 4: Re-run Step 1 unchanged -> green; `flutter analyze` -> no issues.
 - [ ] Step 5: Commit `refactor(ui): extract shared data portability actions`.

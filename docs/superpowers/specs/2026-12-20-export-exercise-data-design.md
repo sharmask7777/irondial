@@ -61,37 +61,34 @@ self-describing by appending resolved names.
 ```
 HistoryScreen ──────────────┐
                             ├──> DataPortabilityActions
-SettingsScreen              │    (lib/widgets/data_portability_actions.dart)
+SettingsScreen              │    (lib/features/portability/data_portability_actions.dart)
   └─ DataBackupSection ─────┘        │
    (lib/features/settings/           ├─ IronDialRepository.exportBackup / exportCsv / importBackup
     data_backup_section.dart)        ├─ file_picker (import)
-                                     ├─ path_provider + share_plus (export)
-                                     └─ provider invalidation after import
+                                     ├─ share_plus (export)
+                                     └─ provider invalidation + import epoch after import
 ```
 
 Public Dart surface:
 
 ```dart
-// lib/widgets/data_portability_actions.dart
+// lib/features/portability/data_portability_actions.dart
 class DataPortabilityActions extends ConsumerStatefulWidget {
-  const DataPortabilityActions({super.key, this.keyPrefix = '', this.onImported});
+  const DataPortabilityActions({super.key, this.keyPrefix = ''});
 
-  /// Prefix for every widget key this widget creates.
+  /// Prefix for every widget key this widget creates (empty or
+  /// ending in `-`).
   final String keyPrefix;
-
-  /// Called after a successful import and the shared provider
-  /// invalidations; screens clear their local caches here.
-  final VoidCallback? onImported;
 }
 
 // lib/features/settings/data_backup_section.dart
 class DataBackupSection extends StatelessWidget {
-  const DataBackupSection({super.key, this.onImported});
-  final VoidCallback? onImported;
+  const DataBackupSection({super.key});
 }
 ```
 
-The widget owns `_busy`, the temporary-file + `Share.shareXFiles` export path, the
+The widget owns the shared busy provider (`portabilityBusyProvider`), the
+unique-temporary-directory + `Share.shareXFiles` export path, the
 `FilePicker` import path, the confirmation dialog, the post-import provider
 invalidations (sessions, settings, recommendations, templates, exercises, recovery,
 weekly volume, readiness, check-ins, bodyweight, measurements, streak, queued
@@ -114,15 +111,15 @@ the original keys; Settings prefixes its copies:
 "Save settings" button. The data actions are independent of the settings form's Save;
 keeping them below it avoids implying they are saved with the form.
 
-**Post-import refresh.** The shared widget performs the global provider invalidations.
-History passes an `onImported` callback that clears its `_detailFutures` /
-`_expandedFutures` caches; Settings passes one that re-runs `_load()`, so its local
-editor state cannot overwrite imported settings on a later Save.
+**Post-import refresh.** The shared widget performs the global provider invalidations
+and bumps `importEpochProvider` (`lib/providers/portability.dart`). History listens and
+clears its `_detailFutures` / `_expandedFutures` caches before re-running `_loadMeta()`;
+Settings listens and reloads via `_load()`, keeping Save disabled until the reload
+completes so its local editor state cannot overwrite imported settings.
 
-**Known limitation.** A Settings branch that was already mounted before an import
-triggered from History keeps its local editor state; this is pre-existing (import
-only lived in History before) and is documented rather than fixed with a new global
-epoch provider.
+**Shared busy state.** `portabilityBusyProvider` disables every mounted copy while an
+export, import or the mandatory confirmation dialog is in flight, so History and
+Settings can never run concurrent portability actions.
 
 ### 2. CSV enrichment in Rust
 
@@ -167,11 +164,11 @@ session-export-1,2026-12-14T10:00:00Z,2026-12-14T11:00:00Z,push_a,floor_press_db
 ## Error Handling
 
 - **Export:** any error (repository, temp file, share) -> snackbar
-  `Export failed: <message>`; all three buttons stay disabled while `_busy`.
+  `Export failed: <message>`; all three buttons stay disabled while the shared busy flag is set.
 - **Import picker:** cancel is a no-op; unreadable bytes/path -> snackbar
   `Could not read the picked file.`
 - **Import:** the confirmation dialog is mandatory; a `BridgeError` surfaces its
-  `message`, anything else its `toString`; success -> invalidations, `onImported`,
+  `message`, anything else its `toString`; success -> invalidations, epoch bump,
   then `Import complete — data replaced.`
 
 ## Testing Strategy
@@ -194,7 +191,7 @@ session-export-1,2026-12-14T10:00:00Z,2026-12-14T11:00:00Z,push_a,floor_press_db
 - **Duplicate keys across mounted screens** -> `settings-` prefix, History unchanged.
 - **Plugins unavailable in widget tests** -> export tests assert repository call
   counts, not share success.
-- **Import from Settings leaves the form stale** -> `onImported` reloads `_load()`.
+- **Import from Settings leaves the form stale** -> the import epoch reloads `_load()` and disables Save until it completes.
 - **Catalog lookup cost** -> one `HashMap` build per export, O(catalog) not O(rows).
 
 ## References
