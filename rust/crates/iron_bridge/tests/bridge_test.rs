@@ -21,6 +21,12 @@ fn ts(s: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
 }
 
+/// `days` days and `mins` minutes before `now`: keeps clock-dependent
+/// tests inside the >14-day detraining window regardless of run date.
+fn ago(now: DateTime<Utc>, days: i64, mins: i64) -> DateTime<Utc> {
+    now - chrono::Duration::days(days) + chrono::Duration::minutes(mins)
+}
+
 fn temp_db_path(tag: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
         "irondial-bridge-test-{tag}-{}.sqlite",
@@ -390,6 +396,9 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     // Complete Push A with flat_db_press at rep_max (10) and RIR >= 1:
     // the next time Push A comes around the bridge must surface the
     // core LEVEL UP DIAL recommendation (20 -> 22.5, reps reset to 8).
+    // Derive every timestamp from `Utc::now()` so the >14-day detraining
+    // guard never fires regardless of when the test runs.
+    let now = Utc::now();
     let history_sets: Vec<LoggedSet> = (1..=4u32)
         .map(|n| {
             logged_set(
@@ -402,18 +411,18 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
                 10,
                 1,
                 false,
-                ts("2026-12-01T10:05:00Z"),
+                ago(now, 6, 5),
             )
         })
         .collect();
-    let d6 = (Utc::now() - chrono::Duration::days(6)).to_rfc3339();
-    let d6_end = (Utc::now() - chrono::Duration::days(6) + chrono::Duration::hours(1)).to_rfc3339();
-    let d5 = (Utc::now() - chrono::Duration::days(5)).to_rfc3339();
-    let d5_end = (Utc::now() - chrono::Duration::days(5) + chrono::Duration::hours(1)).to_rfc3339();
-    let d4 = (Utc::now() - chrono::Duration::days(4)).to_rfc3339();
-    let d4_end = (Utc::now() - chrono::Duration::days(4) + chrono::Duration::hours(1)).to_rfc3339();
-    let d3 = (Utc::now() - chrono::Duration::days(3)).to_rfc3339();
-    let d3_end = (Utc::now() - chrono::Duration::days(3) + chrono::Duration::hours(1)).to_rfc3339();
+    let d6 = ago(now, 6, 0).to_rfc3339();
+    let d6_end = ago(now, 6, 60).to_rfc3339();
+    let d5 = ago(now, 5, 0).to_rfc3339();
+    let d5_end = ago(now, 5, 60).to_rfc3339();
+    let d4 = ago(now, 4, 0).to_rfc3339();
+    let d4_end = ago(now, 4, 60).to_rfc3339();
+    let d3 = ago(now, 3, 0).to_rfc3339();
+    let d3_end = ago(now, 3, 60).to_rfc3339();
     complete_session(&state, "s-push-a", "push_a", &d6, &d6_end, &history_sets);
     let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "pull_a", "next after Push A");
@@ -443,8 +452,8 @@ fn test_bridge_today_cycles_split_optional_calf_and_progression_history() {
     let today = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(today.template.id, "push_a");
     let first = &today.entries[0].recommendation;
-    assert_eq!(first.badge.as_deref(), None);
-    assert_eq!(first.suggested_weight_lbs, 17.5);
+    assert_eq!(first.badge.as_deref(), Some("LEVEL UP DIAL"));
+    assert_eq!(first.suggested_weight_lbs, 22.5);
     assert_eq!(first.suggested_reps, 8);
     assert_eq!(first.warmup_sets.len(), 2, "order 1 keeps warmups");
 }
@@ -478,6 +487,9 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
     // Push A history: flat_db_press 20 lb x10 (all at rep_max, RIR 1) —
     // the baseline next-Push-A recommendation is LEVEL UP DIAL to 22.5.
     // Cycle through the remaining templates so Push A is next again.
+    // All timestamps derive from `Utc::now()` so the >14-day detraining
+    // guard never fires regardless of when the test runs.
+    let now = Utc::now();
     let history_sets: Vec<LoggedSet> = (1..=4u32)
         .map(|n| {
             logged_set(
@@ -490,18 +502,18 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
                 10,
                 1,
                 false,
-                ts("2026-12-01T10:05:00Z"),
+                ago(now, 6, 5),
             )
         })
         .collect();
-    let d6 = (Utc::now() - chrono::Duration::days(6)).to_rfc3339();
-    let d6_end = (Utc::now() - chrono::Duration::days(6) + chrono::Duration::hours(1)).to_rfc3339();
-    let d5 = (Utc::now() - chrono::Duration::days(5)).to_rfc3339();
-    let d5_end = (Utc::now() - chrono::Duration::days(5) + chrono::Duration::hours(1)).to_rfc3339();
-    let d4 = (Utc::now() - chrono::Duration::days(4)).to_rfc3339();
-    let d4_end = (Utc::now() - chrono::Duration::days(4) + chrono::Duration::hours(1)).to_rfc3339();
-    let d3 = (Utc::now() - chrono::Duration::days(3)).to_rfc3339();
-    let d3_end = (Utc::now() - chrono::Duration::days(3) + chrono::Duration::hours(1)).to_rfc3339();
+    let d6 = ago(now, 6, 0).to_rfc3339();
+    let d6_end = ago(now, 6, 60).to_rfc3339();
+    let d5 = ago(now, 5, 0).to_rfc3339();
+    let d5_end = ago(now, 5, 60).to_rfc3339();
+    let d4 = ago(now, 4, 0).to_rfc3339();
+    let d4_end = ago(now, 4, 60).to_rfc3339();
+    let d3 = ago(now, 3, 0).to_rfc3339();
+    let d3_end = ago(now, 3, 60).to_rfc3339();
     complete_session(&state, "s-fd-push-a", "push_a", &d6, &d6_end, &history_sets);
     complete_session(&state, "s-fd-pull-a", "pull_a", &d5, &d5_end, &[]);
     complete_session(&state, "s-fd-push-b", "push_b", &d4, &d4_end, &[]);
@@ -511,10 +523,13 @@ fn test_bridge_today_force_deload_applies_deload_branch() {
     let baseline = todays_recommendation(&state, false, false, false).unwrap();
     assert_eq!(baseline.template.id, "push_a");
     assert!(!baseline.is_deload_suggested);
-    assert_eq!(baseline.entries[0].recommendation.badge.as_deref(), None);
+    assert_eq!(
+        baseline.entries[0].recommendation.badge.as_deref(),
+        Some("LEVEL UP DIAL")
+    );
     assert_eq!(
         baseline.entries[0].recommendation.suggested_weight_lbs,
-        17.5
+        22.5
     );
     assert_eq!(baseline.entries[0].recommendation.suggested_sets, 4);
 
@@ -539,7 +554,12 @@ fn test_bridge_recovery_weekly_best1rm_and_deload() {
     // Week 6 with the default 6-week frequency triggers the deload flag.
     create_session(
         &state,
-        session("s-recent", "push_a", "2026-12-14T10:00:00Z", 6),
+        session(
+            "s-recent",
+            "push_a",
+            &(now - chrono::Duration::hours(2)).to_rfc3339(),
+            6,
+        ),
     )
     .unwrap();
     log_set(
@@ -1562,13 +1582,36 @@ fn test_bridge_volume_trim_min_two_floor_on_push_b() {
 #[test]
 fn test_bridge_log_set_auto_classifies_dropset_and_returns_it() {
     let state = AppState::open_in_memory().unwrap();
+    // Keep both sessions recent so the >14-day detraining guard never
+    // fires regardless of when the test runs.
+    let now = Utc::now();
+    let log = |id: &str, number: u32, weight: f64, reps: u32, rir: u8, mins: i64| {
+        log_set(
+            &state,
+            logged_set(
+                id,
+                "s-curr-ohp",
+                "seated_db_ohp",
+                0,
+                number,
+                weight,
+                reps,
+                rir,
+                false,
+                ago(now, 2, mins),
+            ),
+        )
+        .unwrap()
+    };
+    let prev_start = ago(now, 4, 0).to_rfc3339();
+    let prev_end = ago(now, 4, 60).to_rfc3339();
     // Prior session with 30 lb working sets on seated_db_ohp
     complete_session(
         &state,
         "s-prev-ohp",
         "push_a",
-        "2026-12-01T10:00:00Z",
-        "2026-12-01T11:00:00Z",
+        &prev_start,
+        &prev_end,
         &[
             logged_set(
                 "prev-1",
@@ -1580,7 +1623,7 @@ fn test_bridge_log_set_auto_classifies_dropset_and_returns_it() {
                 8,
                 2,
                 false,
-                ts("2026-12-01T10:10:00Z"),
+                ago(now, 4, 10),
             ),
             logged_set(
                 "prev-2",
@@ -1592,72 +1635,28 @@ fn test_bridge_log_set_auto_classifies_dropset_and_returns_it() {
                 8,
                 2,
                 false,
-                ts("2026-12-01T10:15:00Z"),
+                ago(now, 4, 15),
             ),
         ],
     );
 
     // New session: log 30x8, 30x8, then 20x10 (should auto-classify Set 3 as DropSet)
-    let s2 = session("s-curr-ohp", "push_a", "2026-12-05T10:00:00Z", 1);
+    let curr_start = ago(now, 2, 0).to_rfc3339();
+    let s2 = session("s-curr-ohp", "push_a", &curr_start, 1);
     create_session(&state, s2).unwrap();
-    let stored1 = log_set(
-        &state,
-        logged_set(
-            "curr-1",
-            "s-curr-ohp",
-            "seated_db_ohp",
-            0,
-            1,
-            30.0,
-            8,
-            2,
-            false,
-            ts("2026-12-05T10:10:00Z"),
-        ),
-    )
-    .unwrap();
+    let stored1 = log("curr-1", 1, 30.0, 8, 2, 10);
     assert_eq!(stored1.set_type, SetType::Working);
 
-    let stored2 = log_set(
-        &state,
-        logged_set(
-            "curr-2",
-            "s-curr-ohp",
-            "seated_db_ohp",
-            0,
-            2,
-            30.0,
-            8,
-            2,
-            false,
-            ts("2026-12-05T10:15:00Z"),
-        ),
-    )
-    .unwrap();
+    let stored2 = log("curr-2", 2, 30.0, 8, 2, 15);
     assert_eq!(stored2.set_type, SetType::Working);
 
-    let stored3 = log_set(
-        &state,
-        logged_set(
-            "curr-3",
-            "s-curr-ohp",
-            "seated_db_ohp",
-            0,
-            3,
-            20.0,
-            10,
-            1,
-            false,
-            ts("2026-12-05T10:20:00Z"),
-        ),
-    )
-    .unwrap();
+    let stored3 = log("curr-3", 3, 20.0, 10, 1, 20);
     assert_eq!(stored3.set_type, SetType::DropSet);
 
     finish_session(
         &state,
         "s-curr-ohp".to_string(),
-        ts("2026-12-05T11:00:00Z"),
+        ago(now, 2, 60),
         None,
         None,
     )
