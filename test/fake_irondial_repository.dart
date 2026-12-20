@@ -682,6 +682,7 @@ class FakeIronDialRepository implements IronDialRepository {
   int exportBackupCalls = 0;
   int exportCsvCalls = 0;
   int importBackupCalls = 0;
+  int getSettingsCalls = 0;
   String? lastImportJson;
 
   /// When set, [importBackup] throws this (after counting the call).
@@ -1007,7 +1008,10 @@ class FakeIronDialRepository implements IronDialRepository {
   // -- Repository implementation --------------------------------------
 
   @override
-  Future<rust.UserSettings> getSettings() async => settings;
+  Future<rust.UserSettings> getSettings() async {
+    getSettingsCalls++;
+    return settings;
+  }
 
   @override
   Future<void> saveSettings(rust.UserSettings newSettings) async {

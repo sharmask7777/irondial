@@ -12,6 +12,7 @@ import '../../core/weight_format.dart';
 import '../../providers/repository.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../widgets/powerbell_dial.dart';
+import 'data_backup_section.dart';
 
 /// Sanitize raw dial-increment values for saving (pure/testable):
 /// drop non-finite and <= 0 values, clamp each survivor into
@@ -788,6 +789,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onPressed: _save,
                   child: const Text('Save settings'),
                 ),
+                const SizedBox(height: 24),
+                DataBackupSection(onImported: () => unawaited(_load())),
                 const SizedBox(height: 24),
               ],
             ),
