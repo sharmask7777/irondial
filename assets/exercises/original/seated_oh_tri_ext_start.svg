@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <!-- Original IronDial artwork: seated overhead tricep extension start
+       (upright 85° bench, single PowerBell cupped overhead with arms
+       extended straight up). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 362 H560" stroke-width="4" stroke="#888888"/>
+    <!-- 85° upright bench -->
+    <path d="M235 280 H355" stroke-width="14"/>
+    <path d="M248 280 L236 170" stroke-width="14"/>
+    <path d="M258 286 V362 M340 286 V362" stroke-width="8"/>
+    <!-- far leg slight offset -->
+    <path d="M276 266 L358 268 L364 352 L396 352" stroke-width="10" stroke="#777777"/>
+    <!-- near leg: hip -> knee -> ankle -> flat foot -->
+    <path d="M272 264 L350 266 L350 354 L386 354" stroke-width="11"/>
+    <!-- upright torso against 85° pad -->
+    <path d="M272 264 L264 176" stroke-width="13"/>
+    <!-- head (shifted forward so humerus passes cleanly behind/beside head) -->
+    <circle cx="284" cy="134" r="20" fill="#ffffff" stroke="#111111" stroke-width="9"/>
+    <!-- upper arm pinned vertical behind/beside head -->
+    <path d="M258 178 L252 108" stroke-width="11"/>
+    <!-- forearm extended overhead -->
+    <path d="M252 108 L254 50" stroke-width="10"/>
+    <!-- single PowerBell cupped overhead -->
+    <g transform="translate(254.0,44.0) rotate(0.0)">
+      <line x1="-23.0" y1="0" x2="23.0" y2="0" stroke="#111111" stroke-width="6" stroke-linecap="round"/>
+      <rect x="-28.0" y="-12.0" width="10.0" height="24.0" rx="3" fill="#111111" stroke="none"/>
+      <rect x="18.0" y="-12.0" width="10.0" height="24.0" rx="3" fill="#111111" stroke="none"/>
+    </g>
+  </g>
+</svg>

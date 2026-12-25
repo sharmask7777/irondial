@@ -1,28 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: standing straight-leg hip extension start (side view,
-       facing a wall for hand support, free hand holding a single PowerBell against the
-       back of the working thigh, both knees straight, working leg hanging down beside
-       the standing leg). Project-owned. -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
-    <!-- floor and wall for support -->
-    <path d="M40 352 H560" stroke-width="4"/>
-    <path d="M228 30 V352" stroke-width="7"/>
-    <path d="M212 48 L228 64 M212 104 L228 120 M212 160 L228 176 M212 216 L228 232 M212 272 L228 288 M212 328 L228 344" stroke-width="3"/>
-    <!-- standing leg and foot (knee straight) -->
-    <path d="M365 214 L365 277 L365 340" stroke-width="9"/>
-    <path d="M365 340 L332 340" stroke-width="9"/>
-    <!-- torso and head (upright, no back arch) -->
-    <path d="M365 214 L365 112"/>
-    <circle cx="363" cy="82" r="22"/>
-    <!-- support arm reaching to the wall -->
-    <path d="M365 124 L300 148 L236 152" stroke-width="9"/>
-    <!-- working leg hanging slightly behind the standing leg, knee straight -->
-    <path d="M365 214 L386 277 L407 340" stroke-width="9"/>
-    <path d="M407 340 L375 340" stroke-width="9"/>
-    <!-- free arm holding a single PowerBell against the back of the working thigh -->
-    <path d="M365 124 L398 182 L397 238" stroke-width="9"/>
-    <path d="M386 222 L400 264" stroke-width="7"/>
-    <circle cx="384" cy="221" r="8" stroke-width="7"/>
-    <circle cx="402" cy="265" r="8" stroke-width="7"/>
+  <!-- Original IronDial artwork: standing straight-leg hip extension start
+       (wall-supported, upright torso, both knees straight, single PowerBell
+       against back of working thigh). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor and wall -->
+    <path d="M40 352 H560" stroke-width="4" stroke="#888888"/>
+    <path d="M214 36 V352" stroke-width="7"/>
+    <path d="M198 54 L214 70 M198 110 L214 126 M198 166 L214 182 M198 222 L214 238 M198 278 L214 294 M198 334 L214 350" stroke-width="3" stroke="#777777"/>
+    <!-- standing leg (straight, planted) -->
+    <path d="M352 214 V344 L318 344" stroke-width="10"/>
+    <!-- upright torso & head -->
+    <path d="M352 214 V116" stroke-width="13"/>
+    <circle cx="350" cy="84" r="22" fill="#ffffff" stroke-width="9"/>
+    <!-- support arm flat against wall -->
+    <path d="M352 128 L286 146 L222 150" stroke-width="10"/>
+    <!-- working leg straight hanging slightly back -->
+    <path d="M352 214 L374.9 344.0 L346.9 344.0" stroke-width="11"/>
+    <!-- free arm holding single PowerBell against back of thigh -->
+    <path d="M352 128 L384 186 L374.8 262.8" stroke-width="9"/>
+    <g transform="translate(374.8,262.8) rotate(80.0)">
+      <line x1="-19.0" y1="0" x2="19.0" y2="0" stroke="#111111" stroke-width="6" stroke-linecap="round"/>
+      <rect x="-23.0" y="-9.0" width="8.0" height="18.0" rx="3" fill="#111111" stroke="none"/>
+      <rect x="15.0" y="-9.0" width="8.0" height="18.0" rx="3" fill="#111111" stroke="none"/>
+    </g>
   </g>
 </svg>

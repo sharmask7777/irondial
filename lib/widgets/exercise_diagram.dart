@@ -63,7 +63,7 @@ final Map<String, DiagramAsset> kDiagramAssets = {
   'flat_db_fly': _pair(_cc, 'flat_db_fly'),
   'seated_arnold_press': _pair(_cc, 'seated_arnold_press'),
   'incline_bar_pushup': _pair(_orig, 'incline_bar_pushup'),
-  'seated_oh_tri_ext': _pair(_cc, 'seated_oh_tri_ext_single_arm'),
+  'seated_oh_tri_ext': _pair(_orig, 'seated_oh_tri_ext'),
   'cs_db_row_wide': _pair(_orig, 'cs_db_row'),
   'inv_row_underhand': const DiagramAsset(DiagramAssetKind.singleStill, [
     '$_cc/inv_row.jpg',

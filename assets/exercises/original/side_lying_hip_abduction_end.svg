@@ -1,25 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: side-lying straight-knee hip abduction peak (top leg raised
-       straight toward the ceiling from the hip, pelvis stacked, no trunk lean or roll-back,
-       light single PowerBell on the outer thigh). -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Original IronDial artwork: side-lying straight-knee hip abduction
+       peak (top leg raised straight from hip, neutral ankle, top hand holding light single PowerBell steady against outer thigh). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- floor -->
-    <path d="M40 330 H560" stroke-width="4"/>
-    <!-- head and torso -->
-    <circle cx="128" cy="282" r="22"/>
-    <path d="M160 298 L330 302"/>
-    <!-- bottom arm supporting the head and top arm resting in front -->
-    <path d="M175 306 L122 320 L72 322" stroke-width="9"/>
-    <path d="M175 292 L240 318 L300 324" stroke-width="9"/>
-    <!-- bottom leg straight -->
-    <path d="M330 306 L430 314 L520 322" stroke-width="9"/>
-    <path d="M520 322 L538 312" stroke-width="9"/>
-    <!-- top leg raised straight toward the ceiling -->
-    <path d="M330 294 L420 205 L505 120" stroke-width="9"/>
-    <path d="M505 120 L522 102" stroke-width="9"/>
-    <!-- light single PowerBell on the outer thigh -->
-    <path d="M344 244 L374 214" stroke-width="7"/>
-    <circle cx="342" cy="246" r="8" stroke-width="7"/>
-    <circle cx="376" cy="212" r="8" stroke-width="7"/>
+    <path d="M40 334 H560" stroke-width="4" stroke="#888888"/>
+    <!-- bottom arm supporting head -->
+    <path d="M168 304 L126 324 L74 326" stroke="#777777" stroke-width="9"/>
+    <!-- head & torso -->
+    <path d="M164 298 L328 302" stroke-width="13"/>
+    <circle cx="128" cy="284" r="22" fill="#ffffff" stroke-width="9"/>
+    <!-- bottom leg straight along floor -->
+    <path d="M328 308 L428 318 L520 326 L536 306" stroke="#777777" stroke-width="10"/>
+    <!-- top leg -->
+    <path d="M328 294 L473.7 162.9 L456.3 143.5" stroke-width="11"/>
+    <!-- light single PowerBell held against outer thigh -->
+    <g transform="translate(360.2,246.1) rotate(-42.0)">
+      <line x1="-20.0" y1="0" x2="20.0" y2="0" stroke="#111111" stroke-width="6" stroke-linecap="round"/>
+      <rect x="-24.5" y="-10.0" width="9.0" height="20.0" rx="3" fill="#111111" stroke="none"/>
+      <rect x="15.5" y="-10.0" width="9.0" height="20.0" rx="3" fill="#111111" stroke="none"/>
+    </g>
+    <!-- top arm reaching along side to hold the PowerBell steady -->
+    <path d="M182 296 L271.1 224.1 L360.2 246.1" stroke-width="9"/>
+    <!-- hand gripping handle -->
+    <circle cx="360.2" cy="246.1" r="5" fill="#111111" stroke="none"/>
   </g>
 </svg>

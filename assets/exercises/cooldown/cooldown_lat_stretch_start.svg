@@ -2,22 +2,21 @@
   <!-- Original IronDial artwork: assisted lat stretch start (side view,
        standing upright facing the High 93 cm dip bar, one hand gripping
        the bar, knees softly bent). Project-owned, CC BY-SA 4.0. -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- floor -->
-    <path d="M40 345 H560" stroke-width="4"/>
+    <path d="M40 350 H560" stroke-width="4" stroke="#888888"/>
     <!-- High 93 cm dip bar -->
-    <path d="M110 345 H180" stroke-width="8"/>
-    <path d="M145 345 V165" stroke-width="10"/>
-    <path d="M122 165 H182" stroke-width="10"/>
-    <!-- head and upright torso -->
-    <circle cx="290" cy="98" r="22"/>
-    <path d="M290 124 V224"/>
-    <!-- standing leg (soft knee bend) and flat foot -->
-    <path d="M290 224 L284 282 L292 340" stroke-width="9"/>
-    <path d="M292 340 L262 340" stroke-width="9"/>
-    <!-- working arm reaching to grip the dip bar -->
-    <path d="M290 140 L232 160 L176 165" stroke-width="9"/>
-    <!-- opposite arm relaxed at side -->
-    <path d="M294 142 L308 192 L304 236" stroke-width="7" stroke-opacity="0.45"/>
+    <path d="M106 350 H186" stroke-width="9"/>
+    <path d="M146 350 V168" stroke-width="11"/>
+    <path d="M124 168 H184" stroke-width="11"/>
+    <!-- opposite arm relaxed behind/at side -->
+    <path d="M300 148 L314 198 L308 242" stroke="#777777" stroke-width="8"/>
+    <!-- legs with soft knee bend, feet planted -->
+    <path d="M298 232 L292 288 L298 344 L268 344" stroke-width="10"/>
+    <!-- upright torso & neck -->
+    <path d="M298 232 L298 134" stroke-width="12"/>
+    <circle cx="298" cy="100" r="22" fill="#ffffff" stroke="#111111" stroke-width="9"/>
+    <!-- working arm gripping the dip bar -->
+    <path d="M298 148 L236 160 L176 168" stroke-width="10"/>
   </g>
 </svg>

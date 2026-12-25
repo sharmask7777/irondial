@@ -1,24 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: flat DB skullcrusher bottom position (supine on flat bench,
-       upper arms vertical and stabilized, forearms hinged at elbows toward forehead). -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Original IronDial artwork: flat DB skullcrusher bottom position
+       (supine on flat bench, upper arms pinned vertical, forearms hinged
+       cleanly at the elbows above/beside the forehead).
+       Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- bench -->
-    <rect x="55" y="255" width="490" height="14" fill="#ffffff" stroke-width="8"/>
-    <path d="M95 269 V335 M505 269 V335" stroke-width="8"/>
+    <rect x="55" y="258" width="490" height="14" rx="3" fill="#ffffff" stroke-width="8"/>
+    <path d="M95 272 V342 M505 272 V342" stroke-width="9"/>
     <!-- legs with feet flat on floor -->
-    <path d="M322 244 L420 244 L435 335"/>
-    <path d="M435 335 L460 335"/>
+    <path d="M332 246 L432 246 L444 340 L476 340" stroke-width="11"/>
     <!-- torso along bench -->
-    <path d="M150 242 L322 244"/>
+    <path d="M164 246 H332" stroke-width="13"/>
     <!-- head resting on bench -->
-    <circle cx="122" cy="236" r="21"/>
-    <!-- upper arm (vertical, stabilized) -->
-    <path d="M195 240 L195 165"/>
-    <!-- forearm (hinged at elbow toward forehead) -->
-    <path d="M195 165 L125 175"/>
-    <!-- dumbbell -->
-    <path d="M115 160 L135 190" stroke-width="10"/>
-    <rect x="108" y="153" width="12" height="10" rx="2" fill="#111111" stroke="none"/>
-    <rect x="130" y="185" width="12" height="10" rx="2" fill="#111111" stroke="none"/>
+    <circle cx="132" cy="236" r="22" fill="#ffffff" stroke-width="9"/>
+    <!-- upper arm pinned strictly vertical -->
+    <path d="M198 244 V162" stroke-width="11"/>
+    <!-- forearm hinged back with clear headroom above head circle -->
+    <path d="M198 162 L125.6 146.6" stroke-width="10"/>
+    <!-- dumbbell cleanly above/behind forehead -->
+    <g transform="translate(119.6,142.6) rotate(102.0)">
+      <line x1="-22.0" y1="0" x2="22.0" y2="0" stroke="#111111" stroke-width="6" stroke-linecap="round"/>
+      <rect x="-27.0" y="-12.0" width="10.0" height="24.0" rx="3" fill="#111111" stroke="none"/>
+      <rect x="17.0" y="-12.0" width="10.0" height="24.0" rx="3" fill="#111111" stroke="none"/>
+    </g>
+    <!-- subtle elbow-hinge guide arc -->
+    <path d="M198 88 A 74 74 0 0 0 125.6 146.6" stroke="#888888" stroke-width="3" stroke-dasharray="6 6"/>
   </g>
 </svg>

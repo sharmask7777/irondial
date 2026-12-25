@@ -1,18 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: bodyweight straight-leg raise start (supine on the floor,
-       working knee locked straight, working leg lowered near the resting leg). Project-owned. -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Original IronDial artwork: bodyweight straight-leg raise start
+       (supine on floor, working knee locked straight, foot dorsiflexed,
+       lowered near resting leg). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- floor -->
-    <path d="M40 314 H560" stroke-width="4"/>
-    <!-- head, torso and arm at the side -->
-    <circle cx="122" cy="282" r="22"/>
-    <path d="M152 290 L335 292"/>
-    <path d="M172 298 L240 304 L290 304" stroke-width="9"/>
-    <!-- resting leg straight along the floor -->
-    <path d="M335 298 L445 302 L548 304" stroke-width="9"/>
-    <path d="M548 304 L546 280" stroke-width="9"/>
-    <!-- working leg locked straight, lowered near the resting leg -->
-    <path d="M335 286 L445 286 L548 286" stroke-width="9"/>
-    <path d="M548 286 L546 262" stroke-width="9"/>
+    <path d="M40 318 H560" stroke-width="4" stroke="#888888"/>
+    <!-- head, torso & arm -->
+    <circle cx="122" cy="284" r="22" fill="#ffffff" stroke-width="9"/>
+    <path d="M152 294 H334" stroke-width="13"/>
+    <path d="M174 300 L240 306 L288 306" stroke="#777777" stroke-width="8"/>
+    <!-- resting leg straight on floor -->
+    <path d="M334 300 L544 306 L544 278" stroke="#777777" stroke-width="10"/>
+    <!-- working leg locked straight near floor -->
+    <path d="M334 290 L546.0 286.3 L545.5 258.3" stroke-width="11"/>
   </g>
 </svg>
