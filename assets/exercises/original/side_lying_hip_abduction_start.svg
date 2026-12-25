@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
   <!-- Original IronDial artwork: side-lying straight-knee hip abduction
-       start (stacked pelvis, straight legs, light single PowerBell
-       resting flush on outer thigh). Project-owned, CC BY-SA 4.0. -->
+       start (stacked pelvis, straight legs, top hand holding light single PowerBell steady against outer thigh). Project-owned, CC BY-SA 4.0. -->
   <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- floor -->
     <path d="M40 334 H560" stroke-width="4" stroke="#888888"/>
@@ -10,17 +9,19 @@
     <!-- head & torso -->
     <path d="M164 298 L328 302" stroke-width="13"/>
     <circle cx="128" cy="284" r="22" fill="#ffffff" stroke-width="9"/>
-    <!-- top arm braced on floor in front -->
-    <path d="M180 302 L228 326 L278 326" stroke-width="9"/>
     <!-- bottom leg straight along floor -->
     <path d="M328 308 L428 318 L520 326 L536 306" stroke="#777777" stroke-width="10"/>
-    <!-- top leg stacked straight -->
+    <!-- top leg -->
     <path d="M328 294 L523.9 287.2 L523.0 261.2" stroke-width="11"/>
-    <!-- PowerBell flush on outer thigh -->
-    <g transform="translate(403.4,274.4) rotate(-2.0)">
+    <!-- light single PowerBell held against outer thigh -->
+    <g transform="translate(383.5,278.1) rotate(-2.0)">
       <line x1="-20.0" y1="0" x2="20.0" y2="0" stroke="#111111" stroke-width="6" stroke-linecap="round"/>
       <rect x="-24.5" y="-10.0" width="9.0" height="20.0" rx="3" fill="#111111" stroke="none"/>
       <rect x="15.5" y="-10.0" width="9.0" height="20.0" rx="3" fill="#111111" stroke="none"/>
     </g>
+    <!-- top arm reaching along side to hold the PowerBell steady -->
+    <path d="M182 296 L282.7 256.1 L383.5 278.1" stroke-width="9"/>
+    <!-- hand gripping handle -->
+    <circle cx="383.5" cy="278.1" r="5" fill="#111111" stroke="none"/>
   </g>
 </svg>

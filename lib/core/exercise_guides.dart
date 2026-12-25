@@ -726,7 +726,7 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
   ),
   'side_lying_hip_abduction': ExerciseGuide(
     setup: [
-      'Lie on your side on the floor and rest a single PowerBell (light) on the outer thigh of the top leg.',
+      'Lie on your side on the floor and hold a single PowerBell (light) steady against the outer thigh of the top leg with your top hand.',
       'Stack your hips and shoulders so your pelvis is square to the front, with the working knee straight and the bottom leg relaxed.',
       'Stop for sharp pain, swelling, locking, giving way, or worsening next-day pain.',
     ],
@@ -735,7 +735,7 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
       'Keep your pelvis stacked and your trunk still — do not lean or roll back.',
       'Pause briefly at the top with the glute squeezed.',
       'Lower the leg slowly back onto the bottom leg under control.',
-      'Keep the PowerBell resting on the outer thigh and the working knee straight for every rep.',
+      'Keep the PowerBell held steady against the outer thigh and the working knee straight for every rep.',
     ],
     breathe: 'Inhale as you lower the leg, exhale as you lift it toward the ceiling.',
     mistakes: [
