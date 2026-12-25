@@ -1,25 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: side-lying straight-knee hip abduction start (side view,
-       stacked hips and shoulders, legs stacked straight, light single PowerBell resting on
-       the outer thigh of the top leg). Project-owned. -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Original IronDial artwork: side-lying straight-knee hip abduction
+       start (stacked pelvis, straight legs, light single PowerBell
+       resting flush on outer thigh). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- floor -->
-    <path d="M40 330 H560" stroke-width="4"/>
-    <!-- head and torso -->
-    <circle cx="128" cy="282" r="22"/>
-    <path d="M160 298 L330 302"/>
-    <!-- bottom arm supporting the head and top arm resting in front -->
-    <path d="M175 306 L122 320 L72 322" stroke-width="9"/>
-    <path d="M175 292 L240 318 L300 324" stroke-width="9"/>
-    <!-- bottom leg straight -->
-    <path d="M330 306 L430 314 L520 322" stroke-width="9"/>
-    <path d="M520 322 L538 312" stroke-width="9"/>
-    <!-- top leg stacked straight above the bottom leg -->
-    <path d="M330 294 L430 290 L520 286" stroke-width="9"/>
-    <path d="M520 286 L538 276" stroke-width="9"/>
-    <!-- light single PowerBell resting on the outer thigh -->
-    <path d="M362 276 H406" stroke-width="7"/>
-    <circle cx="359" cy="276" r="8" stroke-width="7"/>
-    <circle cx="409" cy="276" r="8" stroke-width="7"/>
+    <path d="M40 334 H560" stroke-width="4" stroke="#888888"/>
+    <!-- bottom arm supporting head -->
+    <path d="M168 304 L126 324 L74 326" stroke="#777777" stroke-width="9"/>
+    <!-- head & torso -->
+    <path d="M164 298 L328 302" stroke-width="13"/>
+    <circle cx="128" cy="284" r="22" fill="#ffffff" stroke-width="9"/>
+    <!-- top arm braced on floor in front -->
+    <path d="M180 302 L228 326 L278 326" stroke-width="9"/>
+    <!-- bottom leg straight along floor -->
+    <path d="M328 308 L428 318 L520 326 L536 306" stroke="#777777" stroke-width="10"/>
+    <!-- top leg stacked straight -->
+    <path d="M328 294 L523.9 287.2 L523.0 261.2" stroke-width="11"/>
+    <!-- PowerBell flush on outer thigh -->
+    <g transform="translate(403.4,274.4) rotate(-2.0)">
+      <line x1="-20.0" y1="0" x2="20.0" y2="0" stroke="#111111" stroke-width="6" stroke-linecap="round"/>
+      <rect x="-24.5" y="-10.0" width="9.0" height="20.0" rx="3" fill="#111111" stroke="none"/>
+      <rect x="15.5" y="-10.0" width="9.0" height="20.0" rx="3" fill="#111111" stroke="none"/>
+    </g>
   </g>
 </svg>

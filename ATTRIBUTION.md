@@ -38,10 +38,10 @@ same Everkinetic artwork is used instead:
 
 Start/end SVG pairs for: flat DB press, incline DB press, chest dips,
 upright tricep dips, DB flyes, DB bent-arm pullover, alternating incline
-curl, seated one-arm overhead DB triceps extension, prone incline DB
-curl. Licence: <https://creativecommons.org/licenses/by-sa/4.0/> (3.0
-copies: <https://creativecommons.org/licenses/by-sa/3.0/>). Sources are
-listed per exercise in `provenance.csv`.
+curl, prone incline DB curl. Licence:
+<https://creativecommons.org/licenses/by-sa/4.0/> (3.0 copies:
+<https://creativecommons.org/licenses/by-sa/3.0/>). Sources are listed
+per exercise in `provenance.csv`.
 
 ### BandiSW — CC BY-SA 4.0
 
@@ -97,6 +97,9 @@ Everkinetic set:
   hammer curl on the 85° pad.
 - `seated_lat_raise_start.svg` / `_end.svg` — seated lateral raise on
   the 85° pad (front view so the lateral abduction is visible).
+- `seated_oh_tri_ext_start.svg` / `_end.svg` — seated overhead tricep
+  extension on an 85° bench with a single PowerBell cupped overhead
+  (replaces Everkinetic 0192/0191).
 - `side_lying_hip_abduction_start.svg` / `_end.svg` — side-lying
   straight-knee hip abduction with a light single PowerBell on the outer
   thigh (start legs stacked; end top leg raised straight toward the

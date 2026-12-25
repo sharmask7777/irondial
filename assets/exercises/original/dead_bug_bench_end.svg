@@ -1,21 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: dead bug peak position (supine on flat bench,
-       opposite arm extended overhead and opposite leg extended straight). -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Original IronDial artwork: dead bug peak position (supine on flat
+       bench, near arm extended overhead clear of head, opposite far leg
+       extended straight hovering above bench, lower back pressed down).
+       Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- bench -->
-    <rect x="55" y="255" width="490" height="14" fill="#ffffff" stroke-width="8"/>
-    <path d="M95 269 V335 M505 269 V335" stroke-width="8"/>
-    <!-- far leg (extended straight, hovering over bench end) -->
-    <path d="M315 240 L415 234 L495 230" stroke-width="9"/>
-    <!-- far arm (stays up) -->
-    <path d="M205 232 L228 152 L234 102" stroke-width="9"/>
-    <!-- torso along bench -->
-    <path d="M150 242 L322 244"/>
-    <!-- head resting on bench -->
-    <circle cx="122" cy="236" r="21"/>
-    <!-- near arm (extended overhead, past head) -->
-    <path d="M185 234 L145 206 L86 212"/>
-    <!-- near leg (stays tabletop) -->
-    <path d="M325 244 L332 172 L402 168"/>
+    <rect x="50" y="264" width="500" height="14" rx="3" fill="#ffffff" stroke-width="8"/>
+    <path d="M92 278 V346 M508 278 V346" stroke-width="9"/>
+    <!-- far arm (stays vertical) -->
+    <path d="M204 244 L208 168 L210 100" stroke="#777777" stroke-width="9"/>
+    <!-- far leg (extended straight, hovering cleanly above bench) -->
+    <path d="M326 246 L422 232 L512 218 L508 192" stroke="#777777" stroke-width="10"/>
+    <!-- torso firmly pressed into bench -->
+    <path d="M156 248 H326" stroke-width="13"/>
+    <!-- head resting on bench, clear of arms -->
+    <circle cx="126" cy="236" r="22" fill="#ffffff" stroke-width="9"/>
+    <!-- near leg (stays 90/90 tabletop) -->
+    <path d="M324 248 L324 166 L400 166 L400 142" stroke-width="11"/>
+    <!-- near arm (extended overhead ABOVE head circle, zero overlap) -->
+    <path d="M188 246 L142 194 L78 182" stroke-width="10"/>
   </g>
 </svg>

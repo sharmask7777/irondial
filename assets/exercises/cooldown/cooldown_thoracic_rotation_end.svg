@@ -1,30 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
   <!-- Original IronDial artwork: seated bench thoracic rotation end
-       (front view, hips and knees remain locked facing forward while
-       upper torso and shoulders rotate smoothly to one side).
+       (front view, lower body locked forward while upper torso,
+       shoulders, and head rotate smoothly to one side).
        Project-owned, CC BY-SA 4.0. -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- floor -->
-    <path d="M40 345 H560" stroke-width="4"/>
+    <path d="M40 352 H560" stroke-width="4" stroke="#888888"/>
     <!-- flat bench -->
-    <path d="M185 248 H415" stroke-width="14"/>
-    <path d="M215 255 V345" stroke-width="8"/>
-    <path d="M385 255 V345" stroke-width="8"/>
-    <!-- hips, thighs, knees and feet locked facing forward -->
-    <path d="M270 238 H330" stroke-width="10"/>
-    <path d="M270 238 L248 264 L248 338" stroke-width="9"/>
-    <path d="M248 338 L234 342" stroke-width="9"/>
-    <path d="M330 238 L352 264 L352 338" stroke-width="9"/>
-    <path d="M352 338 L366 342" stroke-width="9"/>
-    <!-- upright torso rotated ~45 deg to one side -->
-    <path d="M300 238 V140"/>
-    <path d="M274 152 L326 142" stroke-width="10"/>
-    <circle cx="292" cy="96" r="22"/>
-    <!-- arms crossed over rotated chest -->
-    <path d="M274 152 L272 194 L322 166" stroke-width="8"/>
-    <path d="M326 142 L334 188 L292 168" stroke-width="8"/>
-    <!-- subtle rotation cue arc in collarbone gap -->
-    <path d="M342 130 A 48 14 0 0 1 258 130" stroke-width="4" stroke-dasharray="6 6"/>
-    <path d="M266 122 L256 130 L267 137" stroke-width="4"/>
+    <path d="M180 254 H420" stroke-width="14"/>
+    <path d="M208 261 V352 M392 261 V352" stroke-width="9"/>
+    <!-- hips, thighs, knees & feet locked facing forward -->
+    <path d="M268 242 H332" stroke-width="11"/>
+    <path d="M268 242 L248 268 L248 344 L232 346" stroke-width="10"/>
+    <path d="M332 242 L352 268 L352 344 L368 346" stroke-width="10"/>
+    <!-- far arm behind chest -->
+    <path d="M332 152 L344 190 L292 178" stroke="#777777" stroke-width="8"/>
+    <!-- rotated upper torso (trapezoid narrowing on far side) -->
+    <path d="M266 154 L332 146 L326 242 L274 242 Z" fill="#f4f4f4" stroke-width="8"/>
+    <!-- head turned slightly right-to-left (facing rotated direction) -->
+    <path d="M299 148 L296 126" stroke-width="9"/>
+    <circle cx="296" cy="100" r="24" fill="#ffffff" stroke-width="9"/>
+    <!-- small nose/gaze tick showing turned head direction -->
+    <path d="M274 98 L266 102 L274 106" stroke-width="5"/>
+    <!-- near arm crossed in front -->
+    <path d="M266 156 L262 200 L318 178" stroke-width="9"/>
+    <!-- bold curved rotation arrow above shoulders -->
+    <path d="M358 134 A 62 18 0 0 1 242 134" stroke="#333333" stroke-width="4" stroke-dasharray="7 5"/>
+    <path d="M254 123 L240 134 L256 142" stroke="#333333" stroke-width="4"/>
   </g>
 </svg>

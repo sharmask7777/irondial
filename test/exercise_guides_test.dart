@@ -234,10 +234,7 @@ void main() {
         kExerciseGuides['inv_row_underhand']!.diagramVariantNote,
         contains('underhand'),
       );
-      expect(
-        kExerciseGuides['seated_oh_tri_ext']!.diagramVariantNote,
-        allOf(contains('single'), contains('torso')),
-      );
+      expect(kExerciseGuides['seated_oh_tri_ext']!.diagramVariantNote, isNull);
       // Exact-match diagrams carry no variant note.
       expect(kExerciseGuides['flat_db_press']!.diagramVariantNote, isNull);
       expect(kExerciseGuides['incline_db_press']!.diagramVariantNote, isNull);

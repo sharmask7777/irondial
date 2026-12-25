@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: bodyweight isometric quad set hold (supine on the floor,
-       working knee fully straight and pressed down toward the floor onto the towel by a
-       submaximal quad squeeze). -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
-    <!-- floor and rolled towel under the working knee -->
-    <path d="M40 300 H560" stroke-width="4"/>
-    <rect x="405" y="290" width="58" height="8" rx="4" fill="#ffffff" stroke-width="6"/>
-    <!-- head, torso and arm at the side -->
-    <circle cx="120" cy="270" r="22"/>
-    <path d="M150 274 L330 278"/>
-    <path d="M172 282 L238 292 L285 294" stroke-width="9"/>
+  <!-- Original IronDial artwork: bodyweight isometric quad set hold
+       (supine on the floor, working knee locked straight and pressed
+       down firmly into the rolled towel). Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor -->
+    <path d="M40 314 H560" stroke-width="4" stroke="#888888"/>
+    <!-- head, torso & arm at side -->
+    <circle cx="118" cy="282" r="22" fill="#ffffff" stroke-width="9"/>
+    <path d="M148 292 L322 296" stroke-width="13"/>
+    <path d="M174 298 L238 304 L286 304" stroke="#777777" stroke-width="8"/>
     <!-- opposite knee bent with foot flat -->
-    <path d="M330 278 L386 218 L442 294" stroke-width="9"/>
-    <path d="M442 294 L472 294" stroke-width="9"/>
-    <!-- working knee fully straight and pressed down toward the surface -->
-    <path d="M338 284 L435 284 L545 284" stroke-width="9"/>
-    <path d="M545 284 L543 260" stroke-width="9"/>
-    <!-- brief quad squeeze marks above the pressed knee -->
-    <path d="M418 250 L408 238 M458 250 L468 238" stroke-width="6"/>
+    <path d="M322 296 L372 224 L424 306 L456 306" stroke="#777777" stroke-width="9"/>
+    <!-- slightly compressed towel under pressed knee -->
+    <ellipse cx="442" cy="305" rx="24" ry="7" fill="#eeeeee" stroke-width="5"/>
+    <!-- working leg straight and pressed down onto towel -->
+    <path d="M324 296 L440 296 L546 296" stroke-width="11"/>
+    <path d="M546 296 L544 268" stroke-width="10"/>
+    <!-- clear downward press arrow directly above working knee (no overlap) -->
+    <path d="M442 228 V276 M430 264 L442 278 L454 264" stroke="#333333" stroke-width="5"/>
   </g>
 </svg>

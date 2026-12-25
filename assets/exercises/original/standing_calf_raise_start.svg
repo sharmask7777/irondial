@@ -1,25 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <!-- Original IronDial artwork: standing straight-knee calf raise start (side view,
-       standing tall with feet flat on the floor, knees straight with a micro-bend,
-       holding a PowerBell pair at the sides). Project-owned. -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Original IronDial artwork: standing straight-knee calf raise (start: feet flat on floor).
+       Project-owned, CC BY-SA 4.0. -->
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
     <!-- floor -->
-    <path d="M40 345 H560" stroke-width="4"/>
-    <!-- head and torso -->
-    <circle cx="300" cy="75" r="22"/>
-    <path d="M300 112 L300 212"/>
-    <!-- straight supporting leg and flat foot -->
-    <path d="M300 212 L300 276 L300 338" stroke-width="9"/>
-    <path d="M300 338 L340 338" stroke-width="9"/>
-    <!-- near and far arms at the sides -->
-    <path d="M302 122 L312 182 L312 244" stroke-width="9"/>
-    <path d="M298 122 L272 182 L260 244" stroke-width="9"/>
-    <!-- PowerBell pair held at the sides -->
-    <path d="M290 244 H334" stroke-width="7"/>
-    <circle cx="289" cy="244" r="9" stroke-width="7"/>
-    <circle cx="335" cy="244" r="9" stroke-width="7"/>
-    <path d="M236 244 H280" stroke-width="7"/>
-    <circle cx="235" cy="244" r="9" stroke-width="7"/>
-    <circle cx="281" cy="244" r="9" stroke-width="7"/>
+    <path d="M40 350 H560" stroke-width="4" stroke="#888888"/>
+    <!-- far arm & PowerBell slightly offset -->
+    <path d="M294 118 L276 176 L268 238" stroke="#777777" stroke-width="9"/>
+    <g transform="translate(268.0,242.0) rotate(0.0)">
+      <line x1="-20.0" y1="0" x2="20.0" y2="0" stroke="#777777" stroke-width="6" stroke-linecap="round"/>
+      <rect x="-24.5" y="-11.0" width="9.0" height="22.0" rx="3" fill="#777777" stroke="none"/>
+      <rect x="15.5" y="-11.0" width="9.0" height="22.0" rx="3" fill="#777777" stroke="none"/>
+    </g>
+    <!-- straight supporting leg: hip -> knee -> ankle -> ball of foot -->
+    <path d="M300 212 L300 278 L300 342 L334 342" stroke-width="11"/>
+    <!-- upright torso & head -->
+    <path d="M300 212 L300 114" stroke-width="13"/>
+    <circle cx="300" cy="78" r="22" fill="#ffffff" stroke-width="9"/>
+    <!-- near arm & PowerBell -->
+    <path d="M304 118 L316 176 L318 238" stroke-width="10"/>
+    <g transform="translate(318.0,242.0) rotate(0.0)">
+      <line x1="-20.0" y1="0" x2="20.0" y2="0" stroke="#111111" stroke-width="6" stroke-linecap="round"/>
+      <rect x="-24.5" y="-11.0" width="9.0" height="22.0" rx="3" fill="#111111" stroke="none"/>
+      <rect x="15.5" y="-11.0" width="9.0" height="22.0" rx="3" fill="#111111" stroke="none"/>
+    </g>
   </g>
 </svg>

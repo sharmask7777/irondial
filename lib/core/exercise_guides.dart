@@ -463,7 +463,6 @@ const Map<String, ExerciseGuide> kExerciseGuides = {
       '✗ Arching off the pad or swinging the weight — brace your torso against the pad and isolate the elbows.',
       '✗ Bending at the shoulders — pin your upper arms and move only your forearms.',
     ],
-    diagramVariantNote: 'One arm shown, and the torso is pitched forward on a flat bench (no 85° upright pad); IronDial cups a single PowerBell overhead with both hands and braces its torso upright against the pad.',
     eccentricVerb: 'Lower behind your head',
     concentricVerb: 'Extend',
   ),

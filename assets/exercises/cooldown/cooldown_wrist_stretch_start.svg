@@ -1,17 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
   <!-- Original IronDial artwork: wrist flexor stretch (upper-body side
-       view, working arm extended straight at shoulder height with palm
-       facing forward and fingers gently pulled back by the opposite hand).
+       view, arm extended straight at shoulder height, palm forward with
+       fingers pointing up, opposite hand gently drawing fingers back).
        Project-owned, CC BY-SA 4.0. -->
-  <g fill="none" stroke="#111111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
-    <!-- head and upper torso -->
-    <circle cx="170" cy="95" r="24"/>
-    <path d="M170 124 V340"/>
-    <!-- working arm extended straight forward -->
-    <path d="M170 154 H425" stroke-width="10"/>
-    <!-- wrist extended: palm forward, fingers pointing up -->
-    <path d="M425 154 L442 106" stroke-width="10"/>
-    <!-- opposite hand gently pulling fingers back toward body -->
-    <path d="M174 166 L268 230 L380 140 L432 114" stroke-width="8" stroke-opacity="0.65"/>
+  <g fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
+    <!-- torso & head (left side, clean human silhouette) -->
+    <path d="M126 360 V168 C126 148 158 148 158 168 V360" fill="#f4f4f4" stroke-width="8"/>
+    <path d="M142 150 V126" stroke-width="9"/>
+    <circle cx="144" cy="96" r="25" fill="#ffffff" stroke-width="9"/>
+    <!-- subtle eye/nose direction facing right -->
+    <path d="M168 94 L176 100 L168 106" stroke-width="4"/>
+    <!-- assisting (opposite) arm reaching forward to pull fingers back -->
+    <path d="M144 196 L248 258 L352 178 L428 124" stroke="#777777" stroke-width="9"/>
+    <!-- working arm extended straight forward at shoulder height -->
+    <path d="M150 176 H414" stroke-width="14"/>
+    <!-- wrist extended: palm forward, fingers pointing UP -->
+    <path d="M414 176 L432 142 L434 106" stroke-width="12"/>
+    <!-- small palm curl tick & gentle pull-back cue arrow -->
+    <path d="M412 110 H374 M384 101 L372 110 L384 119" stroke="#333333" stroke-width="4"/>
   </g>
 </svg>
