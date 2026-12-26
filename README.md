@@ -101,3 +101,12 @@ dart run build_runner build
 > `dart analyze lib` (must be clean) before committing. This
 > manual patch is currently required until the pinned
 > freezed/FRB versions are deliberately upgraded.
+
+## License
+
+Source code is licensed under the [MIT License](LICENSE).
+
+Bundled exercise diagrams and cooldown illustrations are licensed separately
+under **CC BY-SA 4.0** (with two Wikimedia Commons exceptions under
+**CC BY-SA 3.0**); see [ATTRIBUTION.md](ATTRIBUTION.md) and
+`assets/exercises/provenance.csv` for per-file details.
